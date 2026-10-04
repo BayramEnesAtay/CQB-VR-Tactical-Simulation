@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 443806d3ef65f844babf77f0bb1ccc24
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - silahUcu: {fileID: 2508545162204964058, guid: 721bed62fc6218349bbe535799674502, type: 3}
+  - mermiPrefab: {fileID: 5850724363888152112, guid: ff66c61827f55b940be95703159f1bd6, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
