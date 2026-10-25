@@ -1,0 +1,79 @@
+# ==============================================================================
+# Git Ignore Configuration - 2D-to-3D Floor Plan Desktop Application
+# ==============================================================================
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging / build artifacts
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+src/*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Testing, Coverage & Linters
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.cache/
+
+# Application Logs & Runtime Outputs
+*.log
+logs/*
+!logs/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# IDEs, Text Editors & Project Configs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.bak
+.project
+.pydevproject
+.settings/
+
+# Operating System specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+
+# Temporary files & Scratch directories
+tmp/
+temp/
+scratch/
