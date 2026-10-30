@@ -13,36 +13,42 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Palette:
-    """Restrained light color palette."""
+    """Warm architectural terracotta and forest emerald palette (no blue, no purple)."""
     # Backgrounds
-    BG_WINDOW: str = "#F8F9FA"         # Overall window background
-    BG_SURFACE: str = "#FFFFFF"        # Main workspace & cards surface
-    BG_SIDEBAR: str = "#F3F4F6"        # Side panels background
-    BG_HEADER: str = "#ECEFF1"         # Panel header & toolbar background
-    BG_SUBTLE: str = "#F1F5F9"         # Subtle item background
+    BG_WINDOW: str = "#F6F5F2"         # Warm architectural stone background
+    BG_SURFACE: str = "#FFFFFF"        # Clean workspace & cards surface
+    BG_SIDEBAR: str = "#EFECE6"        # Warm stone sidebar
+    BG_HEADER: str = "#E7E3DA"         # Toolbar & header background
+    BG_SUBTLE: str = "#F0EDE6"         # Subtle item background
     
     # Borders
-    BORDER_DEFAULT: str = "#CBD5E1"    # Standard 1px panel/widget border
-    BORDER_SUBTLE: str = "#E2E8F0"     # Inner dividers
-    BORDER_FOCUS: str = "#3B82F6"      # Input focus highlight
+    BORDER_DEFAULT: str = "#D5CFBF"    # Standard 1px panel/widget border
+    BORDER_SUBTLE: str = "#E3DED2"     # Inner dividers
+    BORDER_FOCUS: str = "#0F766E"      # Emerald focus highlight
     
     # Typography
-    TEXT_PRIMARY: str = "#1E293B"      # High-contrast body text
-    TEXT_SECONDARY: str = "#64748B"    # Secondary descriptions and labels
-    TEXT_MUTED: str = "#94A3B8"        # Disabled / placeholder text
+    TEXT_PRIMARY: str = "#1C2421"      # High-contrast deep graphite text
+    TEXT_SECONDARY: str = "#5C6660"    # Secondary descriptions and labels
+    TEXT_MUTED: str = "#8E9892"        # Disabled / placeholder text
     TEXT_INVERTED: str = "#FFFFFF"     # Text on dark accents
     
-    # Primary Engineering Accent (Deep Slate / Navy)
-    PRIMARY: str = "#1E40AF"
-    PRIMARY_HOVER: str = "#1D4ED8"
-    PRIMARY_PRESSED: str = "#1E3A8A"
-    PRIMARY_DISABLED: str = "#93C5FD"
+    # Primary Action Accent (Rich Terracotta / Burnt Sienna)
+    PRIMARY: str = "#C2410C"
+    PRIMARY_HOVER: str = "#EA580C"
+    PRIMARY_PRESSED: str = "#9A3412"
+    PRIMARY_DISABLED: str = "#FDBA74"
+
+    # Secondary Accent (Deep Forest Emerald)
+    ACCENT_EMERALD: str = "#0F766E"
+    ACCENT_EMERALD_HOVER: str = "#115E59"
+    ACCENT_EMERALD_LIGHT: str = "#E6F4F1"
 
     # Status Indicators
-    STATUS_SUCCESS: str = "#16A34A"
+    STATUS_SUCCESS: str = "#15803D"
     STATUS_WARNING: str = "#D97706"
-    STATUS_ERROR: str = "#DC2626"
-    STATUS_NEUTRAL: str = "#64748B"
+    STATUS_ERROR: str = "#B91C1C"
+    STATUS_NEUTRAL: str = "#5C6660"
+
 
 
 @dataclass(frozen=True)

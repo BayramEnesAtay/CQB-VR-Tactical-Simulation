@@ -1,47 +1,65 @@
-# 2D-to-3D Floor Plan Desktop Application
+# 2D-to-3D Floor Plan Desktop Application (Floor Plan 3D Studio)
 
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![GUI Toolkit](https://img.shields.io/badge/GUI-PySide6%20%28Qt%206%29-brightgreen.svg)](https://wiki.qt.io/Qt_for_Python)
-[![Test Suite](https://img.shields.io/badge/tests-28%20passed-success.svg)](tests/)
-[![Architecture](https://img.shields.io/badge/architecture-Service--Oriented-orange.svg)]()
+[![Deep Learning](https://img.shields.io/badge/AI%20Pipeline-CubiCasa5k%20CNN-red.svg)](https://github.com/CubiCasa/CubiCasa5k)
+[![3D Engine](https://img.shields.io/badge/3D%20Engine-Viewport3D%20%28Projected%29-orange.svg)]()
+[![Test Suite](https://img.shields.io/badge/tests-39%20passed-success.svg)](tests/)
 
-Modern, duyarlı ve mühendislik odaklı masaüstü uygulaması: 2 boyutlu mimari kat planı ve eskiz görsellerini içe aktarma, detaylı inceleme, doğrulama ve 3B modellere dönüştürme süreçlerini yönetir.
+Modern, duyarlı ve mühendislik odaklı masaüstü uygulaması: 2 boyutlu mimari kat planı ve eskiz görsellerini içe aktarma, derin öğrenme modeli (CubiCasa5k) ile analiz etme, duvar/oda poligonlarını çıkarma ve anında etkileşimli 3 boyutlu modellere (`.obj`) dönüştürme süreçlerini yönetir.
 
 ---
 
 ## 🌟 Temel Özellikler
 
-- **Gelişmiş 2B Kat Planı Tuvali (`PlanCanvas`):**
-  - Akıcı yakınlaştırma/uzaklaştırma (Cursor-centered smooth zoom: %5 - %2000).
-  - Mouse ile sürükleyerek serbest kaydırma (Pan & Drag).
-  - Tek tıkla görünüme sığdırma ve sıfırlama (**Reset View / Fit to View**).
-  - Sürükle-bırak desteği (**Drag-and-Drop** dosya yükleme).
-- **Girdi Doğrulama ve Güvenlik Servisi (`ImageValidationService`):**
-  - Dosya formatı, bozukluk/bütünlük ve çözünürlük sınırları (örn. min. 200x200 px, maks. 16000x16000 px) kontrolleri.
-  - Hatalı veya desteklenmeyen dosyalarda anlaşılır ve yönlendirici hata mesajları.
-- **Asenkron Dönüştürme Hattı (`PipelineWorker` + `QThreadPool`):**
-  - UI donmasını engelleyen çok iş parçacıklı (multi-threaded) arka plan yürütme.
-  - İlerleme adımları ve durum bildirimleri (segmentasyon, duvar tespiti, 3B mesh üretimi).
-  - Güvenli işlem iptali (**Safe Cancellation**).
-- **Çıktı & Dosya Yönetimi (`FileManagerService`):**
-  - Üretilen 3B model (`.obj`), segmentasyon görseli (`.png`) ve metadata (`.json`) dosyalarının listelenmesi.
-  - Çıktı klasörünü işletim sistemi dosya yöneticisinde açma (**Open in File Manager**).
-  - Orijinal dosyaları asla ezmeyen, güvenli dışa aktarma (**Safe Collision-Free Export**).
-- **Modern Arayüz & Tasarım Sistemi:**
-  - Özel QSS tabanlı Slate/Dark modern tema.
-  - Responsive, esnek grid ve panel yerleşimi.
+### 1. Gelişmiş 2B Kat Planı Tuvali (`PlanCanvas`)
+- **İmleç Odaklı Yakınlaştırma (Smooth Zoom):** Fare imlecinin bulunduğu noktaya göre %5 ile %2000 arasında akıcı yakınlaştırma/uzaklaştırma.
+- **Serbest Kaydırma (Pan & Drag):** Mouse sol tuşu ile plan üzerinde serbest dolaşım.
+- **Görünüme Sığdırma (Fit to View):** Tek tıkla kat planını pencere boyutuna göre tam ortalayarak sığdırma.
+- **Sürükle-Bırak (Drag-and-Drop):** Görselleri doğrudan masaüstünden uygulama alanına sürükleyerek yükleme.
+
+### 2. Gerçek Zamanlı 3B Model Görüntüleyici (`Viewport3D`)
+- **İnteraktif Kamera Kontrolleri:**
+  - **Orbit (Döndürme):** Sol tık ile 360 derece serbest model açısı inceleme.
+  - **Pan (Kaydırma):** Sağ tık ile kamerayı yatay/dikey kaydırma.
+  - **Zoom (Yakınlaşma):** Fare tekerleği ile modele yaklaşma ve uzaklaşma.
+  - **Sıfırlama:** Çift tıklama ile standart izometrik kamera açısına dönme.
+- **Dinamik Duvar Yüksekliği Ayarı:** `1.0 m` ile `6.0 m` arasında duvar yüksekliğini anlık olarak değiştirme.
+- **Dengeli Plan Boyutlandırma (Ölçek):** Kat planını ve mimari zeminini her iki yatay yönde de orantılı olarak büyütüp küçültme.
+- **Mimari Zemin Platformu (Slab):** Binanın oturduğu temeli ayırt eden ve 3 farklı doku sunan mimari zemin:
+  - *Ahşap Parke (Warm Oak)*
+  - *Açık Mermer / Karo (Tile)*
+  - *Modern Mimari Beton (Concrete)*
+- **Vektörel Aydınlatma & Estetik Renk Paleti:** Traverten duvar üstü kapakları ve sıcak terracotta tonlarında gölgelendirilmiş duvar yüzeyleri.
+
+### 3. CubiCasa5k Derin Öğrenme Hattı (`CubiCasaRuntimeAdapter`)
+- **Model Mimarisi:** Stacked Hourglass Convolutional Neural Network (CNN).
+- **Çok Görevli Çıkarım (Multi-Task):** Duvar köşeleri ve bağlantı noktaları için 21 kanal ısı haritası, 12 farklı oda sınıfı ve 11 farklı mimari ikon sınıfı tahmini.
+- **Dönüş Değişmezliği (Test-Time Augmentation):** 4 farklı rotasyon (0°, 90°, 180°, 270°) üzerinden çıkarım ortalaması alarak maksimum doğruluk.
+- **Otomatik 3B Ekstrüzyon:** Tespit edilen 2B duvar poligonlarından standart Wavefront `.obj` 3B mesh modeli üretimi.
+
+### 4. Asenkron & Donmayan Mimari (`PipelineWorker` + `QThread`)
+- Derin öğrenme modeli GPU/CPU üzerinde çalışırken masaüstü arayüzünün donmasını engelleyen çok iş parçacıklı (`QThread`) yapı.
+- Konsol üzerinden iletilen yüzdelik canlı ilerleme takibi (`[PROGRESS:xx]`).
+- Kullanıcı dostu durum bildirimleri ve hata yakalama mekanizması.
+
+### 5. Güvenli Çıktı & Dosya Yönetimi (`FileManagerService`)
+- Üretilen 3B model (`.obj`), segmentasyon görselleri (`.png`), katman maskeleri ve özet metadata (`.json`) dosyalarının yönetimi.
+- Çıktı klasörünü sistem dosya yöneticisinde açma (**Open Folder**).
+- Orijinal girdi görsellerini asla ezmeyen, güvenli dışa aktarma (**Safe Collision-Free Export**).
 
 ---
 
 ## 📋 Sistem Gereksinimleri
 
-- **İşletim Sistemi:** Linux (X11 / Wayland) veya Windows (10 / 11) / macOS
+- **İşletim Sistemi:** Linux (Ubuntu 20.04+, Fedora vb.) / Windows 10/11 / macOS
 - **Python:** 3.10 veya üzeri
 - **Grafik Arayüz (GUI):** PySide6 (Qt 6.5+)
+- **Yapay Zeka Çalışma Zamanı:** PyTorch, TorchVision, OpenCV, NumPy (CUDA destekli GPU önerilir, CPU üzerinde de çalışır).
 
 ---
 
-## 🚀 Kurulum ve Çalıştırma
+## 🚀 Kurulum
 
 ### 1. Depoyu Klonlayın
 
@@ -50,7 +68,7 @@ git clone https://github.com/<kullanici_adiniz>/<repo_adiniz>.git
 cd bitirmeqt
 ```
 
-### 2. Sanal Ortam (Virtual Environment) Oluşturun ve Aktif Edin
+### 2. Sanal Ortam Oluşturun ve Aktif Edin
 
 **Linux / macOS:**
 ```bash
@@ -64,53 +82,58 @@ python -m venv .venv
 .venv\Scripts\activate
 ```
 
-### 3. Bağımlılıkları Yükleyin
+### 3. Masaüstü Uygulama Bağımlılıklarını Yükleyin
 
-Temel uygulama bağımlılıkları:
 ```bash
 pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
-Geliştirici ve test araçları (pytest, pytest-qt vb.):
+---
+
+## 🧠 Model Ağırlıkları (Weights) ve Yapılandırma
+
+> **Önemli Not:** `model_best_val_loss_var.pkl` ağırlık dosyası yaklaşık **208 MB** boyutunda olduğu için GitHub'ın 100 MB tekil dosya sınırını aşmaktadır. Bu nedenle ikili (binary) model dosyaları `.gitignore` ile depodan hariç tutulmuştur.
+
+Modelin çalışabilmesi için eğitilmiş CubiCasa5k checkpoint ağırlık dosyasını şu konuma yerleştiriniz:
+```text
+runtime/official/model_best_val_loss_var.pkl
+```
+
+Model çıkarım ortamı bağımlılıkları `runtime/requirements.txt` dosyasında listelenmiştir:
 ```bash
-pip install -r requirements-dev.txt
+pip install -r runtime/requirements.txt
 ```
 
 ---
 
 ## 💻 Uygulamayı Başlatma
 
-Aşağıdaki yöntemlerden herhangi biri ile uygulamayı başlatabilirsiniz:
+Masaüstü uygulamasını çalıştırmak için:
 
+```bash
+python3 src/floorplan_app/main.py
+```
+
+veya modül olarak:
 ```bash
 python3 -m src.floorplan_app.main
-```
-veya:
-```bash
-PYTHONPATH=src python3 -m floorplan_app.main
-```
-
-Paket modunda (`pip install -e .` yapılmışsa):
-```bash
-floorplan-app
 ```
 
 ---
 
 ## 🧪 Testlerin Çalıştırılması
 
-Tüm UI bileşenleri, validatörler, arka plan iş parçacıkları ve dosya yöneticisi testlerini çalıştırmak için:
+Proje kapsamındaki 39 adet otomatikleştirilmiş birim ve entegrasyon testi `pytest` ve `pytest-qt` ile doğrulanmaktadır:
 
 ```bash
 pytest
 ```
 
-Ayrıntılı test çıktısı için:
+Ayrıntılı test raporu almak için:
 ```bash
 pytest -v
 ```
-
-> **Not:** 28 adet otomatikleştirilmiş birim ve entegrasyon testi `pytest-qt` eklentisiyle birlikte sorunsuz şekilde çalışmaktadır.
 
 ---
 
@@ -118,71 +141,83 @@ pytest -v
 
 ```text
 bitirmeqt/
-├── .gitignore                     # Git tarafından takip edilmeyecek dosya kuralları
-├── AGENTS.md                      # Proje mimari ve teknik kuralları kılavuzu
+├── .gitignore                     # Git tarafından takip edilmeyecek kurallar (model ağırlıkları, önbellekler vb.)
+├── AGENTS.md                      # Proje mimari standartları ve kuralları
 ├── README.md                      # Proje dokümantasyonu ve kullanım rehberi
 ├── pyproject.toml                 # Paket ve proje yapılandırması
-├── requirements.txt               # Çekirdek çalışma zamanı bağımlılıkları
-├── requirements-dev.txt           # Test ve geliştirme ortamı bağımlılıkları
-├── logs/
-│   └── .gitkeep                   # Çalışma zamanı log dizini (Git için korunur)
-├── outputs/
-│   └── .gitkeep                   # Üretilen 3B modeller ve çıktılar dizini
-├── sample_data/
-│   └── sample_floorplan.png       # Test ve demo için örnek mimari kat planı
+├── requirements.txt               # Çekirdek masaüstü uygulama bağımlılıkları
+├── requirements-dev.txt           # Test ve geliştirme bağımlılıkları
+├── logs/                          # Çalışma zamanı logları (.gitkeep ile korunur)
+├── outputs/                       # Üretilen 3B modeller ve segmentasyon çıktıları
+├── sample_data/                   # Test ve denemeler için örnek mimari planlar
+│   ├── kroki.png
+│   └── sample_floorplan.png
+├── runtime/                       # CubiCasa5k derin öğrenme çıkarım paketi
+│   ├── README.md
+│   ├── requirements.txt
+│   ├── run_inference.py           # Çok açılı çıkarım ve 3B OBJ ekstrüzyon scripti
+│   └── official/                  # CubiCasa5k kütüphane kodları (floortrans)
+│       └── model_best_val_loss_var.pkl  # [Yerel Checkpoint - 208MB]
 ├── src/
 │   └── floorplan_app/
-│       ├── __init__.py
-│       ├── main.py                # Uygulama giriş noktası ve olay döngüsü
-│       ├── sample_generator.py    # Örnek mimari plan görseli oluşturucu
-│       ├── core/                  # Yapılandırma, temalar, loglama ve durumlar
-│       │   ├── config.py          # Genel sabitler ve yol tanımları
-│       │   ├── logger.py          # Dosya ve konsol loglama altyapısı
-│       │   ├── states.py          # Uygulama durum modeli (AppState enum)
-│       │   └── theme.py           # Renk paleti ve tasarım belirteçleri (Tokens)
-│       ├── services/              # İş mantığı ve soyutlama katmanı
+│       ├── main.py                # Uygulama giriş noktası
+│       ├── core/                  # Yapılandırma, renk paleti, loglama ve durumlar
+│       │   ├── config.py
+│       │   ├── logger.py
+│       │   ├── states.py
+│       │   └── theme.py
+│       ├── services/              # İş mantığı ve servis katmanı
 │       │   ├── validator.py       # Görsel doğrulama servisi
-│       │   ├── file_manager.py    # Güvenli dışa aktarma ve OS entegrasyonu
-│       │   └── pipeline/          # 3B dönüşüm hattı adaptör arayüzü & mock motor
-│       ├── ui/                    # Qt tabanlı kullanıcı arayüzü
-│       │   ├── main_window.py     # Ana pencere ve panel koordinasyonu
-│       │   ├── components/        # Yeniden kullanılabilir widget bileşenleri
+│       │   ├── file_manager.py    # Dışa aktarma ve dosya yöneticisi entegrasyonu
+│       │   └── pipeline/          # Dönüşüm hattı adaptörleri
+│       │       ├── base.py
+│       │       ├── cubicasa_runtime.py  # Gerçek CubiCasa5k adaptörü
+│       │       └── mock.py
+│       ├── ui/                    # Kullanıcı arayüzü bileşenleri
+│       │   ├── main_window.py     # Ana pencere koordinatörü
+│       │   ├── components/
+│       │   │   ├── plan_canvas.py   # 2B interaktif plan tuvali
+│       │   │   ├── viewport_3d.py   # 3B interaktif model görüntüleyici
+│       │   │   ├── workspace_panel.py # 2B/3B mod ve parametre çubuğu
+│       │   │   ├── left_panel.py    # Kontrol paneli ve dönüştürme butonu
+│       │   │   ├── right_panel.py   # Çıktı listesi ve dışa aktarma butonları
 │       │   │   ├── header_toolbar.py
-│       │   │   ├── left_panel.py
-│       │   │   ├── plan_canvas.py
-│       │   │   ├── right_panel.py
-│       │   │   ├── status_bar.py
-│       │   │   └── workspace_panel.py
-│       │   └── styles/            # QSS stil şablonları
-│       └── workers/               # Arka plan iş parçacıkları
-│           └── pipeline_worker.py # QThreadPool üzerinde çalışan işçi sınıfı
-└── tests/                         # Otomatikleştirilmiş testler
-    ├── conftest.py
+│       │   │   └── status_bar.py
+│       │   └── styles/
+│       │       └── style_sheet.py   # QSS tasarım şablonu
+│       └── workers/
+│           └── pipeline_worker.py # QThread asenkron model yürütücüsü
+└── tests/                         # Otomatikleştirilmiş test paketi (39 test)
     ├── test_conversion_flow.py
+    ├── test_cubicasa_runtime.py
     ├── test_file_manager.py
     ├── test_main_window.py
     ├── test_main_window_phase2.py
     ├── test_pipeline_interface.py
     ├── test_pipeline_worker.py
     ├── test_plan_canvas.py
-    └── test_validator.py
+    ├── test_validator.py
+    └── test_viewport_3d.py
 ```
 
 ---
 
 ## 📖 Kullanım Kılavuzu
 
-1. **Plan Yükleme:**
-   - **"Open Floor Plan..."** butonuna tıklayın veya masaüstünden herhangi bir görseli (PNG, JPG, BMP, TIFF) doğrudan pencereye sürükleyip bırakın.
-   - Hızlı deneme yapmak için `sample_data/sample_floorplan.png` dosyasını seçebilirsiniz.
-2. **Görseli İnceleme:**
-   - Mouse sol tuşuyla plan üzerinde kaydırma yapın.
-   - Mouse tekerleğiyle dilediğiniz noktaya yakınlaşın/uzaklaşın.
-   - Görünümü sıfırlamak için araç çubuğundaki **"Reset View"** butonunu kullanın.
-3. **Dönüştürme Süreci:**
-   - Sol paneldeki **"Start Conversion"** butonuna basarak işlemi başlatın.
-   - İlerleme çubuğunu ve durum mesajını takip edin. Gerekirse **"Cancel"** ile işlemi güvenle durdurabilirsiniz.
-4. **Sonuçları İnceleme ve Dışa Aktarma:**
-   - Sağ panelde listelenen çıktıları (`.obj`, `.png`, `.json`) inceleyin.
-   - **"Open Folder"** ile çıktıların bulunduğu dizini doğrudan dosya yöneticinizde açın.
-   - **"Export All..."** butonuna tıklayarak çıktıları dilediğiniz bir klasöre güvenli şekilde yedekleyin.
+1. **Kat Planı Yükleme:**
+   - **"Open Floor Plan..."** butonuna tıklayın veya herhangi bir plan görselini (PNG, JPG, BMP) doğrudan arayüze sürükleyip bırakın.
+   - Hızlı deneme için `sample_data/kroki.png` dosyasını seçebilirsiniz.
+2. **2B Planda İnceleme:**
+   - Mouse sol tuşuyla kaydırma (Pan) yapın, fare tekerleğiyle yakınlaşın.
+3. **Dönüştürmeyi Başlatma:**
+   - Sol paneldeki **"Start Conversion"** butonuna basın.
+   - Canlı ilerleme çubuğundan model çıkarımını takip edin.
+4. **3B Görünüm ve Etkileşim:**
+   - Model çıkarımı tamamlandığında otomatik olarak üretilen `_post_overlay.png` gösterilir ve **"3D Görünüm"** sekmesi aktifleşir.
+   - **"3D Görünüm"** sekmesine geçerek:
+     - Sol tık ile modeli çevirin.
+     - Üstteki parametre çubuğundan **Duvar Yüksekliği** ve **Plan Boyutu (Ölçek)** değerlerini canlı olarak ayarlayın.
+     - **Zemin Kaplama** seçeneğinden ahşap, mermer veya beton döşemeyi belirleyin.
+5. **Çıktıları Dışa Aktarma:**
+   - Sağ paneldeki dosya listesinden `.obj` 3B modelini ve segmentasyon maskelerini görüntüleyin.
+   - **"Open Folder"** ile çıktı dizinini açın veya **"Export All..."** ile dosyaları istediğiniz bir klasöre dışa aktarın.

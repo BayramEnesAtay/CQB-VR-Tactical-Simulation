@@ -28,6 +28,7 @@ from floorplan_app.services.pipeline.base import (
     PipelineAdapterInterface,
     PipelineResult,
 )
+from floorplan_app.services.pipeline.cubicasa_runtime import CubiCasaRuntimeAdapter
 from floorplan_app.services.pipeline.mock import MockPipelineAdapter
 from floorplan_app.services.validator import ImageValidationService
 from floorplan_app.ui.components.header_toolbar import HeaderToolbar
@@ -60,8 +61,10 @@ class MainWindow(QMainWindow):
         self._thread_pool = QThreadPool.globalInstance()
         self._current_worker: PipelineWorker | None = None
 
-        # Configurable conversion adapter (Mock by default)
-        self._adapter: PipelineAdapterInterface = adapter if adapter is not None else MockPipelineAdapter()
+        # Configurable conversion adapter (Real CubiCasa pipeline by default)
+        self._adapter: PipelineAdapterInterface = (
+            adapter if adapter is not None else CubiCasaRuntimeAdapter()
+        )
 
         self._setup_layout()
         self._wire_signals()
@@ -122,6 +125,7 @@ class MainWindow(QMainWindow):
         self.right_panel.choose_destination_requested.connect(self._on_choose_destination)
         self.right_panel.open_output_dir_requested.connect(self._on_open_output_dir_requested)
         self.right_panel.export_requested.connect(self._on_export_requested)
+        self.right_panel.output_selected.connect(self._on_output_selected)
 
     def _on_open_image_requested(self) -> None:
         """Opens native file dialog for selecting a 2D floor-plan image."""
@@ -237,8 +241,39 @@ class MainWindow(QMainWindow):
         self.left_panel.set_conversion_success(is_mock=result.is_mock)
         self.right_panel.set_output_files(result.output_files, is_mock=result.is_mock)
 
+        # Check if 3D model was produced and prepare 3D viewport
+        obj_candidates = [f for f in result.output_files if f.suffix.lower() == ".obj"]
+        if obj_candidates:
+            self.workspace_panel.viewer_3d.load_obj(obj_candidates[0])
+            self.workspace_panel.btn_mode_3d.setEnabled(True)
+            self.workspace_panel.btn_mode_3d.setText("3D Görünüm")
+
+        # Automatically display neural overlay on 2D canvas if generated
+        overlay_candidates = [
+            f for f in result.output_files
+            if ("overlay" in f.name.lower() or "rooms" in f.name.lower() or "segmentation" in f.name.lower())
+            and f.suffix.lower() in [".png", ".jpg", ".jpeg"]
+        ]
+        if overlay_candidates:
+            self.workspace_panel.load_plan(overlay_candidates[0])
+
         mode_str = " (Simulation Mode)" if result.is_mock else ""
         self.status_bar.set_message(f"Conversion complete{mode_str}. {len(result.output_files)} files ready.")
+
+    def _on_output_selected(self, file_path: Path) -> None:
+        """Displays chosen output image on canvas or 3D model in viewport."""
+        if file_path.suffix.lower() in [".png", ".jpg", ".jpeg"]:
+            loaded = self.workspace_panel.load_plan(file_path)
+            if loaded:
+                self.status_bar.set_message(f"Displaying 2D layer: {file_path.name}")
+        elif file_path.suffix.lower() == ".obj":
+            loaded = self.workspace_panel.load_3d_model(file_path)
+            if loaded:
+                self.status_bar.set_message(f"Displaying 3D Model: {file_path.name}")
+        elif file_path.suffix.lower() == ".json":
+            self.status_bar.set_message(f"Summary Report: {file_path.name}")
+
+
 
     def _on_pipeline_error(self, error_message: str) -> None:
         """Handles pipeline failure."""

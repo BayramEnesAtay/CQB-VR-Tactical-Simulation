@@ -77,3 +77,10 @@ ehthumbs.db
 tmp/
 temp/
 scratch/
+
+# Model Checkpoints & Runtime Outputs
+*.pkl
+*.pth
+*.pt
+runtime/output/*
+!runtime/output/.gitkeep

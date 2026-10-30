@@ -97,6 +97,18 @@ def get_application_stylesheet() -> str:
         color: {Palette.TEXT_MUTED};
     }}
 
+    QPushButton:checked {{
+        background-color: {Palette.ACCENT_EMERALD};
+        border-color: {Palette.ACCENT_EMERALD};
+        color: {Palette.TEXT_INVERTED};
+        font-weight: {Typography.WEIGHT_SEMIBOLD};
+    }}
+
+    QPushButton:checked:hover {{
+        background-color: {Palette.ACCENT_EMERALD_HOVER};
+        border-color: {Palette.ACCENT_EMERALD_HOVER};
+    }}
+
     /* Primary Action Buttons */
     QPushButton#PrimaryButton {{
         background-color: {Palette.PRIMARY};
@@ -120,6 +132,7 @@ def get_application_stylesheet() -> str:
         border-color: {Palette.PRIMARY_DISABLED};
         color: {Palette.TEXT_INVERTED};
     }}
+
 
     /* --- ToolButtons & Header Toolbar --- */
     QToolBar {{
@@ -181,7 +194,7 @@ def get_application_stylesheet() -> str:
         background-color: {Palette.BG_SURFACE};
         border: {Metrics.BORDER_WIDTH}px solid {Palette.BORDER_SUBTLE};
         border-radius: {Metrics.RADIUS_SM}px;
-        selection-background-color: #E2E8F0;
+        selection-background-color: {Palette.ACCENT_EMERALD_LIGHT};
         selection-color: {Palette.TEXT_PRIMARY};
         outline: none;
     }}
@@ -207,6 +220,75 @@ def get_application_stylesheet() -> str:
         border: none;
     }}
 
+    /* --- Workspace Mode Bar & Parameters Bar --- */
+    QFrame#WorkspaceModeBar {{
+        background-color: #F8FAFC;
+        border-bottom: 1px solid {Palette.BORDER_DEFAULT};
+    }}
+
+    QFrame#WorkspaceModeBar QPushButton {{
+        background-color: #FFFFFF;
+        color: #334155;
+        border: 1px solid #CBD5E1;
+        border-radius: 4px;
+        padding: 4px 14px;
+        font-weight: 600;
+        font-size: 12px;
+        min-height: 26px;
+    }}
+
+    QFrame#WorkspaceModeBar QPushButton:hover {{
+        background-color: #F1F5F9;
+        border-color: #94A3B8;
+        color: #0F172A;
+    }}
+
+    QFrame#WorkspaceModeBar QPushButton:checked {{
+        background-color: #E6F4F1;
+        border: 2px solid #0F766E;
+        color: #0D5D56;
+        font-weight: 700;
+    }}
+
+    QFrame#WorkspaceModeBar QPushButton:checked:hover {{
+        background-color: #D1EDE7;
+        color: #0D5D56;
+    }}
+
+    QFrame#WorkspaceModeBar QPushButton:disabled {{
+        background-color: #F1F5F9;
+        border: 1px solid #E2E8F0;
+        color: #94A3B8;
+    }}
+
+    QFrame#Parameters3DBar {{
+        background-color: #FFFFFF;
+        border-bottom: 1px solid #E2E8F0;
+    }}
+
+    QFrame#Parameters3DBar QLabel {{
+        font-weight: 600;
+        color: #1E293B;
+        font-size: 12px;
+    }}
+
+    QFrame#Parameters3DBar QDoubleSpinBox,
+    QFrame#Parameters3DBar QComboBox {{
+        background-color: #F8FAFC;
+        border: 1px solid #CBD5E1;
+        border-radius: 4px;
+        padding: 2px 6px;
+        color: #0F172A;
+        font-weight: 600;
+        min-height: 24px;
+    }}
+
+    QFrame#Parameters3DBar QDoubleSpinBox:focus,
+    QFrame#Parameters3DBar QComboBox:focus {{
+        border-color: #0F766E;
+        background-color: #FFFFFF;
+    }}
+
     /* --- Progress Bar --- */
     QProgressBar {{
         background-color: {Palette.BG_SUBTLE};
@@ -220,9 +302,10 @@ def get_application_stylesheet() -> str:
     }}
 
     QProgressBar::chunk {{
-        background-color: {Palette.PRIMARY};
+        background-color: {Palette.ACCENT_EMERALD};
         border-radius: 2px;
     }}
+
 
     /* --- ScrollBars --- */
     QScrollBar:vertical {{

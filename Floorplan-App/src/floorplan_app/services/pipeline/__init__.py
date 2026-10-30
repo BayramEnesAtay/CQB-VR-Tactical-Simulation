@@ -5,11 +5,14 @@ from floorplan_app.services.pipeline.base import (
     PipelineProgress,
     PipelineResult,
 )
+from floorplan_app.services.pipeline.cubicasa_runtime import CubiCasaRuntimeAdapter
 from floorplan_app.services.pipeline.mock import MockPipelineAdapter
 
 __all__ = [
     "PipelineAdapterInterface",
     "PipelineProgress",
     "PipelineResult",
+    "CubiCasaRuntimeAdapter",
     "MockPipelineAdapter",
 ]
+

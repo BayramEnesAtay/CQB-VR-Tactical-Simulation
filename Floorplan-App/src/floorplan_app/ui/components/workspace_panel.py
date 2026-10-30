@@ -5,6 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -18,10 +20,11 @@ from PySide6.QtWidgets import (
 from floorplan_app.core.config import SUPPORTED_IMAGE_EXTENSIONS, WORKSPACE_MIN_WIDTH
 from floorplan_app.core.theme import Spacing
 from floorplan_app.ui.components.plan_canvas import PlanCanvas
+from floorplan_app.ui.components.viewport_3d import Viewport3D
 
 
 class WorkspacePanel(QFrame):
-    """Central view area hosting the 2D interactive canvas and pending 3D view placeholder."""
+    """Central view area hosting the 2D interactive canvas and interactive 3D model viewport."""
 
     file_dropped = Signal(Path)
     zoom_changed = Signal(float)
@@ -43,30 +46,82 @@ class WorkspacePanel(QFrame):
         # 1. Mode Bar (Top of Workspace)
         mode_bar = QFrame(self)
         mode_bar.setObjectName("WorkspaceModeBar")
-        mode_bar.setFixedHeight(38)
-        mode_bar.setStyleSheet("background-color: #F8F9FA; border-bottom: 1px solid #CBD5E1;")
+        mode_bar.setFixedHeight(40)
         mode_layout = QHBoxLayout(mode_bar)
-        mode_layout.setContentsMargins(Spacing.SM, Spacing.XS, Spacing.SM, Spacing.XS)
+        mode_layout.setContentsMargins(Spacing.MD, Spacing.XS, Spacing.MD, Spacing.XS)
         mode_layout.setSpacing(Spacing.SM)
 
-        self.btn_mode_2d = QPushButton("2D Floor Plan", mode_bar)
+        self.btn_mode_2d = QPushButton("2D Kat Planı", mode_bar)
         self.btn_mode_2d.setCheckable(True)
         self.btn_mode_2d.setChecked(True)
+        self.btn_mode_2d.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_mode_2d.clicked.connect(self.show_2d_mode)
         mode_layout.addWidget(self.btn_mode_2d)
 
-        self.btn_mode_3d = QPushButton("3D View (Pending Conversion)", mode_bar)
-        self.btn_mode_3d.setEnabled(False)  # Explicitly pending
+        self.btn_mode_3d = QPushButton("3D Görünüm (Dönüştürme Bekleniyor)", mode_bar)
+        self.btn_mode_3d.setCheckable(True)
+        self.btn_mode_3d.setEnabled(False)  # Explicitly pending until conversion
+        self.btn_mode_3d.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_mode_3d.clicked.connect(self.show_3d_mode)
         mode_layout.addWidget(self.btn_mode_3d)
 
         mode_layout.addStretch()
 
-        self.viewport_badge = QLabel("Scale: 100% | Mode: 2D Plan", mode_bar)
+        self.viewport_badge = QLabel("Ölçek: 100% | Mod: 2D Plan", mode_bar)
         self.viewport_badge.setObjectName("MutedLabel")
         mode_layout.addWidget(self.viewport_badge)
 
         main_layout.addWidget(mode_bar, stretch=0)
 
-        # 2. Stacked View Area (Empty State vs. 2D Interactive Canvas)
+        # 1.5 3D Parameters Bar (Visible only when in 3D Mode)
+        self.bar_3d_controls = QFrame(self)
+        self.bar_3d_controls.setObjectName("Parameters3DBar")
+        self.bar_3d_controls.setFixedHeight(42)
+        p_layout = QHBoxLayout(self.bar_3d_controls)
+        p_layout.setContentsMargins(Spacing.MD, Spacing.XS, Spacing.MD, Spacing.XS)
+        p_layout.setSpacing(Spacing.MD)
+
+        lbl_h = QLabel("Duvar Yüksekliği:", self.bar_3d_controls)
+        self.spin_height = QDoubleSpinBox(self.bar_3d_controls)
+        self.spin_height.setRange(1.0, 6.0)
+        self.spin_height.setSingleStep(0.1)
+        self.spin_height.setValue(2.8)
+        self.spin_height.setSuffix(" m")
+        self.spin_height.setFixedWidth(85)
+        self.spin_height.setToolTip("Duvar yüksekliğini ayarlar (metre)")
+
+        lbl_w = QLabel("Plan Boyutu (Ölçek):", self.bar_3d_controls)
+        self.spin_scale = QDoubleSpinBox(self.bar_3d_controls)
+        self.spin_scale.setRange(0.4, 3.5)
+        self.spin_scale.setSingleStep(0.05)
+        self.spin_scale.setValue(1.0)
+        self.spin_scale.setSuffix(" x")
+        self.spin_scale.setFixedWidth(85)
+        self.spin_scale.setToolTip("Planın genel taban boyutunu her iki yönde de (en ve boy) dengeli büyütüp küçültür")
+
+        lbl_f = QLabel("Zemin Kaplama:", self.bar_3d_controls)
+        self.combo_floor = QComboBox(self.bar_3d_controls)
+        self.combo_floor.addItems(["Ahşap Parke (Warm Oak)", "Açık Mermer (Tile)", "Modern Beton (Concrete)"])
+        self.combo_floor.setMinimumWidth(190)
+        self.combo_floor.setToolTip("Bina zemin döşeme stilini seçin")
+
+        self.btn_reset_cam = QPushButton("Kamerayı Sıfırla", self.bar_3d_controls)
+        self.btn_reset_cam.setToolTip("3D kamera açısını ve mesafesini sıfırlar")
+
+        p_layout.addWidget(lbl_h)
+        p_layout.addWidget(self.spin_height)
+        p_layout.addWidget(lbl_w)
+        p_layout.addWidget(self.spin_scale)
+        p_layout.addWidget(lbl_f)
+        p_layout.addWidget(self.combo_floor)
+        p_layout.addWidget(self.btn_reset_cam)
+        p_layout.addStretch()
+
+        self.bar_3d_controls.setVisible(False)
+        main_layout.addWidget(self.bar_3d_controls, stretch=0)
+
+
+        # 2. Stacked View Area (Empty State vs. 2D Interactive Canvas vs. 3D Viewport)
         self.stack = QStackedWidget(self)
 
         # Page 0: Empty State
@@ -106,33 +161,92 @@ class WorkspacePanel(QFrame):
         self.canvas.file_dropped.connect(self.file_dropped.emit)
         self.stack.addWidget(self.canvas)
 
+        # Page 2: 3D Viewport
+        self.viewer_3d = Viewport3D(self.stack)
+        self.stack.addWidget(self.viewer_3d)
+
+        # Wire 3D parameter controls to viewer
+        self.spin_height.valueChanged.connect(self.viewer_3d.set_wall_height)
+        self.spin_scale.valueChanged.connect(self.viewer_3d.set_width_scale)
+        self.combo_floor.currentIndexChanged.connect(self.viewer_3d.set_floor_style)
+        self.btn_reset_cam.clicked.connect(self.viewer_3d.reset_view)
+
         main_layout.addWidget(self.stack, stretch=1)
 
     def load_plan(self, file_path: Path) -> bool:
         """Loads plan image into the canvas and displays the canvas view."""
-        self.stack.setCurrentIndex(1)
         success = self.canvas.load_image(file_path)
         if not success:
             self.stack.setCurrentIndex(0)
             return False
+        self.show_2d_mode()
         self.canvas.fit_in_view()
         return True
 
+    def load_3d_model(self, file_path: Path) -> bool:
+        """Loads OBJ model into the 3D viewport and switches to 3D mode."""
+        success = self.viewer_3d.load_obj(file_path)
+        if success:
+            self.btn_mode_3d.setEnabled(True)
+            self.btn_mode_3d.setText("3D Görünüm")
+            self.spin_height.blockSignals(True)
+            self.spin_height.setValue(self.viewer_3d._wall_height)
+            self.spin_height.blockSignals(False)
+            self.spin_scale.blockSignals(True)
+            self.spin_scale.setValue(self.viewer_3d._width_scale)
+            self.spin_scale.blockSignals(False)
+            self.show_3d_mode()
+            return True
+        return False
+
+    def show_2d_mode(self) -> None:
+        """Switches workspace display to 2D Plan view."""
+        self.btn_mode_2d.setChecked(True)
+        self.btn_mode_3d.setChecked(False)
+        self.bar_3d_controls.setVisible(False)
+        if self.canvas.has_image():
+            self.stack.setCurrentIndex(1)
+            percent = int(self.canvas._current_zoom * 100)
+            self.viewport_badge.setText(f"Ölçek: {percent}% | Mod: 2D Plan")
+        else:
+            self.stack.setCurrentIndex(0)
+            self.viewport_badge.setText("Ölçek: 100% | Mod: 2D Plan")
+
+    def show_3d_mode(self) -> None:
+        """Switches workspace display to interactive 3D model view."""
+        if not self.viewer_3d.has_model():
+            return
+        self.btn_mode_2d.setChecked(False)
+        self.btn_mode_3d.setChecked(True)
+        self.bar_3d_controls.setVisible(True)
+        self.stack.setCurrentIndex(2)
+        v_count = len(self.viewer_3d._vertices)
+        f_count = len(self.viewer_3d._faces)
+        self.viewport_badge.setText(f"3D Model ({v_count} köşe, {f_count} yüzey) | Mod: 3D Görünüm")
+
     def clear_plan(self) -> None:
-        """Clears active plan and returns to empty state."""
+        """Clears active plan and 3D model, returning to empty state."""
         self.canvas.clear_image()
-        self.stack.setCurrentIndex(0)
-        self.viewport_badge.setText("Scale: 100% | Mode: 2D Plan")
+        self.viewer_3d.clear()
+        self.bar_3d_controls.setVisible(False)
+        self.btn_mode_3d.setEnabled(False)
+        self.btn_mode_3d.setText("3D Görünüm (Dönüştürme Bekleniyor)")
+        self.show_2d_mode()
+
 
     def fit_view(self) -> None:
-        """Fits current plan to the visible canvas."""
+        """Fits current view (2D plan fit or 3D camera reset)."""
         if self.stack.currentIndex() == 1:
             self.canvas.fit_in_view()
+        elif self.stack.currentIndex() == 2:
+            self.viewer_3d.reset_view()
 
     def _on_canvas_zoom_changed(self, zoom: float) -> None:
-        percent = int(zoom * 100)
-        self.viewport_badge.setText(f"Scale: {percent}% | Mode: 2D Plan")
+        if self.stack.currentIndex() == 1:
+            percent = int(zoom * 100)
+            self.viewport_badge.setText(f"Scale: {percent}% | Mode: 2D Plan")
         self.zoom_changed.emit(zoom)
+
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if event.mimeData().hasUrls():

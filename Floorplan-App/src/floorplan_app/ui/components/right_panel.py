@@ -25,6 +25,7 @@ class RightPanel(QFrame):
     choose_destination_requested = Signal()
     open_output_dir_requested = Signal()
     export_requested = Signal()
+    output_selected = Signal(Path)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -56,6 +57,7 @@ class RightPanel(QFrame):
         self.output_list.setMinimumHeight(150)
         self.output_list.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.output_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.output_list.itemClicked.connect(self._on_item_clicked)
         output_layout.addWidget(self.output_list)
 
         self.empty_hint = QLabel("No outputs generated yet.", output_section)
@@ -146,3 +148,10 @@ class RightPanel(QFrame):
     def get_output_files(self) -> list[Path]:
         """Returns the list of generated output file paths."""
         return list(self._output_files)
+
+    def _on_item_clicked(self, item: QListWidgetItem) -> None:
+        """Emits output_selected for the clicked file item."""
+        idx = self.output_list.row(item)
+        if 0 <= idx < len(self._output_files):
+            self.output_selected.emit(self._output_files[idx])
+
