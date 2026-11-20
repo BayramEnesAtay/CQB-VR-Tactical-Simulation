@@ -1,8 +1,16 @@
 using UnityEngine;
 
+/// <summary>
+/// VR oyuncusunun kafasının (kamera) duvar veya engellerin içine girmesini tespit eder
+/// ve CharacterController aracılığıyla gövdeyi yatay düzlemde yumuşakça dışarı iter.
+/// Hem ilkel collider'ları (Box, Sphere, Capsule, Convex Mesh) hem de Non-Convex MeshCollider'ları
+/// sıfır GC allocation (NonAlloc) ile destekler.
+/// </summary>
 [RequireComponent(typeof(CharacterController))]
 public class VRCameraCollision : MonoBehaviour
 {
+    private const int MaxOverlapColliders = 16;
+
     [Header("Kamera ve Çarpışma Ayarları")]
     public Transform cameraTransform;
     public float collisionRadius = 0.15f;
@@ -13,85 +21,168 @@ public class VRCameraCollision : MonoBehaviour
     public bool kafaCarpismasindaGeriIt = true;
     public float geriItmeHizi = 3f;
 
-    private CharacterController controller;
+    private CharacterController _controller;
+    private readonly Collider[] _hitBuffer = new Collider[MaxOverlapColliders];
+    private Vector3 _lastValidHeadPos;
+    private bool _hasValidHeadPos;
 
-    void Awake()
+    private void Awake()
     {
-        controller = GetComponent<CharacterController>();
+        _controller = GetComponent<CharacterController>();
         OptimizeCharacterController();
     }
 
-    void Start()
+    private void Start()
     {
-        if (controller == null)
-            controller = GetComponent<CharacterController>();
-
-        OptimizeCharacterController();
-
         if (cameraTransform == null && Camera.main != null)
         {
             cameraTransform = Camera.main.transform;
         }
+
+        if (cameraTransform != null)
+        {
+            _lastValidHeadPos = cameraTransform.position;
+            _hasValidHeadPos = true;
+        }
     }
 
-    void OptimizeCharacterController()
+    private void OptimizeCharacterController()
     {
-        if (controller == null) return;
+        if (_controller == null) return;
 
         // VR için katı ve pürüzsüz duvar hissi veren, erken jitter'ı önleyen ayarlar
-        controller.radius = 0.2f;
-        controller.skinWidth = 0.02f;
-        controller.minMoveDistance = 0f;
-        controller.stepOffset = 0.35f;
-        controller.slopeLimit = 45f;
+        _controller.radius = 0.2f;
+        _controller.skinWidth = 0.02f;
+        _controller.minMoveDistance = 0f;
+        _controller.stepOffset = 0.35f;
+        _controller.slopeLimit = 45f;
     }
 
-    void Update()
+    private void Update()
     {
-        if (controller == null)
-        {
-            controller = GetComponent<CharacterController>();
-            if (controller == null) return;
-            OptimizeCharacterController();
-        }
+        if (_controller == null || cameraTransform == null) return;
 
-        if (cameraTransform == null)
-        {
-            if (Camera.main != null) cameraTransform = Camera.main.transform;
-            else return;
-        }
+        Vector3 headPos = cameraTransform.position;
 
-        // Kameranın kafa düzeyinde bir collider içine girip girmediğini kontrol et
-        Collider[] hitColliders = Physics.OverlapSphere(
-            cameraTransform.position,
+        // Zero-GC fizik sorgusu: kafa düzeyinde çakışan collider'ları kontrol et
+        int hitCount = Physics.OverlapSphereNonAlloc(
+            headPos,
             collisionRadius,
+            _hitBuffer,
             collisionMask,
             QueryTriggerInteraction.Ignore
         );
 
-        foreach (var col in hitColliders)
+        Vector3 totalPushDirection = Vector3.zero;
+        bool hasObstacleCollision = false;
+
+        for (int i = 0; i < hitCount; i++)
         {
-            // Karakterin kendi collider'ı ise kontrol etme
-            if (col == controller) continue;
+            Collider col = _hitBuffer[i];
+            if (col == null || col == _controller || col.transform.IsChildOf(transform))
+                continue;
 
-            if (kafaCarpismasindaGeriIt)
+            hasObstacleCollision = true;
+
+            if (!kafaCarpismasindaGeriIt)
+                continue;
+
+            Vector3 pushDir = CalculatePushDirection(col, headPos);
+            totalPushDirection += pushDir;
+        }
+
+        if (!hasObstacleCollision)
+        {
+            _lastValidHeadPos = headPos;
+            _hasValidHeadPos = true;
+            return;
+        }
+
+        if (kafaCarpismasindaGeriIt && totalPushDirection.sqrMagnitude > 0.0001f)
+        {
+            totalPushDirection.y = 0f;
+            if (totalPushDirection.sqrMagnitude > 0.0001f)
             {
-                // En yakın temas noktasını hesapla ve kamerayı duvardan dışarı doğru akıcı bir şekilde kaydır
-                Vector3 closestPoint = col.ClosestPoint(cameraTransform.position);
-                Vector3 pushDirection = cameraTransform.position - closestPoint;
-                pushDirection.y = 0f; // Sadece yatay düzlemde kaydır
-
-                if (pushDirection.sqrMagnitude > 0.0001f)
-                {
-                    pushDirection.Normalize();
-                    // controller.Move ile fiziksel kayma uygula (kesinlikle SimpleMove(zero) veya ani teleport değil!)
-                    controller.Move(pushDirection * geriItmeHizi * Time.deltaTime);
-                }
+                totalPushDirection.Normalize();
+                _controller.Move(totalPushDirection * (geriItmeHizi * Time.deltaTime));
             }
         }
     }
 
-    void OnDrawGizmosSelected()
+    /// <summary>
+    /// Verilen collider tipine göre (Convex/Primitive veya Non-Convex MeshCollider)
+    /// kafayı engelden uzaklaştıracak yatay itme yönünü hesaplar.
+    /// </summary>
+    private Vector3 CalculatePushDirection(Collider col, Vector3 headPos)
+    {
+        // Box, Sphere, Capsule veya Convex MeshCollider için doğrudan ClosestPoint kullan
+        if (SupportsClosestPoint(col))
+        {
+            Vector3 closestPoint = col.ClosestPoint(headPos);
+            Vector3 pushDir = headPos - closestPoint;
+            pushDir.y = 0f;
+
+            if (pushDir.sqrMagnitude > 0.0001f)
+            {
+                return pushDir.normalized;
+            }
+        }
+
+        // Non-Convex MeshCollider (ör. Tirroom) veya kafa tamamen collider içindeyse:
+        // Son geçerli temiz kafa konumundan şu anki konuma SphereCast atıp gerçek yüzey normalini bul
+        if (_hasValidHeadPos)
+        {
+            Vector3 travel = headPos - _lastValidHeadPos;
+            float distance = travel.magnitude;
+
+            if (distance > 0.0001f)
+            {
+                Vector3 castDir = travel / distance;
+                if (Physics.SphereCast(
+                    _lastValidHeadPos,
+                    collisionRadius * 0.5f,
+                    castDir,
+                    out RaycastHit hit,
+                    distance + collisionRadius,
+                    collisionMask,
+                    QueryTriggerInteraction.Ignore))
+                {
+                    Vector3 normalPush = hit.normal;
+                    normalPush.y = 0f;
+                    if (normalPush.sqrMagnitude > 0.0001f)
+                    {
+                        return normalPush.normalized;
+                    }
+                }
+
+                // SphereCast çarpmadıysa doğrudan son geçerli konuma geri it
+                Vector3 fallbackPush = _lastValidHeadPos - headPos;
+                fallbackPush.y = 0f;
+                if (fallbackPush.sqrMagnitude > 0.0001f)
+                {
+                    return fallbackPush.normalized;
+                }
+            }
+        }
+
+        return Vector3.zero;
+    }
+
+    /// <summary>
+    /// Unity'nin Collider.ClosestPoint metodunu hatasız destekleyen collider tiplerini doğrular.
+    /// </summary>
+    private static bool SupportsClosestPoint(Collider col)
+    {
+        if (col is BoxCollider || col is SphereCollider || col is CapsuleCollider)
+            return true;
+
+        if (col is MeshCollider meshCol && meshCol.convex)
+            return true;
+
+        return false;
+    }
+
+    private void OnDrawGizmosSelected()
     {
         if (cameraTransform != null)
         {
