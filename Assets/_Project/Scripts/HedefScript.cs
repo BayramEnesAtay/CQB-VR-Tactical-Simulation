@@ -8,6 +8,20 @@ public class HedefScript : MonoBehaviour
 
     public void Vuruldu()
     {
+        RailTargetInteractable railInteractable = GetComponent<RailTargetInteractable>();
+        if (railInteractable != null)
+        {
+            railInteractable.Vuruldu();
+            return;
+        }
+
+        RailTarget rail = GetComponent<RailTarget>();
+        if (rail != null)
+        {
+            rail.Vuruldu();
+            return;
+        }
+
         if (vuruldu) return;
         vuruldu = true;
         StartCoroutine(FlashVeYokOl());
