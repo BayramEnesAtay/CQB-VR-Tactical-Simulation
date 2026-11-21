@@ -50,15 +50,9 @@ class Viewport3D(QWidget):
         self._width_scale: float = 1.0
         self._floor_style: int = 0  # 0: Ahşap Parke, 1: Mermer/Karo, 2: Modern Beton
 
-        # Camera parameters
-        self._yaw: float = math.radians(-35)       # Horizontal azimuth
-        self._pitch: float = math.radians(30)      # Vertical elevation
-        self._distance: float = 25.0               # Distance from center
-        self._pan_x: float = 0.0                   # Screen-space pan X
-        self._pan_y: float = 0.0                   # Screen-space pan Y
-
         self._last_mouse_pos = None
         self._dragging_button = None
+        self.reset_view()
 
     def has_model(self) -> bool:
         """Returns True if a 3D model is currently loaded."""
@@ -74,10 +68,13 @@ class Viewport3D(QWidget):
         try:
             vertices: list[tuple[float, float, float]] = []
             faces: list[list[int]] = []
+            oriented_shell = False
 
             with open(path, "r", encoding="utf-8") as f:
                 for line in f:
                     line = line.strip()
+                    if line == "# FloorPlan3D oriented wall shell":
+                        oriented_shell = True
                     if not line or line.startswith("#"):
                         continue
                     parts = line.split()
@@ -93,7 +90,28 @@ class Viewport3D(QWidget):
                 return False
 
             self._raw_vertices = vertices
+            self._oriented_shell = oriented_shell
             self._faces = faces
+            # Omit only edges shared by faces lying in the same plane.
+            edge_normals = {}
+            self._internal_edges = set()
+            for face in faces:
+                if len(face) < 3:
+                    continue
+                a, b, c = (vertices[i] for i in face[:3])
+                u = [b[i] - a[i] for i in range(3)]
+                v = [c[i] - a[i] for i in range(3)]
+                normal = (u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0])
+                length = math.hypot(*normal)
+                if length == 0:
+                    continue
+                unit = tuple(n / length for n in normal)
+                for i, j in zip(face, face[1:] + face[:1]):
+                    edge = (min(i, j), max(i, j))
+                    other = edge_normals.get(edge)
+                    if other and sum(n*m for n, m in zip(unit, other)) > 0.999999:
+                        self._internal_edges.add(edge)
+                    edge_normals[edge] = unit
             self._model_path = path
 
             # Detect original wall height
@@ -175,9 +193,9 @@ class Viewport3D(QWidget):
         self.update()
 
     def reset_view(self) -> None:
-        """Resets camera to standard isometric angle centered on the model."""
-        self._yaw = math.radians(-35)
-        self._pitch = math.radians(32)
+        """Look down at the plan with image right (+X) and down (+Z) preserved."""
+        self._yaw = 0.0
+        self._pitch = math.radians(70)
         self._distance = max(self._bounding_radius * 2.6, 12.0)
         self._pan_x = 0.0
         self._pan_y = 0.0
@@ -247,6 +265,9 @@ class Viewport3D(QWidget):
         cx, cy, cz = self._center
         cos_yaw, sin_yaw = math.cos(self._yaw), math.sin(self._yaw)
         cos_pitch, sin_pitch = math.cos(self._pitch), math.sin(self._pitch)
+        eye_x = cx + self._pan_x - self._distance * sin_yaw * cos_pitch
+        eye_y = cy + self._pan_y + self._distance * sin_pitch
+        eye_z = cz + self._distance * cos_yaw * cos_pitch
         focal = min(w, h) * 1.25
 
         def project_world_point(wx: float, wy: float, wz: float):
@@ -262,7 +283,8 @@ class Viewport3D(QWidget):
             y2 = y1 * cos_pitch - z1 * sin_pitch
             z2 = y1 * sin_pitch + z1 * cos_pitch
 
-            z_cam = z2 + self._distance
+            # Positive z2 points toward the eye, so nearer faces have smaller depth.
+            z_cam = self._distance - z2
             if z_cam > 0.1:
                 factor = focal / z_cam
                 sx = w / 2.0 + x2 * factor
@@ -326,6 +348,8 @@ class Viewport3D(QWidget):
             nx = uy * vz_vec - uz * vy_vec
             ny = uz * vx_vec - ux * vz_vec
             nz = ux * vy_vec - uy * vx_vec
+            if self._oriented_shell and nx*(eye_x-v0[0]) + ny*(eye_y-v0[1]) + nz*(eye_z-v0[2]) <= 0:
+                continue
             norm_mag = math.sqrt(nx * nx + ny * ny + nz * nz)
 
             if norm_mag > 1e-6:
@@ -348,9 +372,17 @@ class Viewport3D(QWidget):
             g = int(min(255, base_g * intensity))
             b = int(min(255, base_b * intensity))
 
-            painter.setBrush(QColor(r, g, b))
+            color = QColor(r, g, b)
+            painter.setBrush(color)
             poly = QPolygonF([QPointF(p[0], p[1]) for p in pts])
+            painter.setPen(QPen(color, 0.75))
             painter.drawPolygon(poly)
+            painter.setPen(edge_pen)
+            for i, a in enumerate(face):
+                j = (i + 1) % len(face)
+                b = face[j]
+                if (min(a, b), max(a, b)) not in self._internal_edges:
+                    painter.drawLine(poly[i], poly[j])
 
         # 7. Render HUD Overlay Badges
         self._draw_hud_badges(painter, w, h)

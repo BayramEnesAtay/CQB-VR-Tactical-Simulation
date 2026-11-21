@@ -10,3 +10,4 @@ PuLP==2.7.0
 tqdm==4.70.1
 matplotlib==3.11.2
 lmdb==3.0.0
+shapely>=2.1,<3

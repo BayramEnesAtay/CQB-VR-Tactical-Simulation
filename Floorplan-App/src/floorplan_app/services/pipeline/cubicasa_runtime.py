@@ -142,6 +142,7 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
                 text=True,
                 bufsize=1,
                 cwd=str(script_path.parent),
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
 
             stdout_lines: list[str] = []

@@ -1,7 +1,9 @@
 """Tests for CubiCasaRuntimeAdapter executing real deep-learning inference."""
 
 from pathlib import Path
+import json
 import pytest
+from PIL import Image
 
 from floorplan_app.services.pipeline.cubicasa_runtime import CubiCasaRuntimeAdapter
 
@@ -65,4 +67,18 @@ def test_cubicasa_runtime_adapter_full_run(tmp_path: Path):
     assert ".png" in suffixes
     assert ".obj" in suffixes
     assert ".json" in suffixes
+
+    summary = json.loads((out_dir / "kroki_post_summary.json").read_text())
+    assert summary["model_input_size"] == 512
+    with Image.open(img_path) as source:
+        for artifact in result.output_files:
+            if artifact.suffix == ".png":
+                with Image.open(artifact) as rendered:
+                    assert rendered.size == source.size
+    _, _, w, h = summary["content_box_xywh"]
+    vertices = [list(map(float, line.split()[1:])) for line in
+                (out_dir / "kroki_3d_model.obj").read_text().splitlines() if line.startswith("v ")]
+    assert vertices
+    assert all(0 <= x <= w * 0.02 + 0.0001 and 0 <= z <= h * 0.02 + 0.0001
+               for x, _, z in vertices)
 

@@ -98,6 +98,7 @@ pip install -r requirements-dev.txt
 Modelin çalışabilmesi için eğitilmiş CubiCasa5k checkpoint ağırlık dosyasını şu konuma yerleştiriniz:
 ```text
 runtime/official/model_best_val_loss_var.pkl
+runtime/official/floortrans/models/model_1427.pth
 ```
 
 Model çıkarım ortamı bağımlılıkları `runtime/requirements.txt` dosyasında listelenmiştir:
@@ -119,6 +120,14 @@ veya modül olarak:
 ```bash
 python3 -m src.floorplan_app.main
 ```
+
+Windows'ta proje ortamları hazırlandıktan sonra masaüstü kısayolunu oluşturmak için:
+
+```powershell
+.\Create-DesktopShortcut.ps1
+```
+
+Kısayol, arayüzü launch.pyw üzerinden konsol penceresi açmadan başlatır.
 
 ---
 
@@ -150,8 +159,7 @@ bitirmeqt/
 ├── logs/                          # Çalışma zamanı logları (.gitkeep ile korunur)
 ├── outputs/                       # Üretilen 3B modeller ve segmentasyon çıktıları
 ├── sample_data/                   # Test ve denemeler için örnek mimari planlar
-│   ├── kroki.png
-│   └── sample_floorplan.png
+│   └── kroki.png
 ├── runtime/                       # CubiCasa5k derin öğrenme çıkarım paketi
 │   ├── README.md
 │   ├── requirements.txt

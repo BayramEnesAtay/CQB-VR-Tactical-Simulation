@@ -243,10 +243,13 @@ class MainWindow(QMainWindow):
 
         # Check if 3D model was produced and prepare 3D viewport
         obj_candidates = [f for f in result.output_files if f.suffix.lower() == ".obj"]
-        if obj_candidates:
-            self.workspace_panel.viewer_3d.load_obj(obj_candidates[0])
-            self.workspace_panel.btn_mode_3d.setEnabled(True)
+        viewer = self.workspace_panel.viewer_3d
+        has_geometry = bool(obj_candidates and viewer.load_obj(obj_candidates[0]))
+        self.workspace_panel.btn_mode_3d.setEnabled(has_geometry)
+        if has_geometry:
             self.workspace_panel.btn_mode_3d.setText("3D Görünüm")
+        else:
+            viewer.clear()
 
         # Automatically display neural overlay on 2D canvas if generated
         overlay_candidates = [
@@ -259,6 +262,8 @@ class MainWindow(QMainWindow):
 
         mode_str = " (Simulation Mode)" if result.is_mock else ""
         self.status_bar.set_message(f"Conversion complete{mode_str}. {len(result.output_files)} files ready.")
+        if obj_candidates and not has_geometry:
+            self.status_bar.set_message("2B çıktı hazır. Görüntülenecek 3B duvar bulunamadı.")
 
     def _on_output_selected(self, file_path: Path) -> None:
         """Displays chosen output image on canvas or 3D model in viewport."""
