@@ -8,7 +8,7 @@ Follows a restrained, professional engineering desktop aesthetic:
 - High-contrast, readable typography
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -92,3 +92,40 @@ class Metrics:
     INPUT_HEIGHT: int = 28
     HEADER_HEIGHT: int = 36
     STATUS_HEIGHT: int = 24
+
+
+def get_palette(mode='light'):
+    """Return per-window colors without changing shared global theme state."""
+    light = replace(Palette(), BG_WINDOW='#efede7', BG_SURFACE='#fcfbf7',
+        BG_SIDEBAR='#fcfbf7', BG_HEADER='#fcfbf7', BG_SUBTLE='#f1eee7',
+        BORDER_DEFAULT='#d7d0c2', BORDER_SUBTLE='#e2ddd2', BORDER_FOCUS='#a5583d',
+        TEXT_PRIMARY='#343a32', TEXT_SECONDARY='#666c60', TEXT_MUTED='#85897f',
+        PRIMARY='#a5583d', PRIMARY_HOVER='#90482f', PRIMARY_PRESSED='#7c3c27',
+        PRIMARY_DISABLED='#c9b6a8', ACCENT_EMERALD='#a5583d',
+        ACCENT_EMERALD_HOVER='#90482f', ACCENT_EMERALD_LIGHT='#f4e7de')
+    if mode != 'dark':
+        return light
+    return replace(light, BG_WINDOW='#1c201e', BG_SURFACE='#252b27',
+        BG_SIDEBAR='#252b27', BG_HEADER='#252b27', BG_SUBTLE='#303832',
+        BORDER_DEFAULT='#485047', BORDER_SUBTLE='#3b433c', BORDER_FOCUS='#e4ad8f',
+        TEXT_PRIMARY='#f0eee5', TEXT_SECONDARY='#c3c9bc', TEXT_MUTED='#a0a99a',
+        TEXT_INVERTED='#241e19', PRIMARY='#e4ad8f', PRIMARY_HOVER='#efc4a9',
+        PRIMARY_PRESSED='#d3997a', PRIMARY_DISABLED='#64574b',
+        ACCENT_EMERALD='#e4ad8f', ACCENT_EMERALD_HOVER='#efc4a9',
+        ACCENT_EMERALD_LIGHT='#49392f', STATUS_SUCCESS='#a5ca9b',
+        STATUS_WARNING='#edc17d', STATUS_ERROR='#f39d91', STATUS_NEUTRAL='#bcc5b7')
+
+
+def qt_palette(colors):
+    from PySide6.QtGui import QColor, QPalette
+    result = QPalette()
+    for role, color in [('Window', colors.BG_WINDOW), ('WindowText', colors.TEXT_PRIMARY),
+        ('Base', colors.BG_SURFACE), ('AlternateBase', colors.BG_SUBTLE),
+        ('Text', colors.TEXT_PRIMARY), ('Button', colors.BG_SURFACE),
+        ('ButtonText', colors.TEXT_PRIMARY), ('Highlight', colors.PRIMARY),
+        ('HighlightedText', colors.TEXT_INVERTED), ('ToolTipBase', colors.BG_SURFACE),
+        ('ToolTipText', colors.TEXT_PRIMARY), ('PlaceholderText', colors.TEXT_MUTED)]:
+        result.setColor(getattr(QPalette.ColorRole, role), QColor(color))
+    result.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor(colors.TEXT_MUTED))
+    result.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText, QColor(colors.TEXT_MUTED))
+    return result

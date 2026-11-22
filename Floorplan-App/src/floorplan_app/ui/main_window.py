@@ -2,18 +2,20 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QThreadPool, Qt
+from PySide6.QtCore import QThreadPool, Qt, QSettings
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QFileDialog,
     QMainWindow,
     QMessageBox,
     QSplitter,
+    QTabWidget,
     QWidget,
 )
 
 from floorplan_app.core.config import (
     APP_NAME,
+    APP_ORG,
     LEFT_PANEL_DEFAULT_WIDTH,
     RIGHT_PANEL_DEFAULT_WIDTH,
     SUPPORTED_IMAGE_EXTENSIONS,
@@ -38,6 +40,8 @@ from floorplan_app.ui.components.status_bar import AppStatusBar
 from floorplan_app.ui.components.workspace_panel import WorkspacePanel
 from floorplan_app.ui.styles.style_sheet import get_application_stylesheet
 from floorplan_app.workers.pipeline_worker import PipelineWorker
+from floorplan_app.ui.annotation_panel import AnnotationPanel
+from floorplan_app.core.theme import get_palette, qt_palette
 
 logger = setup_logger(__name__)
 
@@ -49,12 +53,13 @@ class MainWindow(QMainWindow):
         self,
         adapter: PipelineAdapterInterface | None = None,
         parent: QWidget | None = None,
+        settings: QSettings | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT)
         self.resize(WINDOW_DEFAULT_WIDTH, WINDOW_DEFAULT_HEIGHT)
-        self.setStyleSheet(get_application_stylesheet())
+        self._settings = settings if settings is not None else QSettings(APP_ORG, APP_NAME)
         self.setAcceptDrops(True)
 
         self._active_file_path: Path | None = None
@@ -68,6 +73,8 @@ class MainWindow(QMainWindow):
 
         self._setup_layout()
         self._wire_signals()
+        self.apply_theme(self._settings.value('appearance/theme', 'light'), persist=False)
+        self._on_tab_changed(0)
         logger.info(f"MainWindow initialized with adapter: {self._adapter.adapter_name}")
 
     def _setup_layout(self) -> None:
@@ -100,7 +107,12 @@ class MainWindow(QMainWindow):
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 0)
 
-        self.setCentralWidget(self.splitter)
+        self.tabs = QTabWidget(self)
+        self.tabs.addTab(self.splitter, 'Dönüştürme')
+        self.annotation_panel = AnnotationPanel(self.tabs)
+        self.tabs.addTab(self.annotation_panel, 'Etiketleme')
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+        self.setCentralWidget(self.tabs)
 
         # 3. Status Bar
         self.status_bar = AppStatusBar(self)
@@ -113,7 +125,10 @@ class MainWindow(QMainWindow):
         self.left_panel.select_file_requested.connect(self._on_open_image_requested)
 
         # View actions
-        self.toolbar.reset_view_requested.connect(self.workspace_panel.fit_view)
+        self.toolbar.reset_view_requested.connect(self._reset_active_view)
+        self.toolbar.theme_changed.connect(self.apply_theme)
+        self.toolbar.save_requested.connect(self.annotation_panel.save)
+        self.annotation_panel.workspace_changed.connect(lambda: self._on_tab_changed(self.tabs.currentIndex()))
         self.workspace_panel.zoom_changed.connect(self._on_zoom_changed)
         self.workspace_panel.file_dropped.connect(self._handle_file_selected)
 
@@ -129,6 +144,10 @@ class MainWindow(QMainWindow):
 
     def _on_open_image_requested(self) -> None:
         """Opens native file dialog for selecting a 2D floor-plan image."""
+        if self.tabs.currentIndex() == 1:
+            self.annotation_panel.open_image()
+            self.toolbar.reset_btn.setEnabled(self.annotation_panel.document is not None)
+            return
         formats_filter = " ".join(f"*{ext}" for ext in SUPPORTED_IMAGE_EXTENSIONS)
         file_filter = f"Floor Plan Images ({formats_filter});;All Files (*)"
 
@@ -144,6 +163,8 @@ class MainWindow(QMainWindow):
 
     def _handle_file_selected(self, file_path: Path) -> bool:
         """Validates and loads the chosen floor-plan image."""
+        if self.tabs.currentIndex() == 1:
+            return self.annotation_panel.load_image(file_path)
         logger.info(f"Processing selected file: {file_path}")
         self.status_bar.set_message(f"Validating {file_path.name}...")
 
@@ -357,3 +378,48 @@ class MainWindow(QMainWindow):
                 self._handle_file_selected(path)
                 return
         event.ignore()
+
+    def _on_tab_changed(self, index):
+        self.toolbar.reset_btn.setEnabled(self.annotation_panel.document is not None if index == 1
+                                         else self._active_file_path is not None)
+        self.toolbar.open_btn.setVisible(index == 0)
+        self.toolbar.reset_btn.setVisible(index == 0)
+        self.toolbar.save_btn.setVisible(index == 1)
+        self.toolbar.save_btn.setEnabled(self.annotation_panel.document is not None and self.annotation_panel.worker is None)
+
+    def createPopupMenu(self):
+        # Fixed application header: do not expose Qt's toolbar visibility menu.
+        return None
+
+    def apply_theme(self, mode, persist=True):
+        self.theme_mode = mode if mode in ('light', 'dark') else 'light'
+        colors = get_palette(self.theme_mode)
+        self.setPalette(qt_palette(colors))
+        self.setStyleSheet(get_application_stylesheet(self.theme_mode))
+        self.toolbar.theme_combo.blockSignals(True)
+        self.toolbar.theme_combo.setCurrentIndex(self.toolbar.theme_combo.findData(self.theme_mode))
+        self.toolbar.theme_combo.blockSignals(False)
+        from floorplan_app.ui.components.plan_canvas import PlanCanvas
+        from floorplan_app.ui.components.viewport_3d import Viewport3D
+        for canvas in self.findChildren(PlanCanvas):
+            canvas.set_theme(colors)
+        for viewport in self.findChildren(Viewport3D):
+            viewport.set_theme(colors)
+        from floorplan_app.ui.components.editor_icons import tool_icon
+        for key, button in self.annotation_panel.tool_buttons.items():
+            button.setIcon(tool_icon(key, colors.TEXT_PRIMARY))
+        if persist:
+            self._settings.setValue('appearance/theme', self.theme_mode)
+            self._settings.sync()
+
+    def _reset_active_view(self):
+        if self.tabs.currentIndex() == 1:
+            self.annotation_panel.canvas.fit_in_view()
+        else:
+            self.workspace_panel.fit_view()
+
+    def closeEvent(self, event):
+        if not self.annotation_panel.can_leave():
+            event.ignore()
+            return
+        super().closeEvent(event)

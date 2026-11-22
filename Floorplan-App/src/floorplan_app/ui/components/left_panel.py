@@ -131,7 +131,7 @@ class LeftPanel(QFrame):
         self.val_res.setText(metadata.formatted_dimensions)
         self.val_size.setText(metadata.formatted_file_size)
         self.status_val.setText("Plan Verified")
-        self.status_val.setStyleSheet("color: #16A34A; font-weight: 600;")
+        self._set_status_tone("success")
         self.convert_btn.setEnabled(True)
         self.convert_btn.setText("Start Conversion")
         self.cancel_btn.setVisible(False)
@@ -142,7 +142,7 @@ class LeftPanel(QFrame):
         self.val_res.setText("—")
         self.val_size.setText("—")
         self.status_val.setText("Awaiting Input")
-        self.status_val.setStyleSheet("")
+        self._set_status_tone("")
         self.convert_btn.setEnabled(False)
         self.convert_btn.setText("Start Conversion")
         self.cancel_btn.setVisible(False)
@@ -150,7 +150,7 @@ class LeftPanel(QFrame):
     def set_validation_error(self, error_msg: str) -> None:
         """Displays validation failure state."""
         self.status_val.setText("Validation Failed")
-        self.status_val.setStyleSheet("color: #DC2626; font-weight: 600;")
+        self._set_status_tone("error")
         self.convert_btn.setEnabled(False)
 
     def set_processing_state(self, is_processing: bool) -> None:
@@ -162,7 +162,7 @@ class LeftPanel(QFrame):
             self.cancel_btn.setVisible(True)
             self.cancel_btn.setEnabled(True)
             self.status_val.setText("Processing [Simulation]...")
-            self.status_val.setStyleSheet("color: #2563EB; font-weight: 600;")
+            self._set_status_tone("processing")
         else:
             self.select_btn.setEnabled(True)
             self.convert_btn.setEnabled(True)
@@ -175,16 +175,22 @@ class LeftPanel(QFrame):
         self.set_processing_state(False)
         tag = " [Simulation]" if is_mock else ""
         self.status_val.setText(f"Completed{tag}")
-        self.status_val.setStyleSheet("color: #16A34A; font-weight: 600;")
+        self._set_status_tone("success")
 
     def set_conversion_error(self, message: str) -> None:
         """Updates controls upon conversion error."""
         self.set_processing_state(False)
         self.status_val.setText("Conversion Failed")
-        self.status_val.setStyleSheet("color: #DC2626; font-weight: 600;")
+        self._set_status_tone("error")
 
     def set_conversion_cancelled(self) -> None:
         """Updates controls upon cancellation."""
         self.set_processing_state(False)
         self.status_val.setText("Cancelled")
-        self.status_val.setStyleSheet("color: #D97706; font-weight: 600;")
+        self._set_status_tone("warning")
+
+    def _set_status_tone(self, tone):
+        self.status_val.setProperty('statusTone', tone)
+        self.status_val.style().unpolish(self.status_val)
+        self.status_val.style().polish(self.status_val)
+        self.status_val.update()

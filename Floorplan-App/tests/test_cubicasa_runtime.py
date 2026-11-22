@@ -70,6 +70,12 @@ def test_cubicasa_runtime_adapter_full_run(tmp_path: Path):
 
     summary = json.loads((out_dir / "kroki_post_summary.json").read_text())
     assert summary["model_input_size"] == 512
+    from floorplan_app.services.annotations import AnnotationDocument
+    draft = AnnotationDocument.from_dict(json.loads(
+        (out_dir / 'kroki_annotations.json').read_text(encoding='utf-8')), img_path)
+    assert draft.regions and draft.initial_prediction == draft.regions
+    assert not draft.reviewed
+    assert draft.prediction['model_input_size'] == 512
     with Image.open(img_path) as source:
         for artifact in result.output_files:
             if artifact.suffix == ".png":

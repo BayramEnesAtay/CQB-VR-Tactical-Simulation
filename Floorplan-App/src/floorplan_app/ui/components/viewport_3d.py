@@ -16,6 +16,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from floorplan_app.core.logger import setup_logger
+from floorplan_app.core.theme import get_palette
 
 logger = setup_logger(__name__)
 
@@ -36,6 +37,7 @@ class Viewport3D(QWidget):
         self.setObjectName("Viewport3D")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
+        self._theme = get_palette()
 
         self._raw_vertices: list[tuple[float, float, float]] = []
         self._vertices: list[tuple[float, float, float]] = []
@@ -57,6 +59,10 @@ class Viewport3D(QWidget):
     def has_model(self) -> bool:
         """Returns True if a 3D model is currently loaded."""
         return len(self._vertices) > 0 and len(self._faces) > 0
+
+    def set_theme(self, colors):
+        self._theme = colors
+        self.update()
 
     def load_obj(self, file_path: Path) -> bool:
         """Parses a Wavefront OBJ file and initializes 3D camera bounds."""
@@ -256,7 +262,7 @@ class Viewport3D(QWidget):
         h = self.height()
 
         # 1. Background Studio Canvas
-        painter.fillRect(0, 0, w, h, QColor("#F8FAFC"))
+        painter.fillRect(0, 0, w, h, QColor(self._theme.BG_SUBTLE))
 
         if not self.has_model():
             self._draw_empty_state(painter, w, h)
@@ -471,7 +477,7 @@ class Viewport3D(QWidget):
 
     def _draw_ground_grid(self, painter: QPainter, w: int, h: int, project_func) -> None:
         """Draws subtle exterior drafting grid lines at y = -0.2 for environment reference."""
-        grid_pen = QPen(QColor(226, 232, 240), 1.0)
+        grid_pen = QPen(QColor(self._theme.BORDER_SUBTLE), 1.0)
         grid_pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(grid_pen)
 
@@ -502,13 +508,13 @@ class Viewport3D(QWidget):
         guide_x = 16
         guide_y = h - guide_h - 14
 
-        painter.setPen(QPen(QColor(203, 213, 225, 220), 1.0))
-        painter.setBrush(QColor(255, 255, 255, 245))
+        painter.setPen(QPen(QColor(self._theme.BORDER_DEFAULT), 1.0))
+        painter.setBrush(QColor(self._theme.BG_SURFACE))
         guide_path = QPainterPath()
         guide_path.addRoundedRect(guide_x, guide_y, guide_w, guide_h, 6, 6)
         painter.drawPath(guide_path)
 
-        painter.setPen(QColor(15, 23, 42))  # Deep high-contrast dark text
+        painter.setPen(QColor(self._theme.TEXT_PRIMARY))
         font = painter.font()
         font.setPointSize(9)
         font.setBold(True)
@@ -535,7 +541,7 @@ class Viewport3D(QWidget):
 
     def _draw_empty_state(self, painter: QPainter, w: int, h: int) -> None:
         """Renders placeholder when no 3D model is active."""
-        painter.setPen(QColor(148, 163, 184))
+        painter.setPen(QColor(self._theme.TEXT_SECONDARY))
         font = painter.font()
         font.setPointSize(12)
         font.setBold(True)

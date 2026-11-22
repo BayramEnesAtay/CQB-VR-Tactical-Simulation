@@ -4,7 +4,7 @@
 [![GUI Toolkit](https://img.shields.io/badge/GUI-PySide6%20%28Qt%206%29-brightgreen.svg)](https://wiki.qt.io/Qt_for_Python)
 [![Deep Learning](https://img.shields.io/badge/AI%20Pipeline-CubiCasa5k%20CNN-red.svg)](https://github.com/CubiCasa/CubiCasa5k)
 [![3D Engine](https://img.shields.io/badge/3D%20Engine-Viewport3D%20%28Projected%29-orange.svg)]()
-[![Test Suite](https://img.shields.io/badge/tests-39%20passed-success.svg)](tests/)
+[![Test Suite](https://img.shields.io/badge/tests-53%20passed-success.svg)](tests/)
 
 Modern, duyarlı ve mühendislik odaklı masaüstü uygulaması: 2 boyutlu mimari kat planı ve eskiz görsellerini içe aktarma, derin öğrenme modeli (CubiCasa5k) ile analiz etme, duvar/oda poligonlarını çıkarma ve anında etkileşimli 3 boyutlu modellere (`.obj`) dönüştürme süreçlerini yönetir.
 
@@ -64,8 +64,8 @@ Modern, duyarlı ve mühendislik odaklı masaüstü uygulaması: 2 boyutlu mimar
 ### 1. Depoyu Klonlayın
 
 ```bash
-git clone https://github.com/<kullanici_adiniz>/<repo_adiniz>.git
-cd bitirmeqt
+git clone --branch feature/floorplan-desktop-app https://github.com/BayramEnesAtay/CQB-VR-Tactical-Simulation.git
+cd CQB-VR-Tactical-Simulation/Floorplan-App
 ```
 
 ### 2. Sanal Ortam Oluşturun ve Aktif Edin
@@ -87,6 +87,7 @@ python -m venv .venv
 ```bash
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
+pip install -e .
 ```
 
 ---
@@ -113,12 +114,12 @@ pip install -r runtime/requirements.txt
 Masaüstü uygulamasını çalıştırmak için:
 
 ```bash
-python3 src/floorplan_app/main.py
+floorplan-app
 ```
 
 veya modül olarak:
 ```bash
-python3 -m src.floorplan_app.main
+python -m floorplan_app.main
 ```
 
 Windows'ta proje ortamları hazırlandıktan sonra masaüstü kısayolunu oluşturmak için:
@@ -133,7 +134,7 @@ Kısayol, arayüzü launch.pyw üzerinden konsol penceresi açmadan başlatır.
 
 ## 🧪 Testlerin Çalıştırılması
 
-Proje kapsamındaki 39 adet otomatikleştirilmiş birim ve entegrasyon testi `pytest` ve `pytest-qt` ile doğrulanmaktadır:
+Proje kapsamındaki 53 otomatik test; dönüşüm entegrasyonu, etiketleme, maske dışa aktarımı, tema tercihi ve arayüz davranışlarını kontrol eder. Gerçek model testleri için runtime ortamı ve model ağırlıkları hazır olmalıdır.
 
 ```bash
 pytest
@@ -149,7 +150,7 @@ pytest -v
 ## 📁 Proje Dizin Yapısı
 
 ```text
-bitirmeqt/
+Floorplan-App/
 ├── .gitignore                     # Git tarafından takip edilmeyecek kurallar (model ağırlıkları, önbellekler vb.)
 ├── AGENTS.md                      # Proje mimari standartları ve kuralları
 ├── README.md                      # Proje dokümantasyonu ve kullanım rehberi
@@ -175,6 +176,7 @@ bitirmeqt/
 │       │   ├── states.py
 │       │   └── theme.py
 │       ├── services/              # İş mantığı ve servis katmanı
+│       │   ├── annotations.py     # Etiket belgesi, fırça geometrisi ve maske çıktısı
 │       │   ├── validator.py       # Görsel doğrulama servisi
 │       │   ├── file_manager.py    # Dışa aktarma ve dosya yöneticisi entegrasyonu
 │       │   └── pipeline/          # Dönüşüm hattı adaptörleri
@@ -183,6 +185,8 @@ bitirmeqt/
 │       │       └── mock.py
 │       ├── ui/                    # Kullanıcı arayüzü bileşenleri
 │       │   ├── main_window.py     # Ana pencere koordinatörü
+│       │   ├── annotation_panel.py # Etiketleme işlemleri ve geri alma geçmişi
+│       │   ├── annotation_layout.py # Etiketleme ekranı yerleşimi
 │       │   ├── components/
 │       │   │   ├── plan_canvas.py   # 2B interaktif plan tuvali
 │       │   │   ├── viewport_3d.py   # 3B interaktif model görüntüleyici
@@ -195,8 +199,10 @@ bitirmeqt/
 │       │       └── style_sheet.py   # QSS tasarım şablonu
 │       └── workers/
 │           └── pipeline_worker.py # QThread asenkron model yürütücüsü
-└── tests/                         # Otomatikleştirilmiş test paketi (39 test)
+└── tests/                         # Otomatikleştirilmiş test paketi
     ├── test_conversion_flow.py
+    ├── test_annotations.py
+    ├── test_themes.py
     ├── test_cubicasa_runtime.py
     ├── test_file_manager.py
     ├── test_main_window.py
@@ -229,3 +235,26 @@ bitirmeqt/
 5. **Çıktıları Dışa Aktarma:**
    - Sağ paneldeki dosya listesinden `.obj` 3B modelini ve segmentasyon maskelerini görüntüleyin.
    - **"Open Folder"** ile çıktı dizinini açın veya **"Export All..."** ile dosyaları istediğiniz bir klasöre dışa aktarın.
+
+### Mimari Atölye görünümü ve tema
+
+Sağ üstteki **Açık tema / Koyu tema** menüsü iki çalışma alanını, 2B tuvali ve 3B görüntüleyiciyi birlikte değiştirir. Tercih işletim sisteminin kullanıcı ayarlarında saklanır ve sonraki açılışta geri yüklenir. Varsayılan görünüm sıcak taş ve kiremit renkli açık temadır. Tema değiştirmek açık planı, etiketleri veya geri alma geçmişini değiştirmez.
+
+Etiketleme ekranında çizim araçları, fırça çapı ve renkli sınıflar solda; çalışma alanı ortada; **Bölgeler / Katmanlar / Bilgi** sekmeleri sağdadır. **Katmanlar** görünürlük ve saydamlığı, **Bilgi** kaynak ve proje alanlarını içerir. **Kaydet** sağ üsttedir; farklı kaydetme, inceleme onayı ve maskeleri dışa aktarma sağ panelin altındadır.
+
+### Etiketleme adımları
+
+1. **Etiketleme → Plan aç → Tahmin oluştur** ile model önerisini yükleyin. İsterseniz tahmin almadan da çizebilirsiniz.
+2. Renkli sınıf menüsünden sınıfı seçin. **Fırça** ile sol tuşa basılı tutarak boyayın; **Dikdörtgen çiz** ile köşeden köşeye sürükleyin. Fırça/silgi çapı **1–200 özgün görsel pikseli** arasında ayarlanabilir; yakınlaştırma bu değeri değiştirmez. **Esc** devam eden çizimi iptal eder.
+3. **Silgi**, seçilen sınıfın grubunu temizler: odalar, duvar/korkuluk, kapı/pencere ve incelenecek alanlar ayrı gruplardır. Fırça aynı gruptaki diğer bölgelerin üstüne yazabilir; farklı grupları korur. Seçili bölge aynı sınıftaysa boyama o bölgeyi genişletir. Seçim yoksa ilk temas edilen aynı sınıftaki bölge kullanılır. Ayrı bir oda için **Yeni bölge** seçin; bu, aynı sınıfta olsa da ayrı oda kimliği oluşturur.
+4. **Seç / düzenle** ile bölgeyi seçip **Seçili bölgeye sınıfı uygula** veya **Seçili bölgeyi sil** kullanın. Eski çokgenlerin sınır noktaları da düzenlenebilir; çokgen çizme aracı kaldırılmıştır. **Geri al / Yinele** veya **Ctrl+Z / Ctrl+Y**, her fırça sürüklemesini tek işlem olarak geri alır. Katman ve saydamlık kontrolleriyle planı inceleyin; kaynak ve proje/bina bilgisini girin.
+5. **Kaydet** ile JSON çalışmasını saklayın; **Etiket aç** ile devam edin. İlk model önerisi, düzenlenmiş bölgeler, iç boşluklar ve görselin SHA-256 kimliği korunur. Koordinatlar özgün görsel boyutundadır.
+6. Tüm planı kontrol edip **İncelendi olarak onayla → Maskeleri dışa aktar** seçin. Örtüşen odalar ve incelenecek alanlar onayı engeller; sonraki düzenleme onayı kaldırır.
+
+Dışa aktarım önceki sonuçları değiştirmeyen yeni bir klasöre `rooms.png`, `walls.png`, `openings.png`, 16 bit `room_instances.png`, `annotations.json` ve `manifest.json` yazar. Sınıflar CubiCasa kimliklerini kullanır. İşaretlenmemiş semantik pikseller **255 (ignore)**, oda örnek maskesinde etiketsiz pikseller **0** değerindedir. Semantik maskeler ayrı başlıklara aittir; doğrudan tam CubiCasa eğitim hedefi olarak kullanılamaz. Eğitim veri yükleyicisi ve junction heatmap üretimi henüz eklenmedi.
+
+Eski sürüm 1 JSON etiketleri açılabilir. Fırça/silgi düzeltmeleri sürüm 2 JSON içinde sıralı işlemler olarak saklanır; özgün model önerisi korunur. Ekran ve maske çıktısı aynı düzeltilmiş bölge geometrisini kullanır. Sınıf renkleri yalnız görselleştirme içindir, maske sınıf kimliklerini değiştirmez.
+
+Fırça ile düzeltilen bölgeler kontursuz ve saydam gösterilir; etiket saydamlığı ayarı fırça önizlemesi ve tüm etiketler için geçerlidir. Maske çıktısındaki sınıf değerleri bu ayardan etkilenmez. Canlı çizim doğrudan kalemle önizlenir, tamamlanan bölge geometrileri önbellekte tutulur ve yeni darbeler önceki geometriye eklenir.
+
+Bu sekme etiket verisi hazırlar. Otomatik eğitim, aktif öğrenme sıralaması ve düzenlemelerden yeniden 3B üretim bu sürümde bulunmaz. Görselin erişilebilir olması kullanım izni anlamına gelmez; kaynak ve kullanım iznini ayrıca kaydedin.

@@ -5,6 +5,8 @@ import argparse
 import json
 import os
 import sys
+import hashlib
+from uuid import uuid4
 
 import cv2
 import numpy as np
@@ -91,6 +93,39 @@ def wall_footprint(polygons, types, content_box):
 
     combined = shapely.union_all(walls).intersection(bounds)
     return combined.simplify(0), shapely.union_all(windows), shapely.union_all(doors)
+
+
+def annotation_draft(polygons, types, room_polygons, room_types, image_path, image_size, content_box):
+    """Keep holes and map decoder geometry back to source-image coordinates."""
+    x, y, w, h = content_box
+    width, height = image_size
+    bounds = shapely.box(x, y, x+w, y+h)
+    regions = []
+
+    def add(geometry, category, class_id):
+        for part in shapely.get_parts(geometry.intersection(bounds)):
+            if part.geom_type != 'Polygon' or part.area < .01:
+                continue
+            def ring_points(ring):
+                return [[min(width, max(0, (px-x)*width/w)),
+                         min(height, max(0, (py-y)*height/h))] for px, py in list(ring.coords)[:-1]]
+            regions.append(dict(id=uuid4().hex, category=category, class_id=int(class_id),
+                                points=ring_points(part.exterior),
+                                holes=[ring_points(ring) for ring in part.interiors]))
+
+    for polygon, kind in zip(room_polygons, room_types, strict=True):
+        add(polygon, 'room', kind['class'])
+    for polygon, kind in zip(polygons, types, strict=True):
+        if kind['type'] == 'wall':
+            add(Polygon(polygon), 'wall', kind['class'])
+        elif kind['class'] in (1, 2):
+            add(Polygon(polygon), 'window' if kind['class'] == 1 else 'door', kind['class'])
+    digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+    return dict(version=1, image=dict(path=str(image_path.resolve()), sha256=digest,
+                width=width, height=height), regions=regions, initial_prediction=regions,
+                prediction=dict(checkpoint_sha256=hashlib.sha256((OFFICIAL / 'model_best_val_loss_var.pkl').read_bytes()).hexdigest(),
+                                model_input_size=MODEL_SIZE, normalization='2*x/255-1', rotations=4),
+                reviewed=False, source='', project='')
 
 
 def wall_mesh_obj(footprints, height, scale):
@@ -222,6 +257,10 @@ def main():
     overlay_path = output_dir / f"{stem}_post_overlay.png"
     obj_path = output_dir / f"{stem}_3d_model.obj"
     summary_path = output_dir / f"{stem}_post_summary.json"
+    annotation_path = output_dir / f"{stem}_annotations.json"
+    annotation_path.write_text(json.dumps(annotation_draft(
+        polygons, types, room_polygons, room_types, image_path, original_size, content_box
+    ), ensure_ascii=False, indent=2), encoding='utf-8')
 
     room_bgr = ROOM_COLORS[:, ::-1][room_seg]
     save_png(room_path, room_bgr)
@@ -253,6 +292,7 @@ def main():
         "icon_output": str(icon_path),
         "overlay_output": str(overlay_path),
         "model_output": str(obj_path),
+        "annotation_output": str(annotation_path),
     }
     summary_path.write_text(json.dumps(summary, indent=2))
 

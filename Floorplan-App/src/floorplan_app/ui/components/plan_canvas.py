@@ -78,6 +78,10 @@ class PlanCanvas(QGraphicsView):
         self._current_zoom = 1.0
         self.zoom_changed.emit(self._current_zoom)
 
+    def set_theme(self, colors):
+        self.setBackgroundBrush(QColor(colors.BG_SUBTLE))
+        self.viewport().update()
+
     def has_image(self) -> bool:
         """Checks if a valid image is currently loaded."""
         return self._pixmap_item is not None and not self._pixmap_item.pixmap().isNull()

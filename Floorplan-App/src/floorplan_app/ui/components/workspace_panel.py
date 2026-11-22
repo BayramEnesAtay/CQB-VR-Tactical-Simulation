@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
+    QGridLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
@@ -58,7 +59,8 @@ class WorkspacePanel(QFrame):
         self.btn_mode_2d.clicked.connect(self.show_2d_mode)
         mode_layout.addWidget(self.btn_mode_2d)
 
-        self.btn_mode_3d = QPushButton("3D Görünüm (Dönüştürme Bekleniyor)", mode_bar)
+        self.btn_mode_3d = QPushButton("3D Görünüm", mode_bar)
+        self.btn_mode_3d.setToolTip('Dönüştürme tamamlandığında 3B modeli inceleyebilirsin.')
         self.btn_mode_3d.setCheckable(True)
         self.btn_mode_3d.setEnabled(False)  # Explicitly pending until conversion
         self.btn_mode_3d.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -69,6 +71,7 @@ class WorkspacePanel(QFrame):
 
         self.viewport_badge = QLabel("Ölçek: 100% | Mod: 2D Plan", mode_bar)
         self.viewport_badge.setObjectName("MutedLabel")
+        self.viewport_badge.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         mode_layout.addWidget(self.viewport_badge)
 
         main_layout.addWidget(mode_bar, stretch=0)
@@ -76,46 +79,44 @@ class WorkspacePanel(QFrame):
         # 1.5 3D Parameters Bar (Visible only when in 3D Mode)
         self.bar_3d_controls = QFrame(self)
         self.bar_3d_controls.setObjectName("Parameters3DBar")
-        self.bar_3d_controls.setFixedHeight(42)
-        p_layout = QHBoxLayout(self.bar_3d_controls)
+        self.bar_3d_controls.setFixedHeight(80)
+        p_layout = QGridLayout(self.bar_3d_controls)
         p_layout.setContentsMargins(Spacing.MD, Spacing.XS, Spacing.MD, Spacing.XS)
         p_layout.setSpacing(Spacing.MD)
 
-        lbl_h = QLabel("Duvar Yüksekliği:", self.bar_3d_controls)
+        lbl_h = QLabel("Yükseklik", self.bar_3d_controls)
         self.spin_height = QDoubleSpinBox(self.bar_3d_controls)
         self.spin_height.setRange(1.0, 6.0)
         self.spin_height.setSingleStep(0.1)
         self.spin_height.setValue(2.8)
         self.spin_height.setSuffix(" m")
-        self.spin_height.setFixedWidth(85)
+        self.spin_height.setFixedWidth(104)
         self.spin_height.setToolTip("Duvar yüksekliğini ayarlar (metre)")
 
-        lbl_w = QLabel("Plan Boyutu (Ölçek):", self.bar_3d_controls)
+        lbl_w = QLabel("Ölçek", self.bar_3d_controls)
         self.spin_scale = QDoubleSpinBox(self.bar_3d_controls)
         self.spin_scale.setRange(0.4, 3.5)
         self.spin_scale.setSingleStep(0.05)
         self.spin_scale.setValue(1.0)
         self.spin_scale.setSuffix(" x")
-        self.spin_scale.setFixedWidth(85)
+        self.spin_scale.setFixedWidth(104)
         self.spin_scale.setToolTip("Planın genel taban boyutunu her iki yönde de (en ve boy) dengeli büyütüp küçültür")
 
-        lbl_f = QLabel("Zemin Kaplama:", self.bar_3d_controls)
+        lbl_f = QLabel("Zemin", self.bar_3d_controls)
         self.combo_floor = QComboBox(self.bar_3d_controls)
-        self.combo_floor.addItems(["Ahşap Parke (Warm Oak)", "Açık Mermer (Tile)", "Modern Beton (Concrete)"])
-        self.combo_floor.setMinimumWidth(190)
+        self.combo_floor.addItems(["Parke", "Mermer", "Beton"])
+        self.combo_floor.setMinimumWidth(100)
         self.combo_floor.setToolTip("Bina zemin döşeme stilini seçin")
 
-        self.btn_reset_cam = QPushButton("Kamerayı Sıfırla", self.bar_3d_controls)
+        self.btn_reset_cam = QPushButton("Sıfırla", self.bar_3d_controls)
         self.btn_reset_cam.setToolTip("3D kamera açısını ve mesafesini sıfırlar")
 
-        p_layout.addWidget(lbl_h)
-        p_layout.addWidget(self.spin_height)
-        p_layout.addWidget(lbl_w)
-        p_layout.addWidget(self.spin_scale)
-        p_layout.addWidget(lbl_f)
-        p_layout.addWidget(self.combo_floor)
-        p_layout.addWidget(self.btn_reset_cam)
-        p_layout.addStretch()
+        for column, (label, control) in enumerate([(lbl_h, self.spin_height),
+            (lbl_w, self.spin_scale), (lbl_f, self.combo_floor)]):
+            p_layout.addWidget(label, 0, column)
+            p_layout.addWidget(control, 1, column)
+        p_layout.addWidget(self.btn_reset_cam, 1, 3)
+        p_layout.setColumnStretch(2, 1)
 
         self.bar_3d_controls.setVisible(False)
         main_layout.addWidget(self.bar_3d_controls, stretch=0)
@@ -149,6 +150,7 @@ class WorkspacePanel(QFrame):
             empty_box,
         )
         description.setObjectName("MutedLabel")
+        description.setWordWrap(True)
         description.setAlignment(Qt.AlignmentFlag.AlignCenter)
         box_layout.addWidget(description)
 
@@ -230,7 +232,7 @@ class WorkspacePanel(QFrame):
         self.viewer_3d.clear()
         self.bar_3d_controls.setVisible(False)
         self.btn_mode_3d.setEnabled(False)
-        self.btn_mode_3d.setText("3D Görünüm (Dönüştürme Bekleniyor)")
+        self.btn_mode_3d.setText("3D Görünüm")
         self.show_2d_mode()
 
 
