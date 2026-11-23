@@ -104,3 +104,38 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local Python tooling and floor-plan artifacts
+# Keep environments/caches out at any depth; preserve application source files.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+/Floorplan-App/outputs/
+/Floorplan-App/logs/
+/Floorplan-App/runtime/output/
+/Floorplan-App/tmp/
+/Floorplan-App/temp/
+/Floorplan-App/build/
+/Floorplan-App/dist/
+/Floorplan-App/**/*.pkl
+/Floorplan-App/**/*.pth
+/Floorplan-App/**/*.pt
+/Floorplan-App/**/*.onnx
+
+# Local research notes and manually collected examples (files stay on disk).
+/Floorplan-App/KARSILASTIRMA_512.md
+/Floorplan-App/KAYNAK_DOGRULAMA_SONUCLARI.md
+/Floorplan-App/TURKIYE_HAM_VERI_ON_INCELEME.md
+/Floorplan-App/assets/floor-plan-studio.ico
+/Floorplan-App/sample_data/deneme.jpg
+/Floorplan-App/sample_data/deneme2.jpg
+/Floorplan-App/sample_data/images.png
+/Floorplan-App/sample_data/indir (6).jpeg
+/Floorplan-App/sample_data/indir.jpeg
