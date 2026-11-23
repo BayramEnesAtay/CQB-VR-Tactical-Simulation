@@ -104,3 +104,8 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+Floorplan-App/assets/floor-plan-studio.ico
+Floorplan-App/KARSILASTIRMA_512.md
+Floorplan-App/KAYNAK_DOGRULAMA_SONUCLARI.md
+/Floorplan-App/sample_data
+Floorplan-App/TURKIYE_HAM_VERI_ON_INCELEME.md
