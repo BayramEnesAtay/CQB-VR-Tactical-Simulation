@@ -16,9 +16,32 @@ from metrics import Scores
 from train import loss_for, save_checkpoint, load_checkpoint
 import train
 from prepare import prepare
+from floortrans.loaders.svg_utils import get_icon
+from xml.dom import minidom
 
 
 class TrainingTests(unittest.TestCase):
+    def test_icon_affine_transforms_return_scalar_coordinates(self):
+        for parent in (False, True):
+            with self.subTest(parent=parent):
+                wrapper = ('class="FixedFurnitureSet" transform="matrix(2,0,0,2,10,20)"'
+                           if parent else '')
+                doc = minidom.parseString('<svg><g '+wrapper+'>'
+                    '<g id="fixture" transform="matrix(1,0,0,1,3,4)">'
+                    '<g class="BoundaryPolygon"><polygon points="1,1 5,1 5,5 1,5 "/></g>'
+                    '</g></g></svg>')
+                icon = next(e for e in doc.getElementsByTagName('g') if e.getAttribute('id') == 'fixture')
+                rr, cc, x, y = get_icon(icon)
+                expected_x = np.array([4,8,8,4])
+                expected_y = np.array([5,5,9,9])
+                if parent:
+                    expected_x = expected_x*2+10
+                    expected_y = expected_y*2+20
+                np.testing.assert_array_equal(x, expected_x)
+                np.testing.assert_array_equal(y, expected_y)
+                self.assertGreater(len(rr),0)
+                self.assertEqual(len(rr),len(cc))
+
     def test_svg_preparation_and_training_resume(self):
         tiny = dict(hidden_sizes=[8,16,40,64], depths=[1,1,1,1],
             num_attention_heads=[1,2,5,8], sr_ratios=[8,4,2,1], decoder_hidden_size=32)

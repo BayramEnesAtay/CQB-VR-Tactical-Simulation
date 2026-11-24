@@ -114,14 +114,15 @@ def get_icon(ee):
 
     if parent_transform is not None:
         for i in range(len(X)):
-            v = np.matrix([[X[i]], [Y[i]], [1]])
+            # A 1-D vector yields scalar coordinates, including on NumPy 2.x.
+            v = np.array([X[i], Y[i], 1.0])
             vv = np.matmul(M, v)
             new_x, new_y, _ = np.round(np.matmul(M_p, vv))
             X[i] = new_x
             Y[i] = new_y
     else:
         for i in range(len(X)):
-            v = np.matrix([[X[i]], [Y[i]], [1]])
+            v = np.array([X[i], Y[i], 1.0])
             vv = np.matmul(M, v)
             new_x, new_y, _ = np.round(vv)
             X[i] = new_x
