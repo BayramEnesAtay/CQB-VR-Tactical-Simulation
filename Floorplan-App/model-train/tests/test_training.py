@@ -19,9 +19,27 @@ from prepare import prepare
 from floortrans.loaders.svg_utils import get_icon
 from xml.dom import minidom
 from bundle import pack, restore
+from floortrans.loaders.house import House
+from types import SimpleNamespace
+import hashlib
 
 
 class TrainingTests(unittest.TestCase):
+    def test_wall_ids_above_255(self):
+        with tempfile.TemporaryDirectory() as temp:
+            svg = Path(temp)/'many.svg'
+            svg.write_text('<svg>'+'<g id="Wall"/>'*257+'</svg>')
+            instance = House.__new__(House)
+            def wall(element, number, shape):
+                if number == 257:
+                    raise RuntimeError('stop after assignment of wall 256')
+                return SimpleNamespace(rr=np.array([1]),cc=np.array([1]),end_points=[])
+            with patch('floortrans.loaders.house.PolygonWall',side_effect=wall):
+                with self.assertRaisesRegex(RuntimeError,'stop after'):
+                    instance.__init__(str(svg),4,4)
+            self.assertEqual(instance.wall_ids[1,1],256)
+            self.assertEqual(instance.walls[1,1],2)
+
     def test_icon_affine_transforms_return_scalar_coordinates(self):
         for parent in (False, True):
             with self.subTest(parent=parent):
@@ -60,6 +78,15 @@ class TrainingTests(unittest.TestCase):
                     '<g id="Wall"><polygon points="1,57 62,57 62,62 1,62 "/></g>'
                     '<g class="Space Kitchen"><polygon points="8,8 55,8 55,55 8,55 "/></g></svg>')
             prepare(source, prepared)
+            # Model an interrupted cache made before the exact uint8 repair.
+            progress = prepared/'preparation.json'
+            signature = json.loads(progress.read_text())
+            house_source = Path(sys.modules[House.__module__].__file__).read_text(encoding='utf-8')
+            signature['parser']['house.py'] = hashlib.sha256(house_source.replace(
+                'self.wall_ids = np.empty((height, width), dtype=np.int32)',
+                'self.wall_ids = np.empty((height, width), dtype=np.uint8)').encode()).hexdigest()
+            progress.write_text(json.dumps(signature))
+            (prepared/'manifest.json').unlink()
             with patch('prepare.House.get_segmentation_tensor', side_effect=AssertionError('Cached SVG was reparsed')):
                 prepare(source, prepared, resume=True)
             archive = root/'persistent/prepared-v1.zip'

@@ -362,7 +362,7 @@ class House:
         svg = minidom.parse(path)
         self.walls = np.empty((height, width), dtype=np.uint8)
         self.walls.fill(0)
-        self.wall_ids = np.empty((height, width), dtype=np.uint8)
+        self.wall_ids = np.empty((height, width), dtype=np.int32)
         self.wall_ids.fill(0)
         self.icons = np.zeros((height, width), dtype=np.uint8)
         # junction_id = 0

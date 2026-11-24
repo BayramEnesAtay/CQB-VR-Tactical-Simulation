@@ -44,8 +44,24 @@ def prepare(source, target, limit=0, resume=False):
     target.mkdir(parents=True, exist_ok=True)
     progress = target / 'preparation.json'
     if progress.exists():
-        if json.loads(progress.read_text()) != signature:
-            raise ValueError('Preparation version changed; choose a new output directory')
+        previous = json.loads(progress.read_text())
+        if previous != signature:
+            # Only this exact, semantics-preserving dtype repair may reuse caches.
+            # uint8 successfully processed IDs <=255 identically; ID 256 failed.
+            house_file = Path(sys.modules[House.__module__].__file__)
+            current = house_file.read_text(encoding='utf-8')
+            fixed = 'self.wall_ids = np.empty((height, width), dtype=np.int32)'
+            legacy = 'self.wall_ids = np.empty((height, width), dtype=np.uint8)'
+            accepted = json.loads(json.dumps(signature))
+            accepted['parser']['house.py'] = hashlib.sha256(
+                current.replace(fixed, legacy).encode('utf-8')).hexdigest()
+            if (not resume or (target/'manifest.json').exists() or
+                current.count(fixed) != 1 or previous != accepted):
+                raise ValueError('Preparation version changed; choose a new output directory')
+            pending = progress.with_suffix('.partial')
+            pending.write_text(json.dumps(signature, sort_keys=True))
+            pending.replace(progress)
+            print('Compatible wall-ID dtype repair: preserving verified completed samples.', flush=True)
     elif any(target.iterdir()):
         raise ValueError('Unrecognized partial output; choose a new output directory')
     else:
