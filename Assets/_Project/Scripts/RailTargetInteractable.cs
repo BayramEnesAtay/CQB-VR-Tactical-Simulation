@@ -2,144 +2,139 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Poligon kabinlerindeki raylara asılı duran hedef için gerçekçi sarkaç salınımı (pendulum / wobble),
-/// vuruş görseli ve ses geri bildirimi sağlayan C# etkileşim scripti.
-/// Hem Raycast tabanlı SilahScript hem de mermi çarpışması ile tam uyumludur.
-/// </summary>
 public class RailTargetInteractable : MonoBehaviour
 {
-    [Header("Sallanma (Pendulum / Wobble) Parametreleri")]
-    [Tooltip("Hedefin asıldığı üst pivot noktası")]
     public Transform donusPivot;
     public float darbeSiddeti = 30f;
     public float sonumlemeKatsayisi = 2.4f;
     public float yaylanmaFrekansi = 8.5f;
-
-    [Header("Görsel & Ses Geri Bildirimi")]
+    [Range(1f, 25f)] public float maximumAngle = 12f;
     public Renderer hedefRenderer;
     public Color vurusFlashRengi = Color.red;
     public float flashSuresi = 0.15f;
     public AudioSource audioSource;
     public AudioClip vurusSesi;
+    public TargetHitMarks hitMarks;
+    private Vector2 angle;
+    private Vector2 velocity;
+    private Quaternion restRotation;
+    private readonly List<Material> materials = new List<Material>();
+    private readonly List<Color> originalColors = new List<Color>();
+    private Coroutine flash;
 
-    // İç salınım hesaplama değişkenleri
-    private float mevcutAci = 0f;
-    private float acisalHiz = 0f;
-    private Quaternion baslangicRotasyon;
-    private List<Material> materyaller = new List<Material>();
-    private List<Color> orijinalRenkler = new List<Color>();
-    private Coroutine flashRoutine;
-
-    void Awake()
+    private void Awake()
     {
-        if (donusPivot == null)
-        {
-            Transform foundPivot = transform.Find("Swing_Pivot");
-            donusPivot = foundPivot != null ? foundPivot : transform;
-        }
-
-        baslangicRotasyon = donusPivot.localRotation;
-
+        if (donusPivot == null) donusPivot = transform.Find("Swing_Pivot");
+        if (donusPivot == null) donusPivot = transform;
+        restRotation = donusPivot.localRotation;
         if (hedefRenderer == null)
         {
-            Transform board = transform.Find("Swing_Pivot/Target_Board");
+            var board = transform.Find("Swing_Pivot/Target_Board");
             if (board != null) hedefRenderer = board.GetComponent<Renderer>();
-            else hedefRenderer = GetComponentInChildren<Renderer>();
         }
-
         if (hedefRenderer != null)
         {
-            foreach (Material m in hedefRenderer.materials)
+            if (hitMarks == null) hitMarks = hedefRenderer.GetComponent<TargetHitMarks>();
+            foreach (var material in hedefRenderer.materials)
             {
-                materyaller.Add(m);
-                if (m.HasProperty("_BaseColor"))
-                    orijinalRenkler.Add(m.GetColor("_BaseColor"));
-                else if (m.HasProperty("_Color"))
-                    orijinalRenkler.Add(m.color);
-                else
-                    orijinalRenkler.Add(Color.white);
+                materials.Add(material);
+                originalColors.Add(material.HasProperty("_BaseColor") ? material.GetColor("_BaseColor") : material.color);
             }
         }
-
-        if (audioSource == null)
-            audioSource = GetComponent<AudioSource>();
+        if (audioSource == null) audioSource = GetComponent<AudioSource>();
     }
 
-    void Update()
+    private void Update()
     {
-        // Sönümlü harmonik sarkaç salınımı
-        if (Mathf.Abs(mevcutAci) > 0.02f || Mathf.Abs(acisalHiz) > 0.02f)
+        if (angle.sqrMagnitude < 0.0004f && velocity.sqrMagnitude < 0.0004f)
         {
-            float ivme = -yaylanmaFrekansi * yaylanmaFrekansi * mevcutAci - sonumlemeKatsayisi * acisalHiz;
-            acisalHiz += ivme * Time.deltaTime;
-            mevcutAci += acisalHiz * Time.deltaTime;
-
-            donusPivot.localRotation = baslangicRotasyon * Quaternion.Euler(mevcutAci, 0f, 0f);
+            angle = velocity = Vector2.zero;
+            donusPivot.localRotation = restRotation;
+            return;
         }
-        else if (donusPivot.localRotation != baslangicRotasyon)
+        // Small substeps keep damping stable when an Editor/device frame stalls.
+        float remaining = Mathf.Min(Time.deltaTime, 0.1f);
+        while (remaining > 0f)
         {
-            donusPivot.localRotation = baslangicRotasyon;
-            mevcutAci = 0f;
-            acisalHiz = 0f;
+            float step = Mathf.Min(remaining, 1f / 120f);
+            float frequency = Mathf.Max(0.1f, yaylanmaFrekansi);
+            velocity += (-frequency * frequency * angle - Mathf.Max(0.1f, sonumlemeKatsayisi) * velocity) * step;
+            angle += velocity * step;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                if (Mathf.Abs(angle[axis]) <= maximumAngle) continue;
+                angle[axis] = Mathf.Sign(angle[axis]) * maximumAngle;
+                velocity[axis] = 0;
+            }
+            remaining -= step;
         }
+        donusPivot.localRotation = restRotation * Quaternion.Euler(angle.x, 0f, angle.y);
     }
 
-    /// <summary>
-    /// SilahScript ve AutomaticFire'ın HedefScript üzerinden çağırdığı vuruş metodu
-    /// </summary>
+    public void ReceiveHit(Vector3 point, Vector3 normal, Vector3 direction)
+    {
+        if (!IsFinite(point) || !IsFinite(normal) || !IsFinite(direction) || direction.sqrMagnitude < 0.001f) return;
+        if (hitMarks != null) hitMarks.AddMark(point, normal);
+        var lever = donusPivot.InverseTransformPoint(point);
+        var localDirection = donusPivot.InverseTransformDirection(direction.normalized);
+        var torque = Vector3.Cross(lever, localDirection);
+        ApplyImpulse(new Vector2(torque.x, torque.z) * darbeSiddeti);
+    }
+
+    // Compatibility entry points for callers without a raycast payload.
     public void Vuruldu()
     {
-        OnHit(Vector3.forward * darbeSiddeti);
+        if (hedefRenderer == null) return;
+        ReceiveHit(hedefRenderer.bounds.center, -transform.forward, transform.forward);
     }
 
-    /// <summary>
-    /// İsabet yönü ve şiddetine göre sarkaç salınımını tetikler
-    /// </summary>
-    public void OnHit(Vector3 darbeVektoru)
+    public void OnHit(Vector3 impulse)
     {
-        // 1. Ses Geri Bildirimi
-        if (audioSource != null && vurusSesi != null)
-        {
-            audioSource.pitch = Random.Range(0.93f, 1.07f);
-            audioSource.PlayOneShot(vurusSesi);
-        }
-
-        // 2. Görsel Flash Geri Bildirimi
-        if (flashRoutine != null) StopCoroutine(flashRoutine);
-        flashRoutine = StartCoroutine(FlashEfekti());
-
-        // 3. Sarkaç Salınım İtme Kuvveti
-        float itme = darbeVektoru.magnitude * (darbeVektoru.z >= 0 ? 1f : -1f);
-        acisalHiz += itme;
+        if (hedefRenderer == null || impulse.sqrMagnitude < 0.001f) return;
+        var lever = donusPivot.InverseTransformPoint(hedefRenderer.bounds.center);
+        var torque = Vector3.Cross(lever, donusPivot.InverseTransformDirection(impulse));
+        ApplyImpulse(new Vector2(torque.x, torque.z));
     }
 
-    private IEnumerator FlashEfekti()
+    private void ApplyImpulse(Vector2 impulse)
     {
-        for (int i = 0; i < materyaller.Count; i++)
-        {
-            if (materyaller[i].HasProperty("_BaseColor"))
-                materyaller[i].SetColor("_BaseColor", vurusFlashRengi);
-            else if (materyaller[i].HasProperty("_Color"))
-                materyaller[i].color = vurusFlashRengi;
-        }
+        velocity = Vector2.ClampMagnitude(velocity + impulse, 120f);
+        if (audioSource != null && vurusSesi != null) audioSource.PlayOneShot(vurusSesi);
+        if (flash != null) StopCoroutine(flash);
+        flash = StartCoroutine(Flash());
+    }
 
+    private static bool IsFinite(Vector3 value)
+    {
+        return !float.IsNaN(value.sqrMagnitude) && !float.IsInfinity(value.sqrMagnitude);
+    }
+
+    private IEnumerator Flash()
+    {
+        foreach (var material in materials)
+            material.SetColor(material.HasProperty("_BaseColor") ? "_BaseColor" : "_Color", vurusFlashRengi);
         yield return new WaitForSeconds(flashSuresi);
-
-        for (int i = 0; i < materyaller.Count; i++)
-        {
-            if (materyaller[i].HasProperty("_BaseColor"))
-                materyaller[i].SetColor("_BaseColor", orijinalRenkler[i]);
-            else if (materyaller[i].HasProperty("_Color"))
-                materyaller[i].color = orijinalRenkler[i];
-        }
+        RestoreColors();
+        flash = null;
     }
 
-    // Fiziksel mermi çarpması durumunda tetiklenir
-    void OnCollisionEnter(Collision collision)
+    private void RestoreColors()
     {
-        Vector3 darbe = collision.relativeVelocity;
-        if (darbe.magnitude < 1f) darbe = Vector3.forward * darbeSiddeti;
-        OnHit(darbe);
+        for (int i = 0; i < materials.Count; i++)
+            materials[i].SetColor(materials[i].HasProperty("_BaseColor") ? "_BaseColor" : "_Color", originalColors[i]);
+    }
+
+    private void OnDisable()
+    {
+        if (flash != null) StopCoroutine(flash);
+        flash = null;
+        angle = velocity = Vector2.zero;
+        if (donusPivot != null) donusPivot.localRotation = restRotation;
+        RestoreColors();
+    }
+
+    private void OnDestroy()
+    {
+        foreach (var material in materials) Destroy(material);
     }
 }

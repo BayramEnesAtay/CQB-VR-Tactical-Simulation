@@ -6,6 +6,17 @@ public class HedefScript : MonoBehaviour
     public float flashSuresi = 0.3f;
     private bool vuruldu = false;
 
+    public void Vuruldu(RaycastHit hit, Vector3 direction)
+    {
+        var rail = GetComponent<RailTargetInteractable>();
+        if (rail != null)
+        {
+            rail.ReceiveHit(hit.point, hit.normal, direction);
+            return;
+        }
+        Vuruldu();
+    }
+
     public void Vuruldu()
     {
         RailTargetInteractable railInteractable = GetComponent<RailTargetInteractable>();
