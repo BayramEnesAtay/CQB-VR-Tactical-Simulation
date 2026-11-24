@@ -2,6 +2,19 @@
 
 ## Kalıcı veri paketi (smoke testlerinden sonraki aşama)
 
+Tam taramada beş eğitim görselinin held-out bölümlerde birebir kopyaları bulundu.
+`prepare.py --deduplicate` yalnız bu beş eğitim ID'sini dışarıda bırakır ve her
+çiftin kaynak görsel SHA-256 eşitliğini tekrar doğrular. Ham split dosyaları ve
+hazırlanmış örnek klasörleri silinmez. Manifest/paket yalnız kalan 4195 eğitim,
+400 doğrulama, 400 test kaydını içerir; dışlanan ID, korunan karşılık ve SVG
+özetleri manifest ve audit içinde kaydedilir. Yeni veya beklenmeyen bölümler arası
+kopya bulunursa işlem durmaya devam eder. Bu düzenlenmiş ayrım, orijinal
+CubiCasa benchmark'ıyla birebir aynı eğitim ayrımı olarak raporlanmamalıdır.
+
+Orijinal 4200/400/400 sayıları aşağıdaki eski hazırlık açıklamalarının başlangıç
+ayrımıdır; güncel tam veri notebook'u `--deduplicate` kullanır ve toplam 4995
+örneği paketler. Sınıf dağılımı yalnız 4195 eğitim kaydından hesaplanır.
+
 `notebooks/prepare_full_data_colab.ipynb` dosyasını Drive'a kopyalayıp CPU'da
 çalıştırın. Token yalnız Colab Secrets'taki `GITHUB_READ_TOKEN` üzerinden okunur.
 İlk sefer ham arşiv açılır, 4200/400/400 örnek hazırlanır ve denetlenir.

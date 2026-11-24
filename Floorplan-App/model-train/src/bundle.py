@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from data import letterbox, ROOMS, ICONS
-from prepare import digest
+from prepare import digest, TRAIN_DUPLICATES
 
 
 def safe_path(root, relative):
@@ -22,10 +22,24 @@ def audit(root, size=512, require_full=True):
     root = Path(root).resolve()
     manifest = json.loads((root/'manifest.json').read_text())
     counts = {s: len(v) for s,v in manifest['splits'].items()}
-    if require_full and (manifest['smoke_subset'] or counts != dict(train=4200,val=400,test=400)):
-        raise ValueError('Full package requires official 4200/400/400 split')
+    exclusions = manifest.get('excluded_train', [])
+    expected_train = 4195 if exclusions else 4200
+    if exclusions:
+        if ({(x['id'],x['retained_split'],x['retained_id']) for x in exclusions} != set(TRAIN_DUPLICATES)
+            or len(exclusions) != 5
+            or manifest.get('original_split_sizes') != dict(train=4200,val=400,test=400)):
+            raise ValueError('Unrecognized split adjustment policy')
+        train_ids = {x['id'] for x in manifest['splits']['train']}
+        for entry in exclusions:
+            retained = {x['id']:x for x in manifest['splits'][entry['retained_split']]}
+            if (entry['id'] in train_ids or entry['retained_id'] not in retained or
+                retained[entry['retained_id']]['image_sha256'] != entry['image_sha256']):
+                raise ValueError('Invalid exclusion record')
+    if require_full and (manifest['smoke_subset'] or counts != dict(train=expected_train,val=400,test=400)):
+        raise ValueError('Unexpected full split counts')
     report = dict(manifest_sha256=digest(root/'manifest.json'), size=size,
                   splits=counts, classes=dict(rooms=ROOMS,icons=ICONS), files={})
+    report['excluded_train'] = exclusions
     pixels = [np.zeros(12,dtype=np.int64),np.zeros(11,dtype=np.int64)]
     seen_ids, seen_images = set(), {}
     report['files']['manifest.json'] = digest(root/'manifest.json')

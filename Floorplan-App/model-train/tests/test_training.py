@@ -15,7 +15,7 @@ from models import build_model, logits, encoder_settings
 from metrics import Scores
 from train import loss_for, save_checkpoint, load_checkpoint
 import train
-from prepare import prepare
+from prepare import prepare, exclude_verified_duplicates
 from floortrans.loaders.svg_utils import get_icon
 from xml.dom import minidom
 from bundle import pack, restore
@@ -25,6 +25,24 @@ import hashlib
 
 
 class TrainingTests(unittest.TestCase):
+    def test_duplicate_exclusion_requires_matching_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ('a','b'):
+                (root/name).mkdir()
+                (root/name/'F1_scaled.png').write_bytes(b'identical-image')
+                (root/name/'model.svg').write_text('<svg/>')
+            original = dict(train=['a'],val=['b'],test=[])
+            adjusted = dict(original)
+            excluded = exclude_verified_duplicates(root,adjusted,[('a','val','b')])
+            self.assertEqual(adjusted['train'],[])
+            self.assertEqual(adjusted['val'],['b'])
+            self.assertEqual(original['train'],['a'])
+            self.assertEqual(excluded[0]['id'],'a')
+            (root/'b/F1_scaled.png').write_bytes(b'different')
+            with self.assertRaises(ValueError):
+                exclude_verified_duplicates(root,dict(original),[('a','val','b')])
+
     def test_wall_ids_above_255(self):
         with tempfile.TemporaryDirectory() as temp:
             svg = Path(temp)/'many.svg'
@@ -89,6 +107,10 @@ class TrainingTests(unittest.TestCase):
             (prepared/'manifest.json').unlink()
             with patch('prepare.House.get_segmentation_tensor', side_effect=AssertionError('Cached SVG was reparsed')):
                 prepare(source, prepared, resume=True)
+            (prepared/'manifest.json').unlink()
+            with patch('prepare.exclude_verified_duplicates', return_value=[]), patch(
+                'prepare.House.get_segmentation_tensor', side_effect=AssertionError('Cache lost during split update')):
+                prepare(source, prepared, resume=True, deduplicate=True)
             archive = root/'persistent/prepared-v1.zip'
             pack(prepared, archive, require_full=False)
             restored_data = root/'restored'

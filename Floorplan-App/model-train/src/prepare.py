@@ -11,6 +11,31 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'runtime' / 'official'))
 from floortrans.loaders.house import House
 
+# Exact byte duplicates found by the complete cross-split audit on this archive.
+TRAIN_DUPLICATES = (
+    ('high_quality_architectural/1860', 'val', 'high_quality_architectural/642'),
+    ('high_quality_architectural/194', 'val', 'high_quality_architectural/575'),
+    ('high_quality_architectural/1216', 'val', 'high_quality_architectural/1186'),
+    ('colorful/6296', 'test', 'high_quality/5836'),
+    ('high_quality/4011', 'val', 'high_quality/3750'),
+)
+
+
+def exclude_verified_duplicates(source, splits, pairs=TRAIN_DUPLICATES):
+    exclusions = []
+    for training_id, split, heldout_id in pairs:
+        if training_id not in splits['train'] or heldout_id not in splits[split]:
+            raise ValueError('Duplicate policy does not match source split IDs')
+        fingerprint = digest(source / training_id / 'F1_scaled.png')
+        if fingerprint != digest(source / heldout_id / 'F1_scaled.png'):
+            raise ValueError('Duplicate policy image hash mismatch: ' + training_id)
+        exclusions.append(dict(id=training_id, retained_split=split, retained_id=heldout_id,
+            image_sha256=fingerprint, reason='exact image duplicate across original splits',
+            train_svg_sha256=digest(source / training_id / 'model.svg'),
+            retained_svg_sha256=digest(source / heldout_id / 'model.svg')))
+    splits['train'] = [entry for entry in splits['train'] if entry not in {x['id'] for x in exclusions}]
+    return exclusions
+
 
 def digest(path):
     value = hashlib.sha256()
@@ -20,7 +45,7 @@ def digest(path):
     return value.hexdigest()
 
 
-def prepare(source, target, limit=0, resume=False):
+def prepare(source, target, limit=0, resume=False, deduplicate=False):
     source, target = Path(source).resolve(), Path(target).resolve()
     if target.exists() and any(target.iterdir()) and not resume:
         raise ValueError('Choose a new empty output directory; prepared datasets are immutable.')
@@ -41,11 +66,20 @@ def prepare(source, target, limit=0, resume=False):
     signature = dict(split_hashes=manifest['split_hashes'], limit=limit,
         parser={name: digest(Path(sys.modules[House.__module__].__file__).parent / name)
                 for name in ('house.py', 'svg_utils.py')})
+    if deduplicate:
+        if limit:
+            raise ValueError('Deduplication policy is for full preparation only')
+        manifest['original_split_sizes'] = {s:len(v) for s,v in split_ids.items()}
+        manifest['excluded_train'] = exclude_verified_duplicates(source,split_ids)
+        signature['excluded_train'] = manifest['excluded_train']
     target.mkdir(parents=True, exist_ok=True)
     progress = target / 'preparation.json'
     if progress.exists():
         previous = json.loads(progress.read_text())
         if previous != signature:
+            # A split-only change may reuse masks: no label geometry is changed.
+            without_exclusions = {k:v for k,v in signature.items() if k != 'excluded_train'}
+            compatible_split_update = deduplicate and previous == without_exclusions
             # Only this exact, semantics-preserving dtype repair may reuse caches.
             # uint8 successfully processed IDs <=255 identically; ID 256 failed.
             house_file = Path(sys.modules[House.__module__].__file__)
@@ -56,12 +90,13 @@ def prepare(source, target, limit=0, resume=False):
             accepted['parser']['house.py'] = hashlib.sha256(
                 current.replace(fixed, legacy).encode('utf-8')).hexdigest()
             if (not resume or (target/'manifest.json').exists() or
-                current.count(fixed) != 1 or previous != accepted):
+                (not compatible_split_update and
+                 (current.count(fixed) != 1 or previous != accepted))):
                 raise ValueError('Preparation version changed; choose a new output directory')
             pending = progress.with_suffix('.partial')
             pending.write_text(json.dumps(signature, sort_keys=True))
             pending.replace(progress)
-            print('Compatible wall-ID dtype repair: preserving verified completed samples.', flush=True)
+            print('Compatible preparation update: preserving verified completed samples.', flush=True)
     elif any(target.iterdir()):
         raise ValueError('Unrecognized partial output; choose a new output directory')
     else:
@@ -88,6 +123,8 @@ def prepare(source, target, limit=0, resume=False):
                     all((destination / name).is_file() and digest(destination / name) == value
                         for name, value in cached['files'].items())):
                     records.append(cached['record'])
+                    if number % 100 == 0:
+                        print('verified cache', split, number, '/', len(entries), flush=True)
                     continue
             with Image.open(image_path) as image:
                 width, height = image.size
@@ -122,5 +159,6 @@ if __name__ == '__main__':
     parser.add_argument('--output', required=True)
     parser.add_argument('--limit', type=int, default=0, help='Smoke subset per split; never use for final results')
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--deduplicate', action='store_true', help='Exclude five verified training duplicates; retain held-out sets')
     args = parser.parse_args()
-    prepare(args.source, args.output, args.limit, args.resume)
+    prepare(args.source, args.output, args.limit, args.resume, args.deduplicate)
