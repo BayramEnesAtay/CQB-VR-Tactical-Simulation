@@ -18,6 +18,7 @@ import train
 from prepare import prepare
 from floortrans.loaders.svg_utils import get_icon
 from xml.dom import minidom
+from bundle import pack, restore
 
 
 class TrainingTests(unittest.TestCase):
@@ -59,6 +60,20 @@ class TrainingTests(unittest.TestCase):
                     '<g id="Wall"><polygon points="1,57 62,57 62,62 1,62 "/></g>'
                     '<g class="Space Kitchen"><polygon points="8,8 55,8 55,55 8,55 "/></g></svg>')
             prepare(source, prepared)
+            with patch('prepare.House.get_segmentation_tensor', side_effect=AssertionError('Cached SVG was reparsed')):
+                prepare(source, prepared, resume=True)
+            archive = root/'persistent/prepared-v1.zip'
+            pack(prepared, archive, require_full=False)
+            restored_data = root/'restored'
+            restore(archive,restored_data)
+            self.assertEqual((prepared/'manifest.json').read_bytes(),
+                             (restored_data/'manifest.json').read_bytes())
+            audit = json.loads((restored_data/'audit.json').read_text())
+            self.assertEqual(sum(audit['train_pixels']['rooms']),512*512)
+            self.assertEqual(audit['splits'],dict(train=1,val=1,test=1))
+            with self.assertRaises(ValueError): pack(prepared,root/'full.zip')
+            with open(archive,'ab') as stream: stream.write(b'corrupt')
+            with self.assertRaises(IOError): restore(archive,root/'corrupt')
             with Image.open(prepared/'train/train/rooms.png') as mask:
                 self.assertEqual(np.array(mask)[30,30],3)
             config = dict(model='mit-unet-b2', encoder='unused', size=64,

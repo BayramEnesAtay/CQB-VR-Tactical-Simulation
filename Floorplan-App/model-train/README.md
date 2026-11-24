@@ -1,5 +1,31 @@
 # Model training workspace
 
+## Kalıcı veri paketi (smoke testlerinden sonraki aşama)
+
+`notebooks/prepare_full_data_colab.ipynb` dosyasını Drive'a kopyalayıp CPU'da
+çalıştırın. Token yalnız Colab Secrets'taki `GITHUB_READ_TOKEN` üzerinden okunur.
+İlk sefer ham arşiv açılır, 4200/400/400 örnek hazırlanır ve denetlenir.
+Hazırlık aynı oturumda kesilirse `--resume` tamamlanan dosyaları doğrular.
+Tam VM kaybında paket yayınlanmadıysa hazırlık tekrarlanır.
+
+Paket `datasets/cubicasa-prepared-v1.zip` ve `.json` checksum kaydıyla Drive'a
+yayınlanır. Audit her görsel ve maskenin SHA-256 özetini, boyut/sınıf denetimini,
+bölüm sayılarını ve yalnız **train** maskelerinin 512 letterbox piksel dağılımını
+içerir. Restore arşivi ve açılan her dosyayı yeniden doğrular. Paket versiyonu
+üzerine yazılmaz; değiştirilmiş veriler için yeni isim kullanın.
+
+Paketleme için ham veri + hazırlanmış veri + geçici ZIP'e; ilk restore testi için
+ek açılmış kopyaya yer gerekir. Drive'ın arayüzündeki gerçek kotayı kontrol edin.
+`disk_usage` Drive hesabı kotasını her zaman doğru yansıtmayabilir.
+
+Yeni GPU oturumunda `train_colab.ipynb` bağlantı/kurulum hücrelerinden sonra
+`USE_PREPARED_PACKAGE=True` hücresini çalıştırın. Ham indirme ve SVG hazırlama
+hücrelerini atlayın. İki model aynı paket manifestini kullanır. Henüz sınıf
+dağılımı görülmediği için loss otomatik değiştirilmez: mevcut iki cross-entropy
+başlangıç reçetesidir. Dağılımı inceleyip ortak reçeteyi sabitledikten sonra
+yeni run isimleriyle uzun eğitim başlatın. Smoke checkpoint'lerini tam veriyle
+resume etmeyin.
+
 Status: training and Colab scaffolding implemented. Full dataset download and GPU
 training have not yet been run. Local synthetic checks do not establish model accuracy.
 
