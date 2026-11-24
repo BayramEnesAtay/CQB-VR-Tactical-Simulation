@@ -1,0 +1,20 @@
+# Large and private artifacts live outside source control.
+data/
+datasets/
+runs/
+checkpoints/
+artifacts/
+cache/
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.pkl
+*.safetensors
+*.onnx
+*.zip
+*.tar
+*.tar.gz

@@ -1,0 +1,10 @@
+# Install in an isolated training environment, not Studio's environment.
+transformers==5.17.0
+numpy>=1.26,<3
+Pillow>=11
+opencv-python-headless>=4.10
+scikit-image>=0.24
+svgpathtools>=1.6
+lmdb>=1.5
+scipy>=1.13
+# torch is supplied by Colab; record its exact version in each run.

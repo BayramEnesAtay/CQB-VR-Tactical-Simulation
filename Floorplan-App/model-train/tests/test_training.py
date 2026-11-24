@@ -1,0 +1,118 @@
+import json
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from argparse import Namespace
+from pathlib import Path
+import numpy as np
+import torch
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from data import letterbox
+from models import build_model, logits, encoder_settings
+from metrics import Scores
+from train import loss_for, save_checkpoint, load_checkpoint
+import train
+from prepare import prepare
+
+
+class TrainingTests(unittest.TestCase):
+    def test_svg_preparation_and_training_resume(self):
+        tiny = dict(hidden_sizes=[8,16,40,64], depths=[1,1,1,1],
+            num_attention_heads=[1,2,5,8], sr_ratios=[8,4,2,1], decoder_hidden_size=32)
+        torch.set_num_threads(2)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, prepared = root/'raw', root/'prepared'
+            source.mkdir()
+            for index, split in enumerate(('train','val','test')):
+                (source/(split+'.txt')).write_text('/'+split+'/\n')
+                folder = source/split; folder.mkdir()
+                Image.new('RGB',(64,64),(250,index,250)).save(folder/'F1_scaled.png')
+                (folder/'model.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg">'
+                    '<g id="Wall"><polygon points="1,1 62,1 62,6 1,6 "/></g>'
+                    '<g id="Wall"><polygon points="1,57 62,57 62,62 1,62 "/></g>'
+                    '<g class="Space Kitchen"><polygon points="8,8 55,8 55,55 8,55 "/></g></svg>')
+            prepare(source, prepared)
+            with Image.open(prepared/'train/train/rooms.png') as mask:
+                self.assertEqual(np.array(mask)[30,30],3)
+            config = dict(model='mit-unet-b2', encoder='unused', size=64,
+                batch_size=1, accumulation=2, epochs=2, lr=.001, weight_decay=.01,
+                seed=42, amp=False, checkpoint_minutes=10, boundary_tolerance=2, workers=0)
+            path = root/'config.json'; path.write_text(json.dumps(config))
+            args = Namespace(config=str(path), data=str(prepared), run=str(root/'run'),
+                epochs=None, size=None, limit=0, resume=False, evaluate=False)
+            def tiny_model(*a, **kw):
+                return build_model(config, pretrained=False, encoder_config=tiny)
+            def interrupt_after_save(*a, **kw):
+                save_checkpoint(*a, **kw)
+                raise KeyboardInterrupt()
+            with patch.object(train,'build_model',side_effect=tiny_model):
+                with patch.object(train,'save_checkpoint',side_effect=interrupt_after_save):
+                    with self.assertRaises(KeyboardInterrupt): train.main(args)
+                self.assertEqual(load_checkpoint(root/'run')['next_epoch'],1)
+                args.resume = True
+                train.main(args)
+                self.assertEqual(load_checkpoint(root/'run')['next_epoch'],2)
+                args.evaluate = True
+                train.main(args)
+                self.assertTrue((root/'run/test-metrics.json').exists())
+
+    def test_padding_and_ids(self):
+        image = Image.new('RGB', (8, 4), 'white')
+        x, labels = letterbox(image, [Image.new('L', image.size, 2), Image.new('L', image.size, 1)], 16)
+        self.assertEqual(x.shape, (16,16,3))
+        self.assertTrue((labels[:, :4] == 255).all())
+        self.assertTrue((labels[0,4:12] == 2).all())
+        self.assertTrue((labels[1,4:12] == 1).all())
+
+    def test_metrics_and_ignore(self):
+        truth = np.zeros((1,16,16), dtype=np.int64)
+        truth[:,4:12,4:12] = 2
+        truth[:,0] = 255
+        pred = truth.copy(); pred[:,0] = 1
+        score = Scores(3); score.update(pred, truth)
+        self.assertEqual(score.result()['miou'], 1.)
+        self.assertEqual(score.result()['boundary_f1'], 1.)
+        wrong = Scores(3); wrong.update(np.zeros_like(pred), truth)
+        self.assertLess(wrong.result()['miou'], 1.)
+
+    def test_both_models_backward_and_restore(self):
+        tiny = dict(hidden_sizes=[8,16,40,64], depths=[1,1,1,1],
+            num_attention_heads=[1,2,5,8], sr_ratios=[8,4,2,1], decoder_hidden_size=32)
+        torch.set_num_threads(2)
+        for name in ('segformer-b2', 'mit-unet-b2'):
+            with self.subTest(name=name):
+                config = {'model': name}
+                model = build_model(config, pretrained=False, encoder_config=tiny)
+                optimizer = torch.optim.AdamW(model.parameters(), lr=.001)
+                x = torch.randn(2,3,64,64)
+                target = torch.zeros(2,2,64,64, dtype=torch.long)
+                target[:,0,20:40] = 2; target[:,1,25:28] = 1
+                loss = loss_for(logits(model,x),target)
+                loss.backward(); optimizer.step()
+                self.assertTrue(torch.isfinite(loss))
+                model.eval()
+                with torch.no_grad(): expected = logits(model,x)
+                with tempfile.TemporaryDirectory() as temp:
+                    state = {'model': model.state_dict(), 'optimizer': optimizer.state_dict()}
+                    save_checkpoint(temp, state, best=True)
+                    save_checkpoint(temp, state)
+                    restored = load_checkpoint(temp)
+                    clone = build_model(config, pretrained=False, encoder_config=encoder_settings(model))
+                    clone.load_state_dict(restored['model']); clone.eval()
+                    with torch.no_grad(): torch.testing.assert_close(expected, logits(clone,x))
+                    replacement = torch.optim.AdamW(clone.parameters(), lr=.001)
+                    replacement.load_state_dict(restored['optimizer'])
+                    loss_for(logits(clone,x), target).backward(); replacement.step()
+                    save_checkpoint(temp, state)
+                    self.assertLessEqual(len(list(Path(temp).glob('checkpoint-*.pt'))),3)
+                    entry = json.loads((Path(temp)/'checkpoints.json').read_text())['latest']
+                    with open(Path(temp)/entry['file'], 'ab') as stream: stream.write(b'corrupt')
+                    with self.assertRaises(IOError): load_checkpoint(temp)
+
+
+if __name__ == '__main__':
+    unittest.main()

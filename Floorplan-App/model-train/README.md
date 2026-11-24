@@ -1,0 +1,106 @@
+# Model training workspace
+
+Status: training and Colab scaffolding implemented. Full dataset download and GPU
+training have not yet been run. Local synthetic checks do not establish model accuracy.
+
+Candidates: SegFormer-B2 and a precisely specified MiT + U-Net decoder model. The
+second model must not be described as an exact reproduction of published MiT-UNet
+until its architecture and training recipe have been checked against the paper.
+
+## Planned source layout
+
+- `configs/`: model and experiment settings.
+- `src/`: data preparation, training, evaluation and inference modules.
+- `notebooks/`: thin Colab launchers calling the source modules.
+- `tests/`: dataset alignment, class mapping and checkpoint resume checks.
+- `reports/`: small metrics and experiment summaries suitable for Git.
+
+Data, full run directories and model weights are ignored.
+Store training artifacts in Drive for the Colab phase, rather than Git or LFS.
+
+## Colab setup
+
+- Python 3; initially keep the current recommended runtime version.
+- Preparation: CPU. Training smoke test: T4 GPU if available.
+- Longer runs: benchmark the available L4 or A100 against T4 before spending
+  compute units. Do not select a premium GPU solely because it is available.
+- High RAM: off initially. It increases host RAM, not GPU VRAM.
+- Record the actual GPU, Python/PyTorch/CUDA versions and dependency versions for
+  every run. Pin a verified environment before the full comparison.
+- Run the two candidate models sequentially on the same fixed dataset splits.
+
+Suggested manual Drive layout: `Floorplan-Training/datasets/`,
+`Floorplan-Training/runs/segformer-b2/` and
+`Floorplan-Training/runs/mit-unet/`. Train from data copied to the VM's local disk;
+use Drive for durable archives, checkpoints and logs.
+
+## Required recovery contract for later implementation
+
+- Save a resumable checkpoint at each epoch and approximately every 10 minutes
+  at a completed optimizer step; retain latest, previous and best-validation saves.
+- A resume checkpoint includes model, optimizer, scheduler, mixed-precision scaler,
+  epoch/global step, random generator states, configuration, code commit and data
+  split identity. Record sampler/progress state if promising mid-epoch recovery.
+- Write locally, copy to a new versioned Drive file, verify its size/hash, then
+  publish it as a usable checkpoint. Keep the previous verified version.
+- Saving model weights alone is insufficient to resume the training state.
+- A killed runtime resumes from the last verified checkpoint; exact replay of
+  intervening batches is not promised. A new GPU session requires environment and
+  local dataset setup again.
+- CUDA out-of-memory: reduce micro-batch size and use mixed precision / gradient
+  accumulation as supported. Record effective batch size and changes. Reducing
+  input resolution changes the experiment and must be recorded explicitly.
+- Exhausted compute units / unavailable GPU: stop and resume later or use another
+  compatible GPU provider. High RAM and cache clearing do not replenish GPU quota.
+- Check available VM disk and Drive space before starting. Limit retained periodic
+  checkpoints so saves cannot silently fill persistent storage.
+
+## Evaluation decisions
+
+Use the official CubiCasa5K train/validation/test split. Select settings and best
+checkpoints on validation data, not test data. Hold Turkish test families apart
+before any adaptation. Initial targets are semantic masks; separately predicting
+boundaries or junction heatmaps is a future explicit architecture decision.
+
+Record per-class IoU/F1, boundary quality with a fixed documented tolerance,
+room separation and inference cost. Studio integration also requires converting
+masks into usable room/wall/opening geometry; pixel scores alone do not validate it.
+
+Colab limits and GPU availability are dynamic, including paid plans:
+https://research.google.com/colaboratory/faq.html
+
+## Kullanım sırası
+
+1. `dev/model-train` dalındaki kodlar commit/push edildikten sonra
+   `notebooks/train_colab.ipynb` dosyasını Colab'a yükleyin.
+2. CPU'da Drive bağlantısı, paket kurulumu, arşiv indirme ve smoke veri hazırlama
+   hücrelerini çalıştırın. Arşiv Zenodo API'sindeki checksum ile doğrulanır.
+3. Üretilen önizlemede görsel/etiket hizasını kontrol edin. Yüksek çözünürlüklü SVG
+   dönüşümü CPU'da zaman alabilir; önce 8 örneklik smoke alt kümesi kullanılır.
+4. GPU seçin; çalışma zamanı sıfırlanırsa kurulum/veri hücrelerini tekrar çalıştırın.
+5. `MODEL`, `RUN_NAME`, `RESUME` alanlarıyla kısa eğitim ve kesintiden devamı deneyin.
+6. Tam eğitimde `SMOKE=False` yapın ve yeni run adı seçin. İki model sırayla çalışır.
+7. Ayarlar sabitlendikten sonra final test hücresini etkinleştirin.
+
+İki aday aynı ImageNet MiT-B2 encoder başlangıcını, ImageNet normalizasyonunu,
+512 letterbox girdisini, döndürme artırmasını ve ayrı iki cross-entropy kaybını
+kullanır. Bu bir başlangıç reçetesidir; 50 epoch veya mevcut batch ayarlarının
+optimal olduğu iddia edilmez. İkinci aday, scSE içeren **proje MiT-U-Net-B2
+varyantıdır**; yayımlanan modelin birebir reprodüksiyonu değildir.
+
+Periyodik checkpoint bir epoch ortasındaysa kayıtlı güncel ağırlıklardan devamda
+o epoch yeniden dolaşılır. Böylece bazı örnekler tekrar görülebilir ve scheduler
+epoch ilerlemesi gecikir. Bu davranış bilinçlidir; tam mid-epoch replay yoktur.
+Config veya veri manifesti değişen çalışmada resume reddedilir; yeni run açın.
+Checkpoint dosyaları pickle içerir: yalnız kendi güvendiğiniz run kayıtlarını yükleyin.
+
+Boundary F1 tüm semantik sınıf geçişlerinde, yeniden boyutlandırılmış letterbox
+alanında 2 piksel toleransla hesaplanır; özgün çözünürlükte duvar veya oda-instance
+metriği değildir. Oda-instance ve 3B kalite kontrolleri Studio entegrasyonunda
+ayrıca eklenecektir. Test setini ayar seçimi için tekrar tekrar kullanmayın.
+
+Local checks (isolated environment with torch and requirements installed):
+
+```text
+python -m unittest discover -s tests -v
+```

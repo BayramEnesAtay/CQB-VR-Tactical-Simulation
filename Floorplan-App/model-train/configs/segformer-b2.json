@@ -1,0 +1,7 @@
+{
+  "model": "segformer-b2", "encoder": "nvidia/mit-b2",
+  "size": 512, "batch_size": 2, "accumulation": 4,
+  "epochs": 50, "lr": 0.00006, "weight_decay": 0.01,
+  "seed": 42, "amp": true, "checkpoint_minutes": 10,
+  "boundary_tolerance": 2, "workers": 2
+}
