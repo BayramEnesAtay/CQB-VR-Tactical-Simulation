@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from data import letterbox
 from models import build_model, logits, encoder_settings
 from metrics import Scores
-from train import loss_for, save_checkpoint, load_checkpoint
+from train import loss_for, save_checkpoint, load_checkpoint, loss_weights
+from recipe import class_weights, create_recipes, preflight
 import train
 from prepare import prepare, exclude_verified_duplicates
 from floortrans.loaders.svg_utils import get_icon
@@ -25,6 +26,46 @@ import hashlib
 
 
 class TrainingTests(unittest.TestCase):
+    def test_bounded_class_weights_and_weighted_loss(self):
+        counts = [1000000]+[1]*10
+        weights = class_weights(counts)
+        self.assertTrue(all(.25<=w<=5 for w in weights))
+        self.assertLess(weights[0],weights[1])
+        with self.assertRaises(ValueError): class_weights([100,0])
+        config = dict(class_weights=dict(rooms=[1.]*12,icons=weights))
+        tensors = loss_weights(config,'cpu')
+        output = torch.randn(2,23,8,8,requires_grad=True)
+        target = torch.zeros(2,2,8,8,dtype=torch.long)
+        target[:,1,2:4]=1
+        loss=loss_for(output,target,tensors)
+        loss.backward()
+        self.assertTrue(torch.isfinite(loss))
+        self.assertTrue(torch.isfinite(output.grad).all())
+
+    def test_recipe_creation_is_shared_bound_and_immutable(self):
+        from prepare import digest
+        from data import ROOMS, ICONS
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            (root/'manifest.json').write_text('{}')
+            identity=digest(root/'manifest.json')
+            # Synthetic audit input tests recipe logic, not the full dataset audit.
+            report=dict(manifest_sha256=identity,size=512,
+                splits=dict(train=4195,val=400,test=400),
+                classes=dict(rooms=ROOMS,icons=ICONS),
+                train_pixels=dict(rooms=[100]*12,icons=[10000]+[1]*10))
+            (root/'audit.json').write_text(json.dumps(report))
+            with patch('recipe.VERIFIED_MANIFEST',identity):
+                create_recipes(root,root/'recipes')
+                a=json.loads((root/'recipes/segformer-b2.json').read_text())
+                b=json.loads((root/'recipes/mit-unet-b2.json').read_text())
+                self.assertEqual(a['class_weights'],b['class_weights'])
+                self.assertEqual(a['expected_manifest_sha256'],identity)
+                create_recipes(root,root/'recipes')
+                a['lr']=999
+                (root/'recipes/segformer-b2.json').write_text(json.dumps(a))
+                with self.assertRaises(ValueError): create_recipes(root,root/'recipes')
+
     def test_duplicate_exclusion_requires_matching_bytes(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -120,6 +161,8 @@ class TrainingTests(unittest.TestCase):
             audit = json.loads((restored_data/'audit.json').read_text())
             self.assertEqual(sum(audit['train_pixels']['rooms']),512*512)
             self.assertEqual(audit['splits'],dict(train=1,val=1,test=1))
+            # Recipe guards must reject smoke/small data, even if its hash is trusted.
+            with self.assertRaises(ValueError): create_recipes(restored_data,root/'recipes')
             with self.assertRaises(ValueError): pack(prepared,root/'full.zip')
             with open(archive,'ab') as stream: stream.write(b'corrupt')
             with self.assertRaises(IOError): restore(archive,root/'corrupt')
@@ -127,7 +170,8 @@ class TrainingTests(unittest.TestCase):
                 self.assertEqual(np.array(mask)[30,30],3)
             config = dict(model='mit-unet-b2', encoder='unused', size=64,
                 batch_size=1, accumulation=2, epochs=2, lr=.001, weight_decay=.01,
-                seed=42, amp=False, checkpoint_minutes=10, boundary_tolerance=2, workers=0)
+                seed=42, amp=False, checkpoint_minutes=10, boundary_tolerance=2, workers=0,
+                class_weights=dict(rooms=[1.]*12,icons=[.25]+[1.]*10))
             path = root/'config.json'; path.write_text(json.dumps(config))
             args = Namespace(config=str(path), data=str(prepared), run=str(root/'run'),
                 epochs=None, size=None, limit=0, resume=False, evaluate=False)

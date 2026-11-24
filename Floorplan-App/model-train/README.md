@@ -1,5 +1,33 @@
 # Model training workspace
 
+## Tam eğitim reçetesi — güncel başlatıcı
+
+İki GPU smoke testi ve tam paket doğrulamasından sonra
+`notebooks/train_full_colab.ipynb` kullanılır. Bugün CPU'da bağlantı, restore ve
+`recipe.py create/check` adımları yeterlidir; `RUN_GPU_CHECK=False` ve
+`START_TRAINING=False` kalır. Yarın GPU seçilip aynı üst hücreler tekrar
+çalıştırılır, kısa `probe.py` kontrolünden sonra bir model başlatılır.
+
+Ortak başlangıç loss'u iki ağırlıklı cross-entropy toplamıdır. Her başlıkta
+eğitim piksel frekansının ters karekökü alınır, ağırlıklar sınıflar üzerindeki
+ortalamalarına bölünür ve [0.25,5] ile sınırlandırılır. Bu deneysel başlangıç
+reçetesidir, en iyi loss olduğu ölçülmemiştir. İki aday aynı ağırlıkları kullanır;
+test ve validation dağılımları ağırlık hesabında kullanılmaz. Eski smoke
+reçeteleri ağırlıksız olarak korunur.
+
+Reçeteler Drive `recipes/weighted-ce-v1/` altında veri manifesti ve audit
+SHA-256 kimliklerine bağlı olarak üretilir. Başka veriyle eğitim reddedilir.
+Tam eğitim varsayılanı: 512 girdi, batch 2, accumulation 4, 50 epoch,
+AdamW lr=6e-5, mixed precision, cosine scheduler. GPU maliyetini ve yakınsamayı
+görmeden 50 epoch'un yeterli/optimal olduğu söylenmez. Ayar değişirse yeni
+reçete/run sürümü açılır; smoke checkpoint'i tam eğitimde resume edilmez.
+
+`probe.py` yedi adımda tek batch üzerinde geçici güncellemeler yapar, ilk ikisini
+ısınma sayar ve kalan adımların süre/bellek ölçümünü yazdırır. Bu ölçüm model
+kalitesini veya gerçek veri yüklemeli epoch hızını ölçmez. Tam epoch süresi
+eğitimin ilk epoch'unda görülecek. GPU seçimi ve 512 CUDA/mixed-precision yolu
+Colab'da henüz bu reçeteyle doğrulanmadı.
+
 ## Kalıcı veri paketi (smoke testlerinden sonraki aşama)
 
 Tam taramada beş eğitim görselinin held-out bölümlerde birebir kopyaları bulundu.

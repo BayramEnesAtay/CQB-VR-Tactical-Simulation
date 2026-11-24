@@ -68,21 +68,34 @@ def load_checkpoint(run, kind='latest'):
     return torch.load(path, map_location='cpu', weights_only=False)
 
 
-def loss_for(output, labels):
+def loss_for(output, labels, weights=None):
     output = F.interpolate(output, labels.shape[-2:], mode='bilinear', align_corners=False)
-    return (F.cross_entropy(output[:, :12], labels[:, 0], ignore_index=255) +
-            F.cross_entropy(output[:, 12:], labels[:, 1], ignore_index=255))
+    weights = weights or (None,None)
+    return (F.cross_entropy(output[:, :12], labels[:, 0], weight=weights[0], ignore_index=255) +
+            F.cross_entropy(output[:, 12:], labels[:, 1], weight=weights[1], ignore_index=255))
+
+
+def loss_weights(config, device):
+    if 'class_weights' not in config:
+        return None
+    result = []
+    for head, length in (('rooms',12),('icons',11)):
+        weight = torch.tensor(config['class_weights'][head],dtype=torch.float32,device=device)
+        if weight.shape != (length,) or not torch.isfinite(weight).all() or (weight <= 0).any():
+            raise ValueError('Invalid class weights: '+head)
+        result.append(weight)
+    return result
 
 
 @torch.no_grad()
-def evaluate(model, loader, device, tolerance):
+def evaluate(model, loader, device, tolerance, weights=None):
     model.eval()
     scores = [Scores(12, tolerance), Scores(11, tolerance)]
     losses = []
     for images, labels in loader:
         images, labels = images.to(device), labels.to(device)
         output = F.interpolate(logits(model, images), labels.shape[-2:], mode='bilinear', align_corners=False)
-        losses.append(float(loss_for(output, labels)))
+        losses.append(float(loss_for(output, labels, weights)))
         for index, segment in enumerate((output[:, :12], output[:, 12:])):
             scores[index].update(segment.argmax(1).cpu().numpy(), labels[:, index].cpu().numpy())
     return {'loss': float(np.mean(losses)), 'rooms': scores[0].result(), 'icons': scores[1].result()}
@@ -97,10 +110,17 @@ def main(args):
     seed = config['seed']
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if config.get('require_cuda') and device.type != 'cuda':
+        raise ValueError('This full training recipe requires a GPU runtime')
+    weights = loss_weights(config,device)
     run = Path(args.run)
     run.mkdir(parents=True, exist_ok=True)
     state = load_checkpoint(run, 'best' if args.evaluate else 'latest') if args.resume or args.evaluate else None
     manifest_hash = sha(Path(args.data) / 'manifest.json')
+    if config.get('expected_manifest_sha256',manifest_hash) != manifest_hash:
+        raise ValueError('Recipe was created for a different dataset manifest')
+    if 'audit_sha256' in config and sha(Path(args.data)/'audit.json') != config['audit_sha256']:
+        raise ValueError('Recipe audit hash mismatch')
     if state and (state['config'] != config or state['manifest_sha256'] != manifest_hash):
         raise ValueError('Resume requires identical config and prepared dataset manifest')
     if state and state['sample_limit'] != args.limit:
@@ -132,7 +152,7 @@ def main(args):
             torch.cuda.set_rng_state_all(state['cuda_rng'])
         print('Resuming at epoch', start, 'step', step, '; partial epochs restart with saved updated weights.')
     if args.evaluate:
-        result = evaluate(model, val_loader, device, config['boundary_tolerance'])
+        result = evaluate(model, val_loader, device, config['boundary_tolerance'], weights)
         (run / 'test-metrics.json').write_text(json.dumps(result, indent=2))
         print(json.dumps(result, indent=2)); return
     try:
@@ -161,6 +181,9 @@ def main(args):
             'loader_rng': generator.get_state(), 'commit': commit}, is_best)
 
     last_save = time.monotonic()
+    print('Training:',config['model'],'device:',device,'epochs:',config['epochs'],
+          'train:',len(train_set),'val:',len(val_set),'effective batch:',
+          config['batch_size']*config['accumulation'],flush=True)
     for epoch in range(start, config['epochs']):
         model.train(); optimizer.zero_grad(set_to_none=True)
         epoch_start = time.monotonic()
@@ -168,10 +191,13 @@ def main(args):
             images, labels = images.to(device), labels.to(device)
             window = min(config['accumulation'], len(train_loader) - (batch // config['accumulation']) * config['accumulation'])
             with torch.autocast(device_type=device.type, enabled=scaler.is_enabled()):
-                loss = loss_for(logits(model, images), labels) / window
+                loss = loss_for(logits(model, images), labels, weights) / window
             if not torch.isfinite(loss):
                 raise RuntimeError('Non-finite loss')
             scaler.scale(loss).backward()
+            if (batch+1) % config.get('log_every',25) == 0:
+                print('epoch',epoch+1,'batch',batch+1,'/',len(train_loader),
+                      'loss',round(float(loss.detach())*window,5),flush=True)
             if (batch + 1) % config['accumulation'] == 0 or batch + 1 == len(train_loader):
                 scaler.unscale_(optimizer); nn.utils.clip_grad_norm_(model.parameters(), 1.)
                 scaler.step(optimizer); scaler.update(); optimizer.zero_grad(set_to_none=True)
@@ -179,7 +205,7 @@ def main(args):
                 if time.monotonic() - last_save >= config['checkpoint_minutes'] * 60:
                     snapshot(epoch); last_save = time.monotonic()
         scheduler.step()
-        result = evaluate(model, val_loader, device, config['boundary_tolerance'])
+        result = evaluate(model, val_loader, device, config['boundary_tolerance'], weights)
         score = (result['rooms']['miou'] + result['icons']['miou']) / 2
         improved = score > best
         best = max(best, score)
