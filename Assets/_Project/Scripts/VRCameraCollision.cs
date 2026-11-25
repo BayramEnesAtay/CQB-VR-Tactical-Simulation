@@ -13,7 +13,7 @@ public class VRCameraCollision : MonoBehaviour
 
     [Header("Kamera ve Çarpışma Ayarları")]
     public Transform cameraTransform;
-    public float collisionRadius = 0.15f;
+    public float collisionRadius = 0.12f;
     public LayerMask collisionMask = ~0;
 
     [Header("Fiziksel Kafa Çarpışması Yönetimi")]
@@ -54,13 +54,18 @@ public class VRCameraCollision : MonoBehaviour
         _controller.radius = 0.2f;
         _controller.skinWidth = 0.02f;
         _controller.minMoveDistance = 0f;
-        _controller.stepOffset = 0.35f;
+        _controller.stepOffset = 0.1f;
         _controller.slopeLimit = 45f;
     }
 
     private void Update()
     {
         if (_controller == null || cameraTransform == null) return;
+
+        // Capsule dimensions belong to the locomotion manipulator. A zero-height
+        // startup pose is not a head collision and must not push the rig sideways.
+        if (transform.InverseTransformPoint(cameraTransform.position).y < 0.2f)
+            return;
 
         Vector3 headPos = cameraTransform.position;
 

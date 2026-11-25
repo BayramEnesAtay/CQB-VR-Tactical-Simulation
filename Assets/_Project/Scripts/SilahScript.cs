@@ -7,12 +7,17 @@ public class SilahScript : MonoBehaviour
     public Transform silahUcu;
     public GameObject mermiPrefab;
     private HeldWeaponTrigger trigger;
+    private WeaponAudio shotAudio;
+    private ShotVisual shotVisual;
     private bool wasPressed;
     private CQB.Training.TrainingShotReporter reporter;
     private void OnEnable()
     {
         trigger = new HeldWeaponTrigger(GetComponent<XRGrabInteractable>());
         reporter = GetComponent<CQB.Training.TrainingShotReporter>();
+        shotAudio = GetComponent<WeaponAudio>();
+        shotVisual = GetComponent<ShotVisual>();
+        if (shotVisual == null) shotVisual = gameObject.AddComponent<ShotVisual>();
         wasPressed = false;
     }
     private void OnDisable() { trigger?.Dispose(); trigger = null; wasPressed = false; }
@@ -24,12 +29,8 @@ public class SilahScript : MonoBehaviour
     }
     private void AtesEt()
     {
-        if (mermiPrefab != null)
-        {
-            var bullet = Instantiate(mermiPrefab, silahUcu.position, silahUcu.rotation);
-            if (bullet.TryGetComponent<Rigidbody>(out var body)) body.linearVelocity = silahUcu.forward * 50f;
-            Destroy(bullet, 3f);
-        }
-        WeaponShotResolver.Fire(this, silahUcu, menzil, reporter);
+        if (shotAudio != null) shotAudio.PlayShot();
+        var hit = WeaponShotResolver.Fire(this, silahUcu, menzil, reporter, out var impact);
+        shotVisual.Emit(silahUcu.position, hit == null ? silahUcu.position + silahUcu.forward * menzil : impact.point);
     }
 }

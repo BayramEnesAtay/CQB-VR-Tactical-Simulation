@@ -7,14 +7,24 @@ aşamada uygulanmamıştır.
 
 ## Kullanım
 
-Unity'de Play Mode'a girin. Yan odanın girişindeki panelde **BAŞLAT** ile üç
-saniyelik geri sayımı başlatın. Varsayılan oturum 60 saniye ve dört geçici
-hedeften oluşur. Hedefe ilk geçerli isabet hedefi devre dışı bırakır. Tüm hedefler
-tamamlandığında, süre dolduğunda veya **BİTİR** seçildiğinde sonuç sabitlenir.
+Unity'de Play Mode'a girin. Yan odanın girişindeki panelde **BAŞLAT** veya sol
+kontrolcüde **X** ile üç saniyelik geri sayımı başlatın. Varsayılan oturum 60
+saniyedir. Dört geçici hedef arasından aynı anda bir hedef, 1–3 saniyelik
+rastgele bekleme sonunda açılır. Aynı hedef art arda seçilmez. İlk geçerli isabet
+hedefi kapatır. Altı saniyede vurulmayan hedef kapatılıp kaçırılan görünüm olarak
+sayılır. Hedefler oturum boyunca yeniden kullanılabilir. Süre dolduğunda,
+**BİTİR** seçildiğinde veya sol kontrolcüde **Y** bir saniye basılı tutulduğunda
+sonuç sabitlenir.
 **SIFIRLA** hedefleri ve sayaçları başlangıç durumuna getirir. Tamamlanan bir
 oturumdan **BAŞLAT** ile de yeni oturum başlatılabilir.
 
 Panel, mevcut XRUIInputModule ve Near-Far Interactor bileşenlerini kullanır.
+`timedTargetMode` kapatılırsa önceki tüm hedefleri tamamlama modu kullanılabilir.
+`TrainingShortcuts` giriş action'larını etkinleşirken açar, devre dışı kalınca
+serbest bırakır. Atış sayımı ve durum geçişleri aynı oturum bileşeninden yürür.
+Süre ölçümü hedefin etkinleştirilmesinden ilk geçerli isabete kadardır. Bu değer
+göz takibiyle ölçülen algılama süresini veya ekranın gerçek sunum gecikmesini içermez.
+Son ve ortalama süre ile kaçırılan hedef görünümü panelde gösterilir.
 Fiziksel Quest 2 kontrolcü doğrulaması ve cihaz Profiler ölçümü ayrıca yapılmalıdır.
 
 ## Sorumluluklar
@@ -24,6 +34,7 @@ Fiziksel Quest 2 kontrolcü doğrulaması ve cihaz Profiler ölçümü ayrıca y
 - `TrainingTarget`: karakterden bağımsız hedef bileşeni; tekrar kullanım için gizleme/açma.
 - `TrainingShotReporter`: sahnedeki silahı ilgili oturuma bağlar.
 - `TrainingSessionPanel`: duruma abone olur; paneli günceller ve komutları iletir.
+- `TrainingShortcuts`: X ile başlatma, Y basılı tutma ile bitirme.
 - `WeaponShotResolver`: en yakın katı collider'a atış yapar; siper arkasındaki hedefi vurmaz.
 - `HeldWeaponTrigger`: elde tutulma, seçen el ve dengeli XR olay abonelikleri.
 
@@ -53,6 +64,20 @@ oturum ayarlarını ve hedeflerini sıfırlar. Ölçü, merkezlenmiş kapı, 25 
 örneği, kapsül geçişi, engel önceliği, sayaçlar, süre ve panel komutları doğrulanır.
 Bu, cihazda performans ölçümü veya fiziksel XR kontrolcü testi değildir.
 
+`ValidateSequentialTraining.Run()` sanal bir sol XR kontrolcüsünün Input System
+olaylarıyla X/Y davranışını, tek hedef tekrarını, yanıt süresini ve önceki
+Instantaneous tutuş ayarını sınar. Test cihazı ve geçici oturum ayarları sonunda kaldırılır.
+Silahlar önceki Instantaneous takip ve sabit tutuş noktalarını kullanır.
+AK74 mevcut ikinci el noktasına sahiptir. Baş yönüne göre hareket
+`HeadRelative` ayarını kullanır. Fiziksel tutuş hissi, iki el hizası ve titreşimin
+şiddeti gerçek kontrolcüyle doğrulanmalıdır.
+
+Atış görseli `ShotVisual` ile, silah başına sekiz kısa çizgiden oluşan sınırlı bir
+havuzda üretilir. Görsel, raycast temas noktasında sonlanır. `showTracers` ile
+kapatılabilir. Süre panelinde son isabet kaldırılmıştır; ortalama etkinleşme–isabet
+süresi yalnızca geçerli isabetler olduğunda gösterilir. Sıfır atış/isabette ilgili
+oran ve süre alanları sonuç yok işareti gösterir.
+
 `Assets/_Project/Scripts/Editor/SetupTrainingRoom.cs` kurulum kaynağıdır; mevcut kurulumu yeniden
 oluşturmaya çalışırsa durur. Eski `TirShootingRangeSceneBuilder` yeniden kurma
 menüleri yan odayı eski başlangıç düzenine döndürebilir; güncel sahneyi korumak
@@ -61,3 +86,15 @@ için bu menüleri çalıştırmayın. Yerleşimi doğrudan Inspector üzerinden
 Yeni paket bağımlılığı eklenmedi. Siperler BoxCollider ve ortak materyal
 kullanır; mevcut iki oda ışığının gerçek zamanlı gölgeleri kapalıdır. UV düzeltmeleri
 küçük mesh asset'leri olarak saklanır; collider sayısı gereksiz dekorlarla artırılmaz.
+
+XR kapsül ölçüsünü, Locomotion üzerindeki tek `XRBodyTransformer` ve bağlı
+`TrackedBodyManipulator` yönetir. Başlangıçta geçersiz/sıfır baş yüksekliği
+geldiğinde son güvenli kapsül yüksekliği korunur. `VRCameraCollision` kapsül
+boyutunu değiştirmez; yatay baş çarpışması düzeltmesi yapar. Floor tracking,
+0,2 m kapsül yarıçapı ve 0,1 m basamak toleransı kullanılır.
+
+`ValidateTrackingStartup.Run()` sıfır yükseklik, takip geri gelmesi, eğilme ve
+1,6/1,8/1,9 m boylarda gerçek rig ile iki yönlü kapı geçişini sınar.
+`ValidateVRFixes.Run()` zıplama, kapı açıklığı ve sınırlı ses havuzunu;
+`ValidatePresentation.Run()` tutuş, atış görseli ve paneli doğrular.
+Bu kontroller gerçek Quest üzerindeki kullanım ve performans testinin yerine geçmez.

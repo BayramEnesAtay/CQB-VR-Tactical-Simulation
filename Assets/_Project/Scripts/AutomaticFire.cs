@@ -12,12 +12,17 @@ public class AutomaticFire : MonoBehaviour
     public Transform barrelTip;
     public float bulletSpeed = 60f;
     private HeldWeaponTrigger trigger;
+    private WeaponAudio shotAudio;
+    private ShotVisual shotVisual;
     private float nextFireTime;
     private CQB.Training.TrainingShotReporter reporter;
     private void OnEnable()
     {
         trigger = new HeldWeaponTrigger(GetComponent<XRGrabInteractable>());
         reporter = GetComponent<CQB.Training.TrainingShotReporter>();
+        shotAudio = GetComponent<WeaponAudio>();
+        shotVisual = GetComponent<ShotVisual>();
+        if (shotVisual == null) shotVisual = gameObject.AddComponent<ShotVisual>();
         nextFireTime = 0;
     }
     private void OnDisable() { trigger?.Dispose(); trigger = null; }
@@ -29,13 +34,9 @@ public class AutomaticFire : MonoBehaviour
     }
     private void Shoot()
     {
-        if (weaponAudio != null && weaponAudio.clip != null) weaponAudio.PlayOneShot(weaponAudio.clip);
-        if (bulletPrefab != null)
-        {
-            var bullet = Instantiate(bulletPrefab, barrelTip.position, barrelTip.rotation);
-            if (bullet.TryGetComponent<Rigidbody>(out var body)) body.linearVelocity = barrelTip.forward * bulletSpeed;
-            Destroy(bullet, 2f);
-        }
-        WeaponShotResolver.Fire(this, barrelTip, range, reporter);
+        if (shotAudio != null) shotAudio.PlayShot();
+        else if (weaponAudio != null && weaponAudio.clip != null) weaponAudio.PlayOneShot(weaponAudio.clip, 0.18f);
+        var hit = WeaponShotResolver.Fire(this, barrelTip, range, reporter, out var impact);
+        shotVisual.Emit(barrelTip.position, hit == null ? barrelTip.position + barrelTip.forward * range : impact.point);
     }
 }
