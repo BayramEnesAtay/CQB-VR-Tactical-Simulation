@@ -22,6 +22,8 @@ public static class ValidateTrainingRoom
         var panel=UnityEngine.Object.FindFirstObjectByType<TrainingSessionPanel>();
         var room=GameObject.Find("--- TACTICAL_CQB_ROOM ---").transform;
         float oldDuration=session.durationSeconds;int oldCountdown=session.countdownSeconds;
+        bool oldTimedMode = session.timedTargetMode;
+        session.timedTargetMode = false;
         var probe=new GameObject("Training_Validation_Probe");
         GameObject blocker=null;
         try
@@ -77,7 +79,7 @@ public static class ValidateTrainingRoom
         }
         finally
         {
-            session.durationSeconds=oldDuration;session.countdownSeconds=oldCountdown;session.ResetSession();
+            session.durationSeconds=oldDuration;session.countdownSeconds=oldCountdown;session.timedTargetMode=oldTimedMode;session.ResetSession();
             if(blocker!=null) UnityEngine.Object.DestroyImmediate(blocker);
             UnityEngine.Object.DestroyImmediate(probe);
         }

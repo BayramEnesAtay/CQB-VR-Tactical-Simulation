@@ -12,6 +12,18 @@ namespace CQB.Training
         public TrainingTarget[] targets = Array.Empty<TrainingTarget>();
         public Vector3 areaCenter;
         public Vector3 areaSize;
+        public bool timedTargetMode;
+        [Min(0.1f)] public float minimumDelay = 1f;
+        [Min(0.1f)] public float maximumDelay = 3f;
+        [Min(0.5f)] public float targetVisibleSeconds = 6f;
+        public float LastResponseSeconds { get; private set; }
+        public float AverageResponseSeconds => Data.Hits == 0 ? 0 : responseTotal / Data.Hits;
+        public int MissedAppearances { get; private set; }
+        private float responseTotal;
+        private TrainingTarget visibleTarget;
+        private TrainingTarget previousTarget;
+        private double appearedAt;
+        private double nextAppearance;
         public TrainingState State { get; private set; }
         public TrainingSessionData Data { get; } = new TrainingSessionData();
         public int Countdown { get; private set; }
@@ -45,12 +57,14 @@ namespace CQB.Training
             while (Countdown > 0) { yield return second; Countdown--; Changed?.Invoke(); }
             startedAt = Time.timeAsDouble;
             State = TrainingState.Running;
+            if (timedTargetMode) ScheduleAppearance();
             Changed?.Invoke();
             var tick = new WaitForSeconds(0.1f);
             while (State == TrainingState.Running)
             {
                 UpdateElapsed();
                 if (ElapsedSeconds >= durationSeconds) { Finish("Sure doldu"); break; }
+                if (timedTargetMode) UpdateAppearance();
                 Changed?.Invoke();
                 yield return tick;
             }
@@ -70,7 +84,11 @@ namespace CQB.Training
             {
                 if (target == null) continue;
                 target.session = this; ids.Add(target.GetInstanceID()); target.ResetTarget();
+                if (timedTargetMode) target.CompleteTarget();
             }
+            visibleTarget = previousTarget = null;
+            responseTotal = LastResponseSeconds = 0;
+            MissedAppearances = 0;
             Data.Reset(ids); State = TrainingState.Ready; ElapsedSeconds = 0; Countdown = 0; FinishReason = "";
             Changed?.Invoke();
         }
@@ -79,17 +97,60 @@ namespace CQB.Training
             if (State != TrainingState.Running || !new Bounds(areaCenter, areaSize).Contains(origin)) return false;
             UpdateElapsed();
             if (ElapsedSeconds >= durationSeconds) { Finish("Sure doldu"); return false; }
-            bool hit = Data.RecordShot(target != null && target.session == this ? (int?)target.GetInstanceID() : null);
-            if (hit) target.CompleteTarget();
-            if (Data.TotalTargets > 0 && Data.CompletedTargets == Data.TotalTargets) Finish("Tum hedefler tamamlandi");
+            bool eligible = target != null && target.session == this && target.gameObject.activeInHierarchy
+                && (!timedTargetMode || target == visibleTarget);
+            bool hit = Data.RecordShot(eligible ? (int?)target.GetInstanceID() : null);
+            if (hit)
+            {
+                target.CompleteTarget();
+                if (timedTargetMode)
+                {
+                    LastResponseSeconds = Mathf.Max(0, (float)(Time.timeAsDouble - appearedAt));
+                    responseTotal += LastResponseSeconds;
+                    visibleTarget = null;
+                    ScheduleAppearance();
+                }
+            }
+            if (!timedTargetMode && Data.TotalTargets > 0 && Data.CompletedTargets == Data.TotalTargets) Finish("Tum hedefler tamamlandi");
             else Changed?.Invoke();
             return hit;
         }
         private void UpdateElapsed() => ElapsedSeconds = Mathf.Clamp((float)(Time.timeAsDouble - startedAt), 0, durationSeconds);
+        private void ScheduleAppearance()
+        {
+            float min = Mathf.Max(0.1f, minimumDelay);
+            nextAppearance = Time.timeAsDouble + UnityEngine.Random.Range(min, Mathf.Max(min, maximumDelay));
+        }
+        private void UpdateAppearance()
+        {
+            if (visibleTarget != null)
+            {
+                if (Time.timeAsDouble - appearedAt < Mathf.Max(0.5f, targetVisibleSeconds)) return;
+                visibleTarget.CompleteTarget();
+                visibleTarget = null;
+                MissedAppearances++;
+                ScheduleAppearance();
+                return;
+            }
+            if (Time.timeAsDouble < nextAppearance) return;
+            var candidates = new System.Collections.Generic.List<TrainingTarget>();
+            foreach (var target in targets)
+                if (target != null && target != previousTarget && !candidates.Contains(target)) candidates.Add(target);
+            if (candidates.Count == 0 && previousTarget != null) candidates.Add(previousTarget);
+            if (candidates.Count == 0) { Finish("Kullanilabilir hedef kalmadi"); return; }
+            visibleTarget = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+            previousTarget = visibleTarget;
+            Data.Reactivate(visibleTarget.GetInstanceID());
+            visibleTarget.ResetTarget();
+            // Starts after activation. This measures activation-to-hit, not eye tracking.
+            appearedAt = Time.timeAsDouble;
+        }
         private void Finish(string reason)
         {
             if (State == TrainingState.Running) UpdateElapsed();
             State = TrainingState.Finished; FinishReason = reason; Changed?.Invoke();
+            if (timedTargetMode && visibleTarget != null) visibleTarget.CompleteTarget();
+            visibleTarget = null;
         }
     }
 }
