@@ -139,16 +139,21 @@ public static class TargetRailPrefabBuilder
         BoxCollider boxCol = targetBoard.GetComponent<BoxCollider>();
         boxCol.size = Vector3.one;
 
-        // --- D. Bileşenler (RailTarget ve HedefScript) ---
-        RailTarget railComp = root.AddComponent<RailTarget>();
-        railComp.donusPivot = swingPivot.transform;
-        railComp.hedefRenderer = boardRend;
-        railComp.sallanmaAktif = true;
-        railComp.darbeSiddeti = 30f;
-        railComp.sonumlemeHizi = 2.2f;
+        // --- D. Bileşenler (RailTargetInteractable, HedefScript, RailTargetMover) ---
+        RailTargetInteractable railInteractable = root.AddComponent<RailTargetInteractable>();
+        railInteractable.donusPivot = swingPivot.transform;
+        railInteractable.hedefRenderer = boardRend;
+        railInteractable.darbeSiddeti = 30f;
+        railInteractable.sonumlemeKatsayisi = 2.4f;
+        railInteractable.yaylanmaFrekansi = 8.5f;
 
         HedefScript hedefComp = root.AddComponent<HedefScript>();
         hedefComp.flashSuresi = 0.15f;
+
+        RailTargetMover moverComp = root.AddComponent<RailTargetMover>();
+        moverComp.moveSpeed = 3.0f;
+        moverComp.minDistance = 2.0f;
+        moverComp.maxDistance = 28.0f;
 
         // Ses bileşeni
         AudioSource aSrc = root.AddComponent<AudioSource>();
