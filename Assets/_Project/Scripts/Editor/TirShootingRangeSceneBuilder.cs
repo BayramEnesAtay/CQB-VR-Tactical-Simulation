@@ -370,7 +370,8 @@ public static class TirShootingRangeSceneBuilder
     }
 
     /// <summary>
-    /// GÖREV 1: 5 adet atış kabini demir rayı üzerine gerçekçi hedef prefablarını yerleştirir.
+    /// GÖREV 1: 5 adet atış kabini demir rayı üzerine gerçekçi hedef prefablarını yerleştirir,
+    /// 3 m/s hızlı mesafe kontrolü (RailTargetMover, BoothTargetManager) ve kabin önü kontrol panelini kurar.
     /// </summary>
     public static void SetupRailTargets(Scene targetScene, GameObject envInstance)
     {
@@ -384,6 +385,10 @@ public static class TirShootingRangeSceneBuilder
         GameObject railsRoot = new GameObject("--- RAIL_TARGETS ---");
         SceneManager.MoveGameObjectToScene(railsRoot, targetScene);
 
+        // Merkezi menajer bileşeni
+        BoothTargetManager targetManager = railsRoot.AddComponent<BoothTargetManager>();
+        targetManager.boothTargets = new List<RailTargetMover>();
+
         // Kabin parametreleri
         // Poligonda 5 atış hattı (Lanes 1 to 5) bulunur.
         // Kabin 1 (Lane 1) merkez: X ≈ -11.0f, Z ≈ -0.96f
@@ -393,19 +398,23 @@ public static class TirShootingRangeSceneBuilder
         float laneSpacingZ = 1.35f; // Kabinler arası mesafe
         Vector3 forwardDir = Vector3.right; // +X hedef yönü
 
-        // Taktiksel farklı mesafeler (5m, 8m, 12m, 7m, 10m)
-        float[] laneDistances = new float[] { 5.5f, 8.5f, 12.0f, 7.0f, 10.5f };
+        // Standart 5 mesafe seviyesi: 5m, 10m, 15m, 20m, 25m
+        float[] initialDistances = new float[] { 5.0f, 10.0f, 15.0f, 20.0f, 25.0f };
+
+        Material railMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Tirgames/ShootingRangeInteriors/Materials/Metall/Metall03.mat")
+                        ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/Tirgames/ShootingRangeInteriors/Materials/Metall/MetallBlack.mat");
 
         for (int i = 0; i < 5; i++)
         {
             Vector3 laneOrigin = baseLane1 + new Vector3(0f, 0f, (i - 2) * laneSpacingZ);
-            Vector3 targetPos = laneOrigin + forwardDir * laneDistances[i];
+            float dist = initialDistances[i];
+            Vector3 targetPos = laneOrigin + forwardDir * dist;
 
             GameObject targetInstance;
             if (railTargetPrefab != null)
             {
                 targetInstance = (GameObject)PrefabUtility.InstantiatePrefab(railTargetPrefab, targetScene);
-                targetInstance.name = $"Rail_Target_Lane_{i + 1}_{laneDistances[i]:0}m";
+                targetInstance.name = $"Rail_Target_Lane_{i + 1}";
                 targetInstance.transform.SetParent(railsRoot.transform);
                 targetInstance.transform.position = targetPos;
                 // Hedef yüzü atış kabinindeki oyuncuya dönük olsun
@@ -419,21 +428,35 @@ public static class TirShootingRangeSceneBuilder
                 targetInstance.transform.position = targetPos;
             }
 
-            // Ray göstergesi / Kılavuz Demiri (Görsel kılavuz demiri ekle)
+            // Ray hareket bileşeni (RailTargetMover)
+            RailTargetMover mover = targetInstance.GetComponent<RailTargetMover>();
+            if (mover == null) mover = targetInstance.AddComponent<RailTargetMover>();
+            mover.laneNumber = i + 1;
+            mover.railOrigin = laneOrigin;
+            mover.railDirection = forwardDir;
+            mover.moveSpeed = 3.0f;
+            mover.minDistance = 2.0f;
+            mover.maxDistance = 28.0f;
+            mover.SetTargetDistance(dist, immediate: true);
+
+            targetManager.boothTargets.Add(mover);
+
+            // Ray göstergesi / Kılavuz Demiri (28 metre boyunda, demir bar boyunca uzanır)
             GameObject ironRailGuide = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ironRailGuide.name = $"Iron_Guide_Rail_Lane_{i + 1}";
             ironRailGuide.transform.SetParent(railsRoot.transform);
-            // Kabinden hedef sonuna (14 metre) kadar uzanan üst demir kılavuz ray
-            ironRailGuide.transform.position = laneOrigin + forwardDir * 7f + new Vector3(0f, 0.05f, 0f);
-            ironRailGuide.transform.localScale = new Vector3(14f, 0.04f, 0.05f);
+            // Kabinden hedef sonuna (28 metre) kadar uzanan üst demir kılavuz ray
+            ironRailGuide.transform.position = laneOrigin + forwardDir * 14.0f + new Vector3(0f, 0.05f, 0f);
+            ironRailGuide.transform.localScale = new Vector3(28.0f, 0.04f, 0.05f);
 
-            Material railMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Tirgames/ShootingRangeInteriors/Materials/Metall/Metall03.mat")
-                            ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/Tirgames/ShootingRangeInteriors/Materials/Metall/MetallBlack.mat");
             if (railMat != null) ironRailGuide.GetComponent<Renderer>().sharedMaterial = railMat;
             UnityEngine.Object.DestroyImmediate(ironRailGuide.GetComponent<Collider>());
         }
 
-        Debug.Log("[TirShootingRangeSceneBuilder] 5 Booth Target Rails successfully placed on shooting lanes.");
+        // Kabinlerin önünde sabit ve hareketsiz duran VR Kontrol Panelini inşa et
+        BoothTargetPanelBuilder.CreateOrUpdatePanel(railsRoot.transform, targetManager);
+
+        Debug.Log("[TirShootingRangeSceneBuilder] 5 Booth Target Rails and Control Panel successfully placed on shooting lanes.");
     }
 
     /// <summary>
