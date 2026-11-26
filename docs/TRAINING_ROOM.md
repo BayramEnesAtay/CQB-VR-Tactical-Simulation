@@ -98,3 +98,12 @@ boyutunu değiştirmez; yatay baş çarpışması düzeltmesi yapar. Floor track
 `ValidateVRFixes.Run()` zıplama, kapı açıklığı ve sınırlı ses havuzunu;
 `ValidatePresentation.Run()` tutuş, atış görseli ve paneli doğrular.
 Bu kontroller gerçek Quest üzerindeki kullanım ve performans testinin yerine geçmez.
+
+Editor'da başlık bağlı değilken `EditorXRSimulation`, Play başlangıcından yaklaşık
+iki saniye sonra XR Interaction Simulator'ı açar. Game penceresine tıklayın:
+WASD hareket, sağ fare tuşu basılıyken fareyle bakış, Tab ile FPS/cihaz modu,
+`[` / `]` ile sol/sağ kumanda seçimi yapılır. Diğer tuşlar simülatör panelinde gösterilir.
+Gerçek HMD algılandığında yalnızca bu yardımcının oluşturduğu simülatör ve sanal
+cihazları kaldırılır. Başlık oturum içinde koparsa simülatör kendiliğinden devreye
+girmez; klavyeyle test için Play'i yeniden başlatın. Yardımcı yalnızca Editor'da
+derlenir; sahneye kaydedilen bir bileşen veya Quest build'ine eklenen kod yoktur.
