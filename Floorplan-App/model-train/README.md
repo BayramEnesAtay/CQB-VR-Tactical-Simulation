@@ -171,3 +171,94 @@ Local checks (isolated environment with torch and requirements installed):
 ```text
 python -m unittest discover -s tests -v
 ```
+
+## İki eğitilmiş modeli görsel olarak inceleme
+
+`notebooks/review_models_colab.ipynb` dosyasını bilgisayarınıza indirin ve Colab'da
+**Dosya → Not defterini yükle** ile açın. L4 seçip hücreleri sırayla çalıştırın.
+Notebook yeni inceleme aracını içerir; GitHub'a bu değişikliği push etmeden de
+mevcut özel eğitim deposu ve Drive kayıtlarıyla çalışır. `GITHUB_READ_TOKEN`
+sırrına yeni notebook için erişim verilmelidir. Yeni bağımlılık eklenmedi.
+
+Gerekli Drive kayıtları: her iki modelin `runs/<model>/full-weighted-ce-v1/`
+klasöründeki checkpoint'ler, `checkpoints.json`, `config.json`, `metrics.jsonl`
+ve daha önce üretilmiş `test-metrics.json`. Hazır veri ZIP'i de aynı Drive
+yerleşiminde kalır. Notebook eğitim veya 400 planlık yeni test başlatmaz.
+
+`src/review_predictions.py` şunları yapar:
+
+- Test planlarının kimliklerini sıralayıp seed=42 ile 10 benzersiz plan seçer.
+  Görsellerin başarısı seçimi etkilemez. İstenirse `--selection selection.json`
+  ile aynı seçim başka bir incelemede kullanılır.
+- Her modelin best dosyasını hash, veri manifesti, config, tam veri kullanımı,
+  validation'daki en iyi skor ve epoch bilgisiyle doğrular. Yeni ağırlık indirmez.
+- Aynı 512 model-girdi alanında özgün görüntü, GT ve iki tahmini yan yana çizer.
+  Odalar ve ikonlar ayrı satırlardadır; sınıf paletleri tüm panellerde aynıdır.
+  Arka plan/boş alan saydamlığı sıfırdır; dolgu alanları değerlendirme dışıdır.
+- Mevcut test JSON'larının confusion matrix'inden sınıf IoU/F1 değerlerini
+  kontrol eder. İki modelin gerçek sınıf piksel sayılarının eşleşmesini ister.
+  `comparison.md`, `class-metrics.csv`, `selection.json`, `provenance.json`
+  ve 10 adet PNG'yi benzersiz bir `Floorplan-Training/reviews/` klasörüne yazar.
+  CSV oranları 0–1 aralığındadır; Markdown yüzdeleri gösterir.
+
+Görüntüler orijinal çözünürlükte poligon veya 3B çıktı değildir. Bu test
+görsellerinden hareketle ayar değiştirilecekse bağımsız son değerlendirme verisi
+ayrılmalıdır. Tek seed ile yapılan sonuçlar mimarilerin istatistiksel olarak
+üstünlüğünü kanıtlamaz.
+
+Eski `test-metrics.json` biçimi checkpoint kimliği içermediği için mevcut metrik
+dosyasının hangi ağırlıktan üretildiği sonradan kesin ispatlanamaz. İnceleme
+aracı, doğruladığı best dosyası ve mevcut metrik dosyasının hash'lerini ayrı ayrı
+kaydeder; ikisini ilişkilendiren yeni bir ölçüm yapmış gibi sunmaz.
+
+### Eski Studio modeliyle karşılaştırmanın durumu
+
+Studio `hg_furukawa_original` ve resmi `model_best_val_loss_var.pkl` ağırlığını
+kullanır: residual bloklu CNN/hourglass modelidir. Önceki 391 planlık raporun
+ham makro F1 ve poligon sınır F1 değerlerini doğrulayacak deney çıktıları bu
+checkout'ta bulunmadı. Bu sayılar yeni 400 planlık testle doğrudan karşılaştırılmaz.
+Ortak baseline değerlendirmesi için `notebooks/evaluate_studio_colab.ipynb`
+eklendi. Aynı manifest, sınıf eşlemesi, geçersiz piksel politikası ve 2 piksel
+maske sınır toleransı kullanılır. Poligon kalitesi ayrıca ölçülmelidir.
+
+### Studio baseline notebook'unu çalıştırma
+
+1. Notebook'u Colab'a yükleyin, L4 seçin; mevcut `GITHUB_READ_TOKEN` sırrına erişim verin.
+2. Hazır veri paketini açma/doğrulama hücresini çalıştırın. Ham veri yeniden hazırlanmaz.
+3. Yerel `Floorplan-App/runtime/official/model_best_val_loss_var.pkl` dosyasını
+   Drive'daki `Floorplan-Training/baselines/` klasörüne aynı adla yükleyin.
+   Yaklaşık 209 MB'dir. Bu klasörde yoksa notebook dosya seçimi açar.
+4. Değerlendirme hücresi yalnız Studio modelini 400 planda çalıştırır. Planların
+   maskeleri `baseline-evaluations/studio-512-tta4-v1/predictions/` altında atomik
+   dosyalarla saklanır. Aynı hücre `--resume` ile tamamlananları yeniden kullanır.
+   Veri, ağırlık veya kod değişmişse devam reddedilir; yeni sürüm dizini gerekir.
+5. Son hücre mevcut yeni-model test JSON'larını okuyup sınıf desteklerini
+   karşılaştırır. Yalnız 10 görsel örnekte yeni modelleri çalıştırır, Studio
+   tahminlerini önbellekten okur. `reviews/three-models-...` klasörüne üç modelin
+   tablosunu ve özgün/GT/üç tahmin panellerini yazar. Paylaşılacak klasör budur.
+
+Ağırlık kimliği, Studio'da fiilen bulunan dosyadan sabitlendi:
+`dd20b4e1bf1d670f2125107b079df06958b1ccd36e49a464ab739aeb00b8e7a2`.
+Checkpoint açılmadan önce kontrol edilir. Final state tüm parametre/buffer'ları
+strict yüklediği için gereksiz pose-estimation başlangıç ağırlığı yüklenmez.
+Kendi başına mimari rastgele bırakılmaz; eksik anahtarda işlem durur.
+
+Studio girişinde OpenCV INTER_AREA, RGB `2*x/255-1`, dört döndürmenin geri
+çevrilmiş logit ortalaması ve `align_corners=True` korunur. Yeni modellerin
+PIL bilinear/ImageNet normalizasyonu/TTA=1 akışı korunur. Bu nedenle sonuçlar
+mevcut ürün ve yeni adayların boru hatlarını karşılaştırır, yalnız mimari farkını
+izole etmez. Isı haritası kanalları semantik metriklere katılmaz: 44 çıktı
+kanalının 21:33 arası odalar, 33:44 arası ikonlardır. Argmax, resmi softmax'ın
+argmax'ıyla aynıdır. Sınır F1 bu ham maskelerde hesaplanır.
+
+Eski resmi checkpoint'in tüm eğitim geçmişi yeniden doğrulanmış değildir.
+Orijinal split'teki `colorful/6296` / `high_quality/5836` görsel tekrarı yeni
+eğitim setinden çıkarılmıştı; eski checkpoint'in bu test örneğini eğitimde görmüş
+olması dışlanamaz. Bu sınırlama sonuç metadatasında da bulunur.
+
+Yerel doğrulama: 18 test geçti; Studio giriş hazırlığı ve TTA döngüsü mevcut
+`runtime/run_inference.py` kodundan çıkarılan referansla karşılaştırıldı.
+Kesinti/önbellek devamı, GT eşitliği, yanlış checkpoint'in açılmadan reddi ve
+üç modelin ortak görselleri kontrol edildi. Gerçek Studio ağırlığı (checkpoint
+epoch 430), yerel `deneme2.jpg` örneğinde CPU'da çalıştı. Bu bir çalıştırma
+kontrolüdür; 400 planlık testin sonucu değildir. Yeni bağımlılık eklenmedi.
