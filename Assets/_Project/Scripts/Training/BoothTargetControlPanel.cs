@@ -50,12 +50,16 @@ namespace CQB.Training
         {
             if (targetManager == null)
                 targetManager = FindFirstObjectByType<BoothTargetManager>();
+
+            EnsureCanvasCamera();
         }
 
         private void OnEnable()
         {
             if (targetManager == null)
                 targetManager = FindFirstObjectByType<BoothTargetManager>();
+
+            EnsureCanvasCamera();
 
             if (targetManager != null)
             {
@@ -66,6 +70,15 @@ namespace CQB.Training
 
             BindButtons();
             RefreshUI();
+        }
+
+        private void EnsureCanvasCamera()
+        {
+            Canvas canvas = GetComponent<Canvas>();
+            if (canvas != null && canvas.worldCamera == null)
+            {
+                canvas.worldCamera = Camera.main;
+            }
         }
 
         private void OnDisable()
@@ -89,7 +102,7 @@ namespace CQB.Training
             }
         }
 
-        private void BindButtons()
+        public void BindButtons()
         {
             // Kabin butonları
             if (boothButtons != null)
@@ -262,7 +275,7 @@ namespace CQB.Training
             if (detailText != null)
             {
                 sb.Clear();
-                sb.AppendLine("<b>KABIN DURUMLARI (RAY UZUNLUGU ~30m):</b>");
+                sb.AppendLine("<b>KABIN DURUMLARI (RAY ~30m):</b>");
                 for (int i = 0; i < 5; i++)
                 {
                     int lane = i + 1;
@@ -272,8 +285,8 @@ namespace CQB.Training
 
                     string marker = (selectedBoothIndex == i) ? ">" : " ";
                     string moveTag = m ? $" -> <color=#FFB03A>{tg:0}m [HAREKET]</color>" : " [DURDU]";
-                    sb.AppendFormat("{0} Kabin {1}: {2,4:0.0}m{3}   ", marker, lane, c, moveTag);
-                    if (i == 1 || i == 3 || i == 4) sb.AppendLine();
+                    sb.AppendFormat("{0} Kabin {1}: {2,4:0.0}m{3}", marker, lane, c, moveTag);
+                    if (i < 4) sb.AppendLine();
                 }
                 detailText.text = sb.ToString();
             }
