@@ -13,6 +13,7 @@ namespace CQB.Training
         public Vector3 areaCenter;
         public Vector3 areaSize;
         public bool timedTargetMode;
+        [SerializeField] private TrainingSpawnArea randomSpawnArea;
         [Min(0.1f)] public float minimumDelay = 1f;
         [Min(0.1f)] public float maximumDelay = 3f;
         [Min(0.5f)] public float targetVisibleSeconds = 6f;
@@ -31,6 +32,8 @@ namespace CQB.Training
         public float ElapsedSeconds { get; private set; }
         public float RemainingSeconds => Mathf.Max(0, durationSeconds - ElapsedSeconds);
         public event Action Changed;
+        public System.Collections.Generic.IReadOnlyList<TrainingTarget> ActiveTargets { get; private set; }
+            = Array.Empty<TrainingTarget>();
         private Coroutine routine;
         private double startedAt;
         private void Awake() => ResetSession();
@@ -80,11 +83,20 @@ namespace CQB.Training
             if (routine != null) StopCoroutine(routine);
             routine = null;
             var ids = new System.Collections.Generic.List<int>();
+            var randomTarget = randomSpawnArea != null ? randomSpawnArea.Target : null;
+            if (randomTarget != null) randomTarget.CompleteTarget();
+            ActiveTargets = timedTargetMode && randomTarget != null ? new[] { randomTarget } : targets;
             foreach (var target in targets)
             {
                 if (target == null) continue;
-                target.session = this; ids.Add(target.GetInstanceID()); target.ResetTarget();
                 if (timedTargetMode) target.CompleteTarget();
+                else target.ResetTarget();
+            }
+            foreach (var target in ActiveTargets)
+            {
+                if (target == null) continue;
+                target.session = this;
+                ids.Add(target.GetInstanceID());
             }
             visibleTarget = previousTarget = null;
             responseTotal = LastResponseSeconds = 0;
@@ -133,12 +145,22 @@ namespace CQB.Training
                 return;
             }
             if (Time.timeAsDouble < nextAppearance) return;
+            if (randomSpawnArea != null && randomSpawnArea.Target != null)
+            {
+                if (randomSpawnArea.TryPlaceTarget()) ShowTarget(randomSpawnArea.Target);
+                else ScheduleAppearance();
+                return;
+            }
             var candidates = new System.Collections.Generic.List<TrainingTarget>();
-            foreach (var target in targets)
+            foreach (var target in ActiveTargets)
                 if (target != null && target != previousTarget && !candidates.Contains(target)) candidates.Add(target);
             if (candidates.Count == 0 && previousTarget != null) candidates.Add(previousTarget);
             if (candidates.Count == 0) { Finish("Kullanilabilir hedef kalmadi"); return; }
-            visibleTarget = candidates[UnityEngine.Random.Range(0, candidates.Count)];
+            ShowTarget(candidates[UnityEngine.Random.Range(0, candidates.Count)]);
+        }
+        private void ShowTarget(TrainingTarget target)
+        {
+            visibleTarget = target;
             previousTarget = visibleTarget;
             Data.Reactivate(visibleTarget.GetInstanceID());
             visibleTarget.ResetTarget();
