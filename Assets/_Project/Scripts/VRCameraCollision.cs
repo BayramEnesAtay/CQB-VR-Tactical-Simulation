@@ -23,8 +23,16 @@ public class VRCameraCollision : MonoBehaviour
 
     private CharacterController _controller;
     private readonly Collider[] _hitBuffer = new Collider[MaxOverlapColliders];
+    private readonly RaycastHit[] _stepHits = new RaycastHit[MaxOverlapColliders];
     private Vector3 _lastValidHeadPos;
     private bool _hasValidHeadPos;
+    private Vector3 _lastTrackedHeadLocal;
+    private bool _hasTrackedHeadLocal;
+
+    private void OnEnable()
+    {
+        _hasTrackedHeadLocal = false;
+    }
 
     private void Awake()
     {
@@ -60,13 +68,19 @@ public class VRCameraCollision : MonoBehaviour
 
     private void Update()
     {
-        if (_controller == null || cameraTransform == null) return;
+        if (_controller == null || !_controller.enabled || cameraTransform == null) return;
 
         // Capsule dimensions belong to the locomotion manipulator. A zero-height
         // startup pose is not a head collision and must not push the rig sideways.
-        if (transform.InverseTransformPoint(cameraTransform.position).y < 0.2f)
+        Vector3 trackedHeadLocal = transform.InverseTransformPoint(cameraTransform.position);
+        if (!float.IsFinite(trackedHeadLocal.x) || !float.IsFinite(trackedHeadLocal.y)
+            || !float.IsFinite(trackedHeadLocal.z) || trackedHeadLocal.y < 0.2f)
+        {
+            _hasTrackedHeadLocal = false;
             return;
+        }
 
+        ConstrainTrackedStep(trackedHeadLocal);
         Vector3 headPos = cameraTransform.position;
 
         // Zero-GC fizik sorgusu: kafa düzeyinde çakışan collider'ları kontrol et
@@ -112,6 +126,55 @@ public class VRCameraCollision : MonoBehaviour
                 _controller.Move(totalPushDirection * (geriItmeHizi * Time.deltaTime));
             }
         }
+    }
+
+    private void ConstrainTrackedStep(Vector3 trackedHeadLocal)
+    {
+        Vector3 previous = _lastTrackedHeadLocal;
+        _lastTrackedHeadLocal = trackedHeadLocal;
+        if (!_hasTrackedHeadLocal)
+        {
+            _hasTrackedHeadLocal = true;
+            return;
+        }
+
+        // Root locomotion already goes through CharacterController.Move. Only
+        // sweep the change in the head's position relative to the XR origin.
+        Vector3 localStep = trackedHeadLocal - previous;
+        localStep.y = 0f;
+        Vector3 step = transform.TransformVector(localStep);
+        float distance = step.magnitude;
+        if (distance < 0.001f || !kafaCarpismasindaGeriIt)
+            return;
+
+        Vector3 center = _controller.center;
+        center.x = previous.x;
+        center.z = previous.z;
+        Vector3 start = transform.TransformPoint(center);
+        // The controller can rest with its outer skin intersecting mesh floors.
+        // Sweep inside that skin so a floor contact does not cancel horizontal travel.
+        float radius = Mathf.Max(0.001f, _controller.radius - _controller.skinWidth);
+        float segment = Mathf.Max(0f, _controller.height * 0.5f - _controller.radius);
+        Vector3 axis = transform.up * segment;
+        Vector3 direction = step / distance;
+        float allowed = distance;
+        int count = Physics.CapsuleCastNonAlloc(start - axis, start + axis, radius,
+            direction, _stepHits, distance, collisionMask, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = _stepHits[i];
+            if (hit.collider == null || hit.collider == _controller || hit.transform.IsChildOf(transform))
+                continue;
+            allowed = Mathf.Min(allowed, Mathf.Max(0f, hit.distance - _controller.skinWidth));
+        }
+
+        // Offset only the obstructed part of the physical step. The XR
+        // tracking pose stays intact and the capsule remains under the head.
+        if (allowed < distance)
+            transform.position -= direction * (distance - allowed);
+        center.x = trackedHeadLocal.x;
+        center.z = trackedHeadLocal.z;
+        _controller.center = center;
     }
 
     /// <summary>
