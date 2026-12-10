@@ -38,7 +38,7 @@ public static class ValidateSequentialTraining
             session.timedTargetMode = true; session.countdownSeconds = 0; session.durationSeconds = 30;
             session.minimumDelay = 0.1f; session.maximumDelay = 0.2f; session.targetVisibleSeconds = 0.5f;
             session.ResetSession();
-            if (session.targets.Any(t => t.gameObject.activeSelf)) throw new Exception("Targets visible before start");
+            if (session.ActiveTargets.Any(t => t.gameObject.activeSelf)) throw new Exception("Targets visible before start");
             passed++;
             InputSystem.RegisterLayout("{\"name\":\"CQBTestController\",\"extend\":\"XRController\",\"controls\":[{\"name\":\"primaryButton\",\"layout\":\"Button\",\"format\":\"FLT\",\"sizeInBits\":32,\"offset\":0},{\"name\":\"secondaryButton\",\"layout\":\"Button\",\"format\":\"FLT\",\"sizeInBits\":32,\"offset\":4}]}");
             device = InputSystem.AddDevice("CQBTestController");
@@ -50,16 +50,22 @@ public static class ValidateSequentialTraining
             passed++;
             SetButton(device, "primaryButton", 0f); InputSystem.Update();
             TrainingTarget previous = null;
+            Vector3 previousPosition = default;
             for (int i = 0; i < 6; i++)
             {
-                await WaitFor(() => session.targets.Any(t => t.gameObject.activeSelf));
-                var active = session.targets.Where(t => t.gameObject.activeSelf).ToArray();
-                if (active.Length != 1 || active[0] == previous) throw new Exception("Single target or random sequence constraint failed");
+                await WaitFor(() => session.ActiveTargets.Any(t => t.gameObject.activeSelf));
+                var active = session.ActiveTargets.Where(t => t.gameObject.activeSelf).ToArray();
+                if (active.Length != 1) throw new Exception("More than one active target");
+                if (active[0] == previous && session.ActiveTargets.Count > 1)
+                    throw new Exception("The same fixed target appeared twice");
+                if (active[0] == previous && (active[0].transform.position - previousPosition).sqrMagnitude < 0.000001f)
+                    throw new Exception("The reusable target did not move");
                 passed++;
                 await Task.Delay(60);
                 if (!session.RecordShot(session.areaCenter, active[0])) throw new Exception("Visible target could not be scored");
                 if (session.LastResponseSeconds <= 0 || session.AverageResponseSeconds <= 0) throw new Exception("Response time not recorded");
                 previous = active[0];
+                previousPosition = previous.transform.position;
             }
             if (session.Data.CompletedTargets != 6 || session.State != TrainingState.Running) throw new Exception("Repeated appearances ended session");
             passed++;
