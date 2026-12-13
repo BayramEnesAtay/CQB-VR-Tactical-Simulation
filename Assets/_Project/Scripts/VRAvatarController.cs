@@ -1,4 +1,11 @@
 using UnityEngine;
+using UnityEngine.Animations.Rigging;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.XR;
+#if UNITY_EDITOR
+using UnityEngine.InputSystem;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation;
+#endif
 
 public class VRAvatarController : MonoBehaviour
 {
@@ -12,7 +19,54 @@ public class VRAvatarController : MonoBehaviour
     public Vector3 bodyOffset = new Vector3(0f, 0f, -0.15f);
     public float turnSmoothSpeed = 10f;
 
+    [Header("Kol takibi")]
+    [SerializeField] private TwoBoneIKConstraint leftArm;
+    [SerializeField] private TwoBoneIKConstraint rightArm;
+    [SerializeField, Min(0.01f)] private float trackingBlendSeconds = 0.12f;
+    private TrackedPoseDriver leftDriver, rightDriver;
+
+    [Header("Yürüyüş")]
+    [SerializeField, Min(0.01f)] private float walkSpeed = 1.55f;
+    [SerializeField, Min(0.01f)] private float startEndSpeed = 0.92f;
+    [SerializeField, Min(0.01f)] private float blendSeconds = 0.14f;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
+    private static readonly int StepPhase = Animator.StringToHash("StepPhase");
+    private static readonly int WalkRate = Animator.StringToHash("WalkRate");
+    private static readonly int Idle = Animator.StringToHash("Base Layer.Standing Base Pose");
+    private static readonly int Starting = Animator.StringToHash("Base Layer.Walk Start");
+    private static readonly int Walking = Animator.StringToHash("Base Layer.Walking");
+    private static readonly int Stopping = Animator.StringToHash("Base Layer.Walk Stop");
+    // Start frame 43 and loop frame 29 both have the right foot planted
+    // and the left foot in swing. Use clip phase so cadence cannot change the entry pose.
+    private const float StartLength = 29f / 30f;
+    private const float LoopEntryPhase = 29f / 31f;
+    private Transform motionSource;
+    private Vector3 previousPosition;
+    private float phase;
+    private float lastStartRate = 1f;
+
+    private void OnEnable()
+    {
+        motionSource = null;
+        leftDriver = BindArm(leftArm);
+        rightDriver = BindArm(rightArm);
+    }
+
+    private static TrackedPoseDriver BindArm(TwoBoneIKConstraint arm)
+    {
+        if (!arm) return null;
+        arm.weight = 0f;
+        return arm.data.target ? arm.data.target.GetComponentInParent<TrackedPoseDriver>(true) : null;
+    }
+
+    private void UpdateArm(TwoBoneIKConstraint arm, TrackedPoseDriver driver, float dt)
+    {
+        if (!arm) return;
+        var action = driver && driver.isActiveAndEnabled ? driver.trackingStateInput.action : null;
+        bool tracked = action != null && action.enabled &&
+            (action.ReadValue<int>() & (int)InputTrackingState.Position) != 0;
+        arm.weight = Mathf.MoveTowards(arm.weight, tracked ? 1f : 0f, dt / trackingBlendSeconds);
+    }
 
     private void Start()
     {
@@ -24,6 +78,13 @@ public class VRAvatarController : MonoBehaviour
 
     private void LateUpdate()
     {
+        bool simulated = false;
+#if UNITY_EDITOR
+        simulated = InputSystem.GetDevice<XRSimulatedHMD>() != null;
+#endif
+        // Simulated controllers stay in front of the camera even without real hand tracking.
+        UpdateArm(leftArm, simulated ? null : leftDriver, Time.deltaTime);
+        UpdateArm(rightArm, simulated ? null : rightDriver, Time.deltaTime);
         if (headCamera == null) return;
 
         // Govdeyi kameranin yatay (Y) acisina yumusakca dondur
@@ -48,12 +109,50 @@ public class VRAvatarController : MonoBehaviour
             );
         }
 
-        // Yurume hizini Animator'a aktar
-        if (animator != null && characterController != null)
+        // Simulator FPS movement changes the camera inside a stationary XR Origin.
+        // In VR keep using the origin so leaning or turning the head cannot trigger steps.
+        if (animator && characterController)
+            SampleMotion(simulated, Time.deltaTime);
+    }
+
+    private void SampleMotion(bool simulated, float dt)
+    {
+        Transform source = simulated ? headCamera : characterController.transform;
+        Vector3 position = source.position;
+        if (motionSource != source)
         {
-            Vector3 horizontalVel = characterController.velocity;
-            horizontalVel.y = 0f;
-            animator.SetFloat(SpeedHash, horizontalVel.magnitude);
+            motionSource = source;
+            previousPosition = position;
         }
+        Vector3 delta = position - previousPosition;
+        previousPosition = position;
+        delta.y = 0f;
+        if (dt > 0f) UpdateWalk(delta.magnitude / dt, dt);
+    }
+
+    private void UpdateWalk(float speed, float dt)
+    {
+        if (!animator.isInitialized) return;
+        int pose = (animator.IsInTransition(0)
+            ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0)).fullPathHash;
+        bool moving = speed > (pose == Walking || pose == Starting ? 0.04f : 0.1f);
+        animator.SetFloat(SpeedHash, speed);
+        if (moving)
+        {
+            lastStartRate = Mathf.Clamp(speed / startEndSpeed, 1f, 2.8f);
+            animator.SetFloat(WalkRate, Mathf.Clamp(speed / walkSpeed, 0.15f, 2f));
+        }
+
+        // Both states sample the same clip. Reversing mid-step preserves the current pose.
+        phase = Mathf.MoveTowards(phase, moving ? 1f : 0f, dt * lastStartRate / StartLength);
+        animator.SetFloat(StepPhase, phase);
+        if (moving && (pose == Idle || pose == Stopping))
+            animator.CrossFadeInFixedTime(Starting, blendSeconds, 0);
+        else if (!moving && (pose == Walking || pose == Starting))
+            animator.CrossFadeInFixedTime(Stopping, blendSeconds, 0);
+        else if (pose == Starting && phase >= 1f)
+            animator.CrossFade(Walking, blendSeconds / StartLength, 0, LoopEntryPhase);
+        else if (pose == Stopping && phase <= 0f)
+            animator.CrossFadeInFixedTime(Idle, blendSeconds, 0);
     }
 }
