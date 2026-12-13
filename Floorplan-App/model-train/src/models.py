@@ -40,12 +40,15 @@ class MiTUNet(nn.Module):
             DecoderBlock(256, b, 128), DecoderBlock(128, a, 64)])
         self.head = nn.Conv2d(64, 23, 1)
 
-    def forward(self, pixel_values):
+    def decoder_features(self, pixel_values):
         features = self.encoder(pixel_values, output_hidden_states=True).hidden_states
         x = features[-1]
         for block, skip in zip(self.blocks, reversed(features[:-1])):
             x = block(x, skip)
-        return self.head(x)
+        return x
+
+    def forward(self, pixel_values):
+        return self.head(self.decoder_features(pixel_values))
 
 
 def build_model(config, pretrained=True, encoder_config=None):

@@ -1,0 +1,248 @@
+{
+  "plans": [
+    {
+      "id": "high_quality_architectural/20014",
+      "image_sha256": "bcf0f968c01d5df02fcdbd6e5b25747aab95908786045171d57467b9c17def0c",
+      "svg_sha256": "f2cd8d28a741ea2be025e27ade65d62f609b1c06b9e533b231ba1dd8b5d19e75"
+    },
+    {
+      "id": "high_quality_architectural/9031",
+      "image_sha256": "d335ae4b69c193011b2ba73615c5cf1f5e7b933eb8128508f2cffe79f90bc54d",
+      "svg_sha256": "f8ed71e6e24f996c4ea63b51ed0c32811c0e46932cc461c2f9abd982e97e47f2"
+    },
+    {
+      "id": "high_quality_architectural/5814",
+      "image_sha256": "b0308e1e25541ce86b36bdbd3da963d18edb9bdf84ec72d5ce80a732107a2b93",
+      "svg_sha256": "ad6a946e0630ea9adadfb9c08a834d2f409684d89b3a771b98bd2be70aeb2b7a"
+    },
+    {
+      "id": "high_quality_architectural/8750",
+      "image_sha256": "b79f71434099e1b821276c2e35c6329ab431d6e65636afeac84bab963c5b66d2",
+      "svg_sha256": "ab5f69a402559f82354f3c8b4f220d1d439356141849e64a09a0edb556a3dcf2"
+    },
+    {
+      "id": "high_quality_architectural/8545",
+      "image_sha256": "60f31644d721f6495fa69209d73f3c999d43b91fd3d45e6d619cbd9ef124668a",
+      "svg_sha256": "da1521aecc1a150532725aaf09ad0e94d6171201b92a0ec39f8730bc86978347"
+    },
+    {
+      "id": "high_quality_architectural/9985",
+      "image_sha256": "54154e6b670ed6141cf37c2010fc5c03ba87f9d4a0310716155ffcc36839207a",
+      "svg_sha256": "f29b7adafa94d69d8bc019a9f982ee61b64b3ea0e12444d13d6bedfe151cbbe3"
+    },
+    {
+      "id": "high_quality_architectural/7740",
+      "image_sha256": "bb1fa9af10e7f6100f354ee1259fb8f7e2aa803053a150fb799afde1141989c7",
+      "svg_sha256": "abd68713b94a13e62ac39348e8e26f66e1793b461ff73db07f4e5cf13d0fb367"
+    },
+    {
+      "id": "high_quality_architectural/8515",
+      "image_sha256": "803f408e4901c916eb71e01c0c37cd748d5e27a8c2210f9fe141dd4e752d212f",
+      "svg_sha256": "a35870a3a210a0f4a07f46dadc9975ea0144c25dc9e6020a477f6975881fc99b"
+    },
+    {
+      "id": "high_quality_architectural/7570",
+      "image_sha256": "93422ba2b8fb4375d8663485221cb6a68d62facf8be09ac4321104538190f352",
+      "svg_sha256": "afa1b95f59f7802448ae649f360d0df88374c32fbe052b695692b662014a6257"
+    },
+    {
+      "id": "high_quality_architectural/7842",
+      "image_sha256": "033d48c9a54180cc242cc432ced4ac9bc3d47fa4a9f97671d3399ef4c6e8aedc",
+      "svg_sha256": "1221c37e6558d8dc96dea24743c83907e86d216ea2d7083359180e6ab5bfe6ee"
+    },
+    {
+      "id": "high_quality_architectural/6136",
+      "image_sha256": "8d3138dde95139e8c4b2bf2948dedd1d8b9a12dcad699773c6c1b23aac787f17",
+      "svg_sha256": "edc7070dfb3e0b83424f93b9d0b138fb10037ce13367ce158fe088b2265347db"
+    },
+    {
+      "id": "high_quality_architectural/555",
+      "image_sha256": "995832674adb5c8c26227de66653b5a938dce2bdab66907bc7dfc891244a001f",
+      "svg_sha256": "d6b6ee281812c44942e7205e6cde1e3a3678cffa9be2e2aa5e70ee2046bc6d5e"
+    },
+    {
+      "id": "high_quality_architectural/6339",
+      "image_sha256": "bf053637fdd686f815929b0490769c2aeddea7f08f710d21a465d1ed33c3d91b",
+      "svg_sha256": "237511abc035a1e2778353c27e1ca1c3261748a56bb914cb9aeb4bf143f7c3e1"
+    },
+    {
+      "id": "high_quality_architectural/3207",
+      "image_sha256": "86d29cf614ab9fea053798724441fc5cd450b65453af1093e4d707d11ad7dc6b",
+      "svg_sha256": "b03076eabae0f9bfb30bb4a07d9c88316128782f7608c71d7895238b912ea0ec"
+    },
+    {
+      "id": "high_quality_architectural/4801",
+      "image_sha256": "d14dad5c91c7bff9de667c9b8c535b16af12f4eaa4c5b59383a01ada56e932d7",
+      "svg_sha256": "9d92c9d920e28004178512cab358ad2b657f34e69d458001556fd193963bf3cc"
+    },
+    {
+      "id": "high_quality_architectural/2528",
+      "image_sha256": "a1ddab6e5e8b00671b9ae70bb92c357d23aef6f957b6d2fd9d723340cb4be2f8",
+      "svg_sha256": "1b65ff236aa9ca74c70f9be36acc79d68a54c8c5484414100aecfa1c6585e3cb"
+    },
+    {
+      "id": "high_quality_architectural/6602",
+      "image_sha256": "a868c496697c8eb3ee471eaf530dac5853db2d1bccb4c6924d2cadce8812611e",
+      "svg_sha256": "bbd22ccf18c4ebac6669514483a1bd26868664e024fd896515a80ccfbaf7605c"
+    },
+    {
+      "id": "high_quality_architectural/4850",
+      "image_sha256": "fe625347d8f722913939ad5063044fdf5cef0a48d491c54b09c5bc39aa9d3726",
+      "svg_sha256": "41e1a4bc553dd0864d073d8d9f9593861efb5e2a3e5eddab84fe683b55ee6ea8"
+    },
+    {
+      "id": "high_quality/5753",
+      "image_sha256": "7cb3a91a1911bc0a2c60eca6755367d44279979bd46f3557680a1cef3b49914e",
+      "svg_sha256": "50a16a2a47dccd149752489282166ec246aa2970e205502fd70b7fa9d21e366c"
+    },
+    {
+      "id": "high_quality/1950",
+      "image_sha256": "fbaf5d3fd1a51aedd5208bd56784a21aafb26a5a9b5783709f54c8c459ea4017",
+      "svg_sha256": "9ada27b20f8e0b82f06dc51f3d2375a7c94aa2bcc0ac0c2942f06a54bf9ccfda"
+    },
+    {
+      "id": "high_quality/3503",
+      "image_sha256": "9b1e88d0b426f2a53e48b61225187a21b09ceae8cdb3eba082c38f3fa08e8e0f",
+      "svg_sha256": "4314f86bfcd09736abb0801bd95266b6df8a63bc8a6f273b921d85976426ad88"
+    },
+    {
+      "id": "high_quality/6367",
+      "image_sha256": "ed0cd1da88b7a56f189f0b466e1f98d9a36c9661548d0c7b377cb5c8ee128efa",
+      "svg_sha256": "4018dc80224859d5e38eecefb459c82e81f651c546c40c20b8f119e0ab3792e8"
+    },
+    {
+      "id": "high_quality/9770",
+      "image_sha256": "d355b7a098ecd29b024f8ae9e226e4b26a1d0b49dfb04e1a9f4beaaf1b353257",
+      "svg_sha256": "2c46148e624f7c09f298a0eb56d9831c6a60d093827f52bb8fc75d1566c9e209"
+    },
+    {
+      "id": "high_quality/14054",
+      "image_sha256": "30f95f3f10d59bc3d3b90250e4065eacde55363c3aae240d16e6ed8694b06fe5",
+      "svg_sha256": "8cbf713589e073a29cf26ca97e1c5c87bd76caf39084360ad96fcfe82952fe8a"
+    },
+    {
+      "id": "high_quality/7008",
+      "image_sha256": "37ce6aaa1fa975d1a992d7ccef266ec885427f0dc596e45b3e06401df817b2e0",
+      "svg_sha256": "dd8bfc1daf11746d3503a4011d3209b43c89fc2f848eac5b8fe1ff39f04b6400"
+    },
+    {
+      "id": "high_quality/3935",
+      "image_sha256": "31fc2bc7122729aceee821a1da661c342a45ade383778041924f882603716ac8",
+      "svg_sha256": "de609301a196822304ffc8ae75d7c594c30f2ecb265cfbac093ed9d82a30eaab"
+    },
+    {
+      "id": "colorful/14418",
+      "image_sha256": "f634b5fe5245673988f2da250e971978e33c0da21c87f3756cb3fe0118a73ca4",
+      "svg_sha256": "57ee6fe6b6ecab62b1b1f912acd1a43c8f9be98d551b370d2ec3211682a65d65"
+    },
+    {
+      "id": "colorful/14936",
+      "image_sha256": "6f314502fa58e74f0cb7fb97ee23dcaf23ee3783917cadd10d5d448509ded357",
+      "svg_sha256": "47daca0a6a6ed83e69e08e355f7a3f9d81481b617d84e8402eca76c72e9cec9d"
+    },
+    {
+      "id": "colorful/14931",
+      "image_sha256": "8a6b3250fe27ba43b3885c07f861c91f594956544ae7554053edec8e3f3fa920",
+      "svg_sha256": "d9725e4edc1546b16cf0fc07d77198751ed4b6b8299ca613370d6c55e7ba77a2"
+    },
+    {
+      "id": "colorful/3068",
+      "image_sha256": "988eb435e99445e6ddf23254d604c2f0f15bd669baa02651bce84047bbd24062",
+      "svg_sha256": "5e8d79b65c017a5018e97296a0555309f287c4783a4d9d85404fa9d92683388f"
+    }
+  ],
+  "no_trace": [
+    {
+      "plan": "high_quality_architectural/7740",
+      "gt": 5
+    },
+    {
+      "plan": "high_quality_architectural/7740",
+      "gt": 6
+    },
+    {
+      "plan": "high_quality_architectural/7740",
+      "gt": 7
+    },
+    {
+      "plan": "high_quality_architectural/7740",
+      "gt": 10
+    },
+    {
+      "plan": "high_quality_architectural/7740",
+      "gt": 11
+    },
+    {
+      "plan": "high_quality_architectural/6136",
+      "gt": 1
+    },
+    {
+      "plan": "high_quality_architectural/555",
+      "gt": 0
+    },
+    {
+      "plan": "high_quality_architectural/555",
+      "gt": 5
+    },
+    {
+      "plan": "high_quality_architectural/555",
+      "gt": 8
+    },
+    {
+      "plan": "high_quality/1950",
+      "gt": 13
+    },
+    {
+      "plan": "high_quality/1950",
+      "gt": 14
+    },
+    {
+      "plan": "high_quality/9770",
+      "gt": 7
+    },
+    {
+      "plan": "high_quality/9770",
+      "gt": 11
+    },
+    {
+      "plan": "high_quality/9770",
+      "gt": 12
+    },
+    {
+      "plan": "high_quality/9770",
+      "gt": 16
+    },
+    {
+      "plan": "high_quality/3935",
+      "gt": 5
+    },
+    {
+      "plan": "high_quality/3935",
+      "gt": 6
+    },
+    {
+      "plan": "high_quality/3935",
+      "gt": 16
+    },
+    {
+      "plan": "colorful/14418",
+      "gt": 4
+    },
+    {
+      "plan": "colorful/14418",
+      "gt": 8
+    },
+    {
+      "plan": "colorful/14418",
+      "gt": 10
+    },
+    {
+      "plan": "colorful/14418",
+      "gt": 12
+    },
+    {
+      "plan": "colorful/3068",
+      "gt": 0
+    }
+  ]
+}
