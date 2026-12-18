@@ -6,9 +6,9 @@ public class SilahScript : MonoBehaviour
     public float menzil = 100f;
     public Transform silahUcu;
     public GameObject mermiPrefab;
+    [SerializeField, Min(1f)] private float mermiHizi = 60f;
     private HeldWeaponTrigger trigger;
     private WeaponAudio shotAudio;
-    private ShotVisual shotVisual;
     private bool wasPressed;
     private CQB.Training.TrainingShotReporter reporter;
     private void OnEnable()
@@ -16,8 +16,6 @@ public class SilahScript : MonoBehaviour
         trigger = new HeldWeaponTrigger(GetComponent<XRGrabInteractable>());
         reporter = GetComponent<CQB.Training.TrainingShotReporter>();
         shotAudio = GetComponent<WeaponAudio>();
-        shotVisual = GetComponent<ShotVisual>();
-        if (shotVisual == null) shotVisual = gameObject.AddComponent<ShotVisual>();
         wasPressed = false;
     }
     private void OnDisable() { trigger?.Dispose(); trigger = null; wasPressed = false; }
@@ -29,8 +27,7 @@ public class SilahScript : MonoBehaviour
     }
     private void AtesEt()
     {
+        if (!WeaponProjectileFlight.Launch(this, silahUcu, menzil, mermiHizi, reporter)) return;
         if (shotAudio != null) shotAudio.PlayShot();
-        var hit = WeaponShotResolver.Fire(this, silahUcu, menzil, reporter, out var impact);
-        shotVisual.Emit(silahUcu.position, hit == null ? silahUcu.position + silahUcu.forward * menzil : impact.point);
     }
 }

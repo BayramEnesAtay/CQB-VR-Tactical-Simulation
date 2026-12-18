@@ -26,6 +26,7 @@ namespace CQB.Training
         private double appearedAt;
         private double nextAppearance;
         public TrainingState State { get; private set; }
+        internal uint Revision { get; private set; }
         public TrainingSessionData Data { get; } = new TrainingSessionData();
         public int Countdown { get; private set; }
         public string FinishReason { get; private set; } = "";
@@ -80,6 +81,7 @@ namespace CQB.Training
         }
         public void ResetSession()
         {
+            Revision++;
             if (routine != null) StopCoroutine(routine);
             routine = null;
             var ids = new System.Collections.Generic.List<int>();

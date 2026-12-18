@@ -1,35 +1,72 @@
+using System;
+using CQB.Training;
+using Unity.XR.CoreUtils;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+
 public static class WeaponShotResolver
 {
-    private static readonly RaycastHit[] Hits = new RaycastHit[32];
-    public static Collider Fire(Component weapon, Transform muzzle, float range, CQB.Training.TrainingShotReporter reporter)
-    {
-        return Fire(weapon, muzzle, range, reporter, out _);
-    }
-    public static Collider Fire(Component weapon, Transform muzzle, float range, CQB.Training.TrainingShotReporter reporter, out RaycastHit impact)
+    private static RaycastHit[] hits = new RaycastHit[32];
+
+    public static Collider Fire(Component weapon, Transform muzzle, float range, TrainingShotReporter reporter)
+        => Fire(weapon, muzzle, range, reporter, out _);
+
+    public static Collider Fire(Component weapon, Transform muzzle, float range, TrainingShotReporter reporter,
+        out RaycastHit impact)
     {
         impact = default;
-        if (weapon == null || muzzle == null || range <= 0 || float.IsNaN(range) || float.IsInfinity(range)) return null;
-        int count = Physics.RaycastNonAlloc(muzzle.position, muzzle.forward, Hits, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-        var hits = count == Hits.Length ? Physics.RaycastAll(muzzle.position, muzzle.forward, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) : Hits;
-        if (hits != Hits) count = hits.Length;
+        if (weapon == null || muzzle == null || !IsPositiveFinite(range))
+            return null;
+
+        FindImpact(weapon.gameObject.scene.GetPhysicsScene(), weapon.transform, muzzle.position, muzzle.forward,
+            range, out impact);
+        var target = ResolveTargetImpact(impact, muzzle.forward);
+        if (reporter != null)
+            reporter.Report(muzzle.position, target);
+        return impact.collider;
+    }
+
+    internal static bool IsPositiveFinite(float value)
+        => value > 0f && !float.IsInfinity(value);
+
+    internal static bool FindImpact(PhysicsScene physics, Transform weapon, Vector3 origin, Vector3 direction,
+        float distance, out RaycastHit impact)
+    {
+        int count;
+        while ((count = physics.Raycast(origin, direction, hits, distance, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore)) == hits.Length)
+            Array.Resize(ref hits, hits.Length * 2);
+
+        impact = default;
         float nearest = float.PositiveInfinity;
-        Collider collider = null;
-        RaycastHit nearestHit = default;
         for (int i = 0; i < count; i++)
         {
-            var candidate = hits[i].collider;
-            if (candidate.transform.IsChildOf(weapon.transform) || candidate.GetComponentInParent<Unity.XR.CoreUtils.XROrigin>() != null) continue;
-            if (hits[i].distance < nearest) { nearest = hits[i].distance; collider = candidate; nearestHit = hits[i]; }
+            var hit = hits[i];
+            var collider = hit.collider;
+            if (hit.distance >= nearest || collider == null ||
+                (weapon != null && collider.transform.IsChildOf(weapon)) ||
+                collider.GetComponentInParent<XROrigin>() != null)
+                continue;
+
+            nearest = hit.distance;
+            impact = hit;
         }
-        var target = collider == null ? null : collider.GetComponentInParent<CQB.Training.TrainingTarget>();
-        impact = nearestHit;
-        if (reporter != null) reporter.Report(muzzle.position, target);
-        if (collider != null && target == null)
+        return nearest < float.PositiveInfinity;
+    }
+
+    internal static TrainingTarget ResolveTargetImpact(RaycastHit impact, Vector3 direction)
+    {
+        var collider = impact.collider;
+        if (collider == null)
+            return null;
+
+        var target = collider.GetComponentInParent<TrainingTarget>();
+        if (target == null)
         {
             var legacy = collider.GetComponentInParent<HedefScript>();
-            if (legacy != null) legacy.Vuruldu(nearestHit, muzzle.forward);
+            if (legacy != null)
+                legacy.Vuruldu(impact, direction);
         }
-        return collider;
+        return target;
     }
 }

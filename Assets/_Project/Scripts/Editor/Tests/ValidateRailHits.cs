@@ -15,7 +15,8 @@ public static class ValidateRailHits
             foreach(var target in targets)
             {
                 var marks=target.hitMarks;marks.ClearMarks();
-                var board=target.hedefRenderer.GetComponent<Collider>();
+                var board=marks.GetComponent<Collider>();
+                if(board==null)throw new Exception("Target board collider missing on "+target.name);
                 var point=board.bounds.center+Vector3.up*0.1f;
                 probe.transform.position=point+Vector3.left*0.7f;
                 probe.transform.rotation=Quaternion.LookRotation(Vector3.right);
@@ -34,8 +35,9 @@ public static class ValidateRailHits
                 if(Quaternion.Angle(rest,target.donusPivot.localRotation)<0.01f)throw new Exception("Target did not sway");
                 if(surface.parent!=board.transform)throw new Exception("Mark is not attached to board");
                 checks++;
+                int rendererCount=marks.GetComponentsInChildren<MeshRenderer>().Length;
                 for(int i=0;i<80;i++)marks.AddMark(board.bounds.center,Vector3.left);
-                if(marks.MarkCount!=marks.capacity||marks.GetComponentsInChildren<MeshRenderer>().Length!=2)
+                if(marks.MarkCount!=marks.capacity||marks.GetComponentsInChildren<MeshRenderer>().Length!=rendererCount)
                     throw new Exception("Mark capacity or renderer budget exceeded");
                 checks++;
                 marks.ClearMarks();
@@ -57,8 +59,19 @@ public static class ValidateRailHits
                 checks++;
                 marks.ClearMarks();
                 target.enabled=false;target.enabled=true;
+
+                probe.transform.position=board.bounds.center+Vector3.left*0.7f;
+                Physics.SyncTransforms();
+                if(!WeaponProjectileFlight.Launch(probe.transform,probe.transform,2,60,null))
+                    throw new Exception("Projectile did not launch");
+                await Task.Delay(130);
+                if(marks.MarkCount!=1)
+                    throw new Exception("Projectile did not produce exactly one rail hit on "+target.name);
+                marks.ClearMarks();
+                target.enabled=false;target.enabled=true;
+                checks++;
             }
-            var first=targets[0];var centerPoint=first.hedefRenderer.bounds.center;
+            var first=targets[0];var centerPoint=first.hitMarks.GetComponent<Collider>().bounds.center;
             probe.transform.position=centerPoint+Vector3.left*0.7f;probe.transform.rotation=Quaternion.LookRotation(Vector3.right);
             blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);
             blocker.transform.position=centerPoint+Vector3.left*0.35f;blocker.transform.localScale=Vector3.one*0.2f;

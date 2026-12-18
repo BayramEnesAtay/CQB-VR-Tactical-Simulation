@@ -164,7 +164,6 @@ public static class TirShootingRangeSceneBuilder
             GameObject clonedLocomotion = null;
             GameObject clonedHandsPermission = null;
             GameObject clonedEventSystem = null;
-            GameObject clonedSilahMasasi = null;
             List<GameObject> clonedWeapons = new List<GameObject>();
 
             GameObject[] sampleRoots = sampleScene.GetRootGameObjects();
@@ -180,8 +179,6 @@ public static class TirShootingRangeSceneBuilder
                 else if (goNameLower.Contains("locomotion"))
                     shouldCopy = true;
                 else if (goNameLower.Contains("eventsystem") || origGo.GetComponent<UnityEngine.EventSystems.EventSystem>() != null)
-                    shouldCopy = true;
-                else if (goNameLower.Contains("silah_masasi") || goNameLower.Contains("silahmasasi"))
                     shouldCopy = true;
                 else if (goNameLower.Contains("m1911") || goNameLower.Contains("ak74"))
                     shouldCopy = true;
@@ -200,8 +197,6 @@ public static class TirShootingRangeSceneBuilder
                         clonedHandsPermission = clone;
                     else if (clone.GetComponent<UnityEngine.EventSystems.EventSystem>() != null || clone.name.ToLower().Contains("eventsystem"))
                         clonedEventSystem = clone;
-                    else if (clone.name.ToLower().Contains("silah_masasi"))
-                        clonedSilahMasasi = clone;
                     else if (clone.name.ToLower().Contains("m1911") || clone.name.ToLower().Contains("ak74"))
                         clonedWeapons.Add(clone);
                 }
@@ -248,26 +243,8 @@ public static class TirShootingRangeSceneBuilder
                 clonedXROrigin.transform.rotation = playerRot;
             }
 
-            // Calibrate Weapons Table & Weapons
-            if (clonedSilahMasasi != null)
-            {
-                Vector3 rightOffset = playerRot * Vector3.right * 1.15f;
-                clonedSilahMasasi.transform.position = new Vector3(boothPos.x + rightOffset.x, 0.58f, boothPos.z + rightOffset.z);
-                clonedSilahMasasi.transform.rotation = playerRot;
-            }
-
-            for (int i = 0; i < clonedWeapons.Count; i++)
-            {
-                GameObject weapon = clonedWeapons[i];
-                Vector3 weaponPos;
-                if (clonedSilahMasasi != null)
-                    weaponPos = clonedSilahMasasi.transform.position + playerRot * new Vector3((i == 0 ? -0.3f : 0.3f), 0.55f, 0f);
-                else
-                    weaponPos = playerPos + playerRot * Vector3.forward * 0.6f + Vector3.up * 0.9f;
-
-                weapon.transform.position = weaponPos;
-                weapon.transform.rotation = playerRot * Quaternion.Euler(0, 90f, 0);
-            }
+            if (!TirWeaponRackLayout.Place(environmentInstance != null ? environmentInstance.transform : null, clonedWeapons))
+                throw new InvalidOperationException("The Tir weapon rack requires the range, one AK74, and two M1911s.");
 
             // 6. Camera Conflict Resolution
             EditorUtility.DisplayProgressBar("Tir Shooting Range", "Validating Camera configuration...", 0.75f);
