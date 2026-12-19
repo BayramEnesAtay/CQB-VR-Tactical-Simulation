@@ -84,3 +84,4 @@ scratch/
 *.pt
 runtime/output/*
 !runtime/output/.gitkeep
+runtime/weights/
