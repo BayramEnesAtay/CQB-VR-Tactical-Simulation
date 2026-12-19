@@ -77,6 +77,9 @@ def test_conversion_cancellation_flow(qtbot, fast_main_window: MainWindow, valid
 
     window._on_start_conversion()
     assert window._current_worker is not None
+    assert not window.right_panel.btn_export.isEnabled()
+    assert not window.toolbar.open_btn.isEnabled()
+    assert window._handle_file_selected(valid_plan_image) is False
 
     # Cancel immediately
     window.left_panel.cancel_btn.click()
@@ -87,6 +90,24 @@ def test_conversion_cancellation_flow(qtbot, fast_main_window: MainWindow, valid
     assert "Cancelled" in window.left_panel.status_val.text()
     assert window.right_panel.output_list.count() == 0
     assert not window.right_panel.btn_export.isEnabled()
+
+
+def test_rebuild_guards_export_and_input(fast_main_window, valid_plan_image, tmp_path, monkeypatch):
+    window = fast_main_window
+    assert window._handle_file_selected(valid_plan_image)
+    output = tmp_path / "scene.json"
+    output.write_text("{}")
+    window.right_panel.set_output_files([output])
+    window._rebuild_in_flight = True
+    window._set_output_busy(True)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: pytest.fail("export during rebuild"))
+    assert not window.right_panel.btn_export.isEnabled()
+    assert not window.right_panel.btn_open_folder.isEnabled()
+    assert not window._handle_file_selected(valid_plan_image)
+    window._on_export_requested()
+    window._rebuild_in_flight = False
+    window._set_output_busy(False)
+    assert window.right_panel.btn_export.isEnabled()
 
 
 def test_export_action_flow(qtbot, fast_main_window: MainWindow, valid_plan_image: Path, tmp_path: Path, monkeypatch):

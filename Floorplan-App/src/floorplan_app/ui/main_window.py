@@ -1,8 +1,11 @@
 """Main application window layout, lifecycle, and asynchronous conversion management."""
 
+import json
 from pathlib import Path
+import shutil
+import tempfile
 
-from PySide6.QtCore import QThreadPool, Qt, QSettings
+from PySide6.QtCore import QObject, QRunnable, QSettings, QThreadPool, Qt, Signal
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -46,6 +49,45 @@ from floorplan_app.core.theme import get_palette, qt_palette
 logger = setup_logger(__name__)
 
 
+class _RebuildSignals(QObject):
+    finished = Signal(bool, str)
+
+
+class _GeometryRebuildWorker(QRunnable):
+    """Runs fast PyTorch-free 3D/Unity geometry rebuild off the UI thread."""
+
+    def __init__(
+        self,
+        adapter: CubiCasaRuntimeAdapter,
+        summary_path: Path,
+        edits_path: Path,
+        base_rooms: Path,
+        base_icons: Path,
+        wall_height: float,
+        meters_per_grid_pixel: float,
+    ) -> None:
+        super().__init__()
+        self.signals = _RebuildSignals()
+        self._adapter = adapter
+        self._summary_path = summary_path
+        self._edits_path = edits_path
+        self._base_rooms = base_rooms
+        self._base_icons = base_icons
+        self._wall_height = wall_height
+        self._meters_per_grid_pixel = meters_per_grid_pixel
+
+    def run(self) -> None:
+        ok, err = self._adapter.rebuild_geometry(
+            self._summary_path,
+            self._edits_path,
+            base_rooms_path=self._base_rooms,
+            base_icons_path=self._base_icons,
+            wall_height=self._wall_height,
+            meters_per_grid_pixel=self._meters_per_grid_pixel,
+        )
+        self.signals.finished.emit(ok, err)
+
+
 class MainWindow(QMainWindow):
     """Primary desktop application window."""
 
@@ -65,10 +107,22 @@ class MainWindow(QMainWindow):
         self._active_file_path: Path | None = None
         self._thread_pool = QThreadPool.globalInstance()
         self._current_worker: PipelineWorker | None = None
+        self._edit_temp_dir: tempfile.TemporaryDirectory | None = None
+        self._edit_summary_path: Path | None = None
+        self._edit_overlay_path: Path | None = None
+        self._edit_obj_path: Path | None = None
+        self._edit_base_rooms: Path | None = None
+        self._edit_base_icons: Path | None = None
+        self._rebuild_in_flight: bool = False
+        self._queued_edit_strokes: list | None = None
+        self._base_grid_scale = 0.02
+        self._baked_width_scale = 1.0
+        self._building_width_scale = 1.0
+        self._rebuild_failed = False
 
-        # Configurable conversion adapter (Real CubiCasa pipeline by default)
+        # Configurable conversion adapter; the validated Hybrid is the desktop default.
         self._adapter: PipelineAdapterInterface = (
-            adapter if adapter is not None else CubiCasaRuntimeAdapter()
+            adapter if adapter is not None else CubiCasaRuntimeAdapter(model="hybrid")
         )
 
         self._setup_layout()
@@ -131,6 +185,9 @@ class MainWindow(QMainWindow):
         self.annotation_panel.workspace_changed.connect(lambda: self._on_tab_changed(self.tabs.currentIndex()))
         self.workspace_panel.zoom_changed.connect(self._on_zoom_changed)
         self.workspace_panel.file_dropped.connect(self._handle_file_selected)
+        self.workspace_panel.wall_edits_changed.connect(self._on_wall_edits_changed)
+        self.workspace_panel.spin_height.valueChanged.connect(self._on_geometry_dimensions_changed)
+        self.workspace_panel.spin_scale.valueChanged.connect(self._on_geometry_dimensions_changed)
 
         # Pipeline actions
         self.left_panel.start_conversion_requested.connect(self._on_start_conversion)
@@ -147,6 +204,8 @@ class MainWindow(QMainWindow):
         if self.tabs.currentIndex() == 1:
             self.annotation_panel.open_image()
             self.toolbar.reset_btn.setEnabled(self.annotation_panel.document is not None)
+            return
+        if self._conversion_busy():
             return
         formats_filter = " ".join(f"*{ext}" for ext in SUPPORTED_IMAGE_EXTENSIONS)
         file_filter = f"Floor Plan Images ({formats_filter});;All Files (*)"
@@ -165,6 +224,9 @@ class MainWindow(QMainWindow):
         """Validates and loads the chosen floor-plan image."""
         if self.tabs.currentIndex() == 1:
             return self.annotation_panel.load_image(file_path)
+        if self._conversion_busy():
+            self.status_bar.set_message("Mevcut işlem tamamlanana kadar bekleyin.")
+            return False
         logger.info(f"Processing selected file: {file_path}")
         self.status_bar.set_message(f"Validating {file_path.name}...")
 
@@ -196,6 +258,8 @@ class MainWindow(QMainWindow):
             return False
 
         self._active_file_path = metadata.file_path
+        self._clear_edit_session()
+        self.workspace_panel.set_edit_available(False)
         self.left_panel.set_image_metadata(metadata)
         self.toolbar.reset_btn.setEnabled(True)
         self.right_panel.clear_outputs()
@@ -215,15 +279,21 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "No Input", "Please select a 2D floor-plan image first.")
             return
 
-        if self._current_worker is not None and not self._current_worker.is_cancelled():
+        if self._conversion_busy():
             logger.warning("Conversion job already in progress; ignoring duplicate request.")
             return
 
+        self._clear_edit_session()
+        self.workspace_panel.set_edit_available(False)
+
         dest_dir = self.right_panel.get_destination_path()
         dest_dir.mkdir(parents=True, exist_ok=True)
+        if isinstance(self._adapter, CubiCasaRuntimeAdapter):
+            self._adapter.meters_per_grid_pixel = self.left_panel.plan_length.value() / 512
 
         logger.info(f"Starting conversion job for: {self._active_file_path.name}")
         self.left_panel.set_processing_state(True)
+        self._set_output_busy(True)
         self.status_bar.set_progress(0, visible=True)
         self.status_bar.set_engine_state("Processing [Mock]" if self._adapter.is_simulation else "Processing")
         self.status_bar.set_message("Initiating conversion pipeline...")
@@ -265,6 +335,13 @@ class MainWindow(QMainWindow):
         # Check if 3D model was produced and prepare 3D viewport
         obj_candidates = [f for f in result.output_files if f.suffix.lower() == ".obj"]
         viewer = self.workspace_panel.viewer_3d
+        viewer.set_width_scale(1.0)
+        viewer.set_wall_height(self._adapter.wall_height if isinstance(self._adapter, CubiCasaRuntimeAdapter) else 2.8)
+        for spin, value in ((self.workspace_panel.spin_height, viewer._wall_height),
+                            (self.workspace_panel.spin_scale, 1.0)):
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.blockSignals(False)
         has_geometry = bool(obj_candidates and viewer.load_obj(obj_candidates[0]))
         self.workspace_panel.btn_mode_3d.setEnabled(has_geometry)
         if has_geometry:
@@ -281,6 +358,10 @@ class MainWindow(QMainWindow):
         if overlay_candidates:
             self.workspace_panel.load_plan(overlay_candidates[0])
 
+        # Prepare fast lossless Düzelt session when real conversion artifacts exist
+        self._setup_edit_session(result)
+        self._set_output_busy(False)
+
         mode_str = " (Simulation Mode)" if result.is_mock else ""
         self.status_bar.set_message(f"Conversion complete{mode_str}. {len(result.output_files)} files ready.")
         if obj_candidates and not has_geometry:
@@ -288,12 +369,15 @@ class MainWindow(QMainWindow):
 
     def _on_output_selected(self, file_path: Path) -> None:
         """Displays chosen output image on canvas or 3D model in viewport."""
+        if self._conversion_busy():
+            return
         if file_path.suffix.lower() in [".png", ".jpg", ".jpeg"]:
             loaded = self.workspace_panel.load_plan(file_path)
             if loaded:
                 self.status_bar.set_message(f"Displaying 2D layer: {file_path.name}")
         elif file_path.suffix.lower() == ".obj":
-            loaded = self.workspace_panel.load_3d_model(file_path)
+            baked = self._baked_width_scale if file_path == self._edit_obj_path else 1.0
+            loaded = self.workspace_panel.load_3d_model(file_path, baked_width_scale=baked)
             if loaded:
                 self.status_bar.set_message(f"Displaying 3D Model: {file_path.name}")
         elif file_path.suffix.lower() == ".json":
@@ -307,6 +391,7 @@ class MainWindow(QMainWindow):
         self.status_bar.hide_progress()
         self.status_bar.set_engine_state("Error")
         self.left_panel.set_conversion_error(error_message)
+        self._set_output_busy(False)
         self.status_bar.set_message("Conversion failed.")
         QMessageBox.critical(self, "Conversion Failed", error_message)
 
@@ -316,10 +401,13 @@ class MainWindow(QMainWindow):
         self.status_bar.hide_progress()
         self.status_bar.set_engine_state("Idle")
         self.left_panel.set_conversion_cancelled()
+        self._set_output_busy(False)
         self.status_bar.set_message("Conversion was cancelled by user.")
 
     def _on_choose_destination(self) -> None:
         """Opens directory picker to choose output destination folder."""
+        if self._conversion_busy():
+            return
         folder = QFileDialog.getExistingDirectory(self, "Select Output Destination")
         if folder:
             dest_path = Path(folder)
@@ -328,6 +416,8 @@ class MainWindow(QMainWindow):
 
     def _on_open_output_dir_requested(self) -> None:
         """Opens output directory in the host OS file manager."""
+        if self._conversion_busy() or self._rebuild_failed:
+            return
         folder = self.right_panel.get_destination_path()
         opened = FileManagerService.open_in_file_manager(folder)
         if not opened:
@@ -335,6 +425,9 @@ class MainWindow(QMainWindow):
 
     def _on_export_requested(self) -> None:
         """Copies generated files to a user-chosen export directory."""
+        if self._conversion_busy() or self._rebuild_failed:
+            self.status_bar.set_message("Güncel çıktılar hazır olana kadar dışa aktarma bekletiliyor.")
+            return
         output_files = self.right_panel.get_output_files()
         if not output_files:
             QMessageBox.information(self, "No Outputs", "No generated output files available to export.")
@@ -418,8 +511,161 @@ class MainWindow(QMainWindow):
         else:
             self.workspace_panel.fit_view()
 
+    def _clear_edit_session(self) -> None:
+        self._edit_summary_path = None
+        self._edit_overlay_path = None
+        self._edit_obj_path = None
+        self._edit_base_rooms = None
+        self._edit_base_icons = None
+        self._queued_edit_strokes = None
+        self._baked_width_scale = 1.0
+        self._rebuild_failed = False
+        if self._edit_temp_dir is not None:
+            try:
+                self._edit_temp_dir.cleanup()
+            except Exception:
+                pass
+            self._edit_temp_dir = None
+
+    def _setup_edit_session(self, result: PipelineResult) -> None:
+        self._clear_edit_session()
+        if result.is_mock or not isinstance(self._adapter, CubiCasaRuntimeAdapter):
+            self.workspace_panel.set_edit_available(False)
+            return
+        summaries = [f for f in result.output_files if f.name.endswith("_post_summary.json")]
+        if not summaries:
+            self.workspace_panel.set_edit_available(False)
+            return
+        try:
+            summary_path = summaries[0]
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            room_src = Path(summary["room_output"])
+            icon_src = Path(summary["icon_output"])
+            overlay_out = Path(summary["overlay_output"])
+            obj_out = Path(summary["model_output"])
+            if not (room_src.is_file() and icon_src.is_file()):
+                self.workspace_panel.set_edit_available(False)
+                return
+            temp_dir = tempfile.TemporaryDirectory(prefix="floorplan_edit_")
+            temp_root = Path(temp_dir.name)
+            base_rooms = temp_root / "base_rooms.png"
+            base_icons = temp_root / "base_icons.png"
+            shutil.copy2(room_src, base_rooms)
+            shutil.copy2(icon_src, base_icons)
+            self._edit_temp_dir = temp_dir
+            self._edit_summary_path = summary_path
+            self._edit_overlay_path = overlay_out
+            self._edit_obj_path = obj_out
+            self._edit_base_rooms = base_rooms
+            self._edit_base_icons = base_icons
+            self._base_grid_scale = float(summary.get("base_meters_per_grid_pixel", summary.get("meters_per_grid_pixel", 0.02)))
+            self.workspace_panel.canvas.reset_strokes(emit_signal=False)
+            self.workspace_panel.set_edit_available(True)
+            self.workspace_panel.set_rebuild_busy(False)
+        except Exception as exc:
+            logger.warning(f"Could not initialize quick edit session: {exc}")
+            self._clear_edit_session()
+            self.workspace_panel.set_edit_available(False)
+
+    def _on_wall_edits_changed(self, strokes: list) -> None:
+        if (
+            self._edit_summary_path is None
+            or self._edit_temp_dir is None
+            or self._edit_base_rooms is None
+            or self._edit_base_icons is None
+            or not isinstance(self._adapter, CubiCasaRuntimeAdapter)
+        ):
+            return
+        if self._rebuild_in_flight:
+            self._queued_edit_strokes = list(strokes)
+            return
+        self._start_geometry_rebuild(list(strokes))
+
+    def _on_geometry_dimensions_changed(self, _value: float) -> None:
+        if self._edit_summary_path is not None:
+            self._on_wall_edits_changed(self.workspace_panel.canvas.get_strokes())
+
+    def _conversion_busy(self) -> bool:
+        return self._current_worker is not None or self._rebuild_in_flight
+
+    def _set_output_busy(self, busy: bool) -> None:
+        has_outputs = bool(self.right_panel.get_output_files())
+        self.right_panel.btn_export.setEnabled(not busy and has_outputs and not self._rebuild_failed)
+        self.right_panel.btn_open_folder.setEnabled(not busy and has_outputs and not self._rebuild_failed)
+        self.right_panel.btn_change_dest.setEnabled(not busy)
+        self.right_panel.output_list.setEnabled(not busy)
+        self.toolbar.open_btn.setEnabled(not busy)
+        self.left_panel.select_btn.setEnabled(not busy)
+        self.left_panel.convert_btn.setEnabled(not busy and self._active_file_path is not None)
+
+    def _start_geometry_rebuild(self, strokes: list) -> None:
+        assert self._edit_temp_dir is not None
+        assert self._edit_summary_path is not None
+        assert self._edit_base_rooms is not None
+        assert self._edit_base_icons is not None
+        assert isinstance(self._adapter, CubiCasaRuntimeAdapter)
+
+        edits_path = Path(self._edit_temp_dir.name) / "edits.json"
+        try:
+            edits_path.write_text(json.dumps({"strokes": strokes}, ensure_ascii=False), encoding="utf-8")
+        except OSError as exc:
+            self._on_rebuild_finished(False, str(exc))
+            return
+
+        self._rebuild_in_flight = True
+        self._set_output_busy(True)
+        self._queued_edit_strokes = None
+        self.workspace_panel.set_rebuild_busy(True)
+        self.status_bar.set_message("Düzeltme uygulanıyor, 3B model güncelleniyor...")
+
+        self._building_width_scale = self.workspace_panel.spin_scale.value()
+
+        worker = _GeometryRebuildWorker(
+            adapter=self._adapter,
+            summary_path=self._edit_summary_path,
+            edits_path=edits_path,
+            base_rooms=self._edit_base_rooms,
+            base_icons=self._edit_base_icons,
+            wall_height=self.workspace_panel.viewer_3d._wall_height,
+            meters_per_grid_pixel=self._base_grid_scale * self._building_width_scale,
+        )
+        worker.signals.finished.connect(self._on_rebuild_finished)
+        self._thread_pool.start(worker)
+
+    def _on_rebuild_finished(self, ok: bool, error_message: str) -> None:
+        self._rebuild_in_flight = False
+        if ok:
+            self._baked_width_scale = self._building_width_scale
+        if self._queued_edit_strokes is not None:
+            pending = self._queued_edit_strokes
+            self._queued_edit_strokes = None
+            self._start_geometry_rebuild(pending)
+            return
+
+        self.workspace_panel.set_rebuild_busy(False)
+        self._rebuild_failed = not ok
+        self._set_output_busy(False)
+        if not ok:
+            self.workspace_panel.edit_status_label.setText("Düzeltme başarısız • yeniden deneyin")
+            self.status_bar.set_message(f"Düzeltme uygulanamadı: {error_message[:120]}")
+            return
+
+        if self._edit_overlay_path and self._edit_overlay_path.is_file():
+            self.workspace_panel.canvas.refresh_image(self._edit_overlay_path)
+        if self._edit_obj_path and self._edit_obj_path.is_file():
+            has_geom = self.workspace_panel.viewer_3d.load_obj(self._edit_obj_path, preserve_camera=True,
+                                                               baked_width_scale=self._baked_width_scale)
+            self.workspace_panel.btn_mode_3d.setEnabled(has_geom)
+        self.right_panel.set_output_files(self.right_panel.get_output_files())
+        self.status_bar.set_message("Düzeltme uygulandı — 3B model ve Unity çıktısı güncellendi.")
+
     def closeEvent(self, event):
+        if self._conversion_busy():
+            self.status_bar.set_message("Kapatmadan önce mevcut işlemin tamamlanmasını bekleyin.")
+            event.ignore()
+            return
         if not self.annotation_panel.can_leave():
             event.ignore()
             return
+        self._clear_edit_session()
         super().closeEvent(event)

@@ -391,7 +391,7 @@ class AnnotationPanel(QWidget):
             return
         DEFAULT_OUTPUT_DIR.mkdir(exist_ok=True, parents=True)
         output = Path(tempfile.mkdtemp(prefix='label-prediction-', dir=DEFAULT_OUTPUT_DIR))
-        self.worker = PipelineWorker(CubiCasaRuntimeAdapter(), Path(self.document.image['path']), output)
+        self.worker = PipelineWorker(CubiCasaRuntimeAdapter(model="hybrid"), Path(self.document.image['path']), output)
         self.worker.signals.progress.connect(lambda percent, message: self.show_notice(f'Tahmin hazırlanıyor • %{percent} • {message}'))
         self.worker.signals.finished.connect(self.prediction_finished)
         self.worker.signals.error.connect(self.prediction_failed)

@@ -1,12 +1,115 @@
 """Tests for Viewport3D interactive 3D model viewer and mode bar switching."""
 
 from pathlib import Path
+import math
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent, QWheelEvent
+from PySide6.QtWidgets import QToolButton
 
-from floorplan_app.ui.components.viewport_3d import Viewport3D
+from floorplan_app.ui.components.viewport_3d import (
+    Viewport3D,
+    _clip_polygon_near,
+    _clip_segment_near,
+)
 from floorplan_app.ui.components.workspace_panel import WorkspacePanel
+
+
+def test_keyboard_navigation_and_reset(qtbot, sample_obj_file):
+    viewer = Viewport3D()
+    qtbot.addWidget(viewer)
+    viewer.load_obj(sample_obj_file)
+    viewer.show()
+    viewer.setFocus()
+    qtbot.keyPress(viewer, Qt.Key.Key_W)
+    qtbot.waitUntil(lambda: viewer._navigation_z < 0, timeout=1000)
+    qtbot.keyRelease(viewer, Qt.Key.Key_W)
+    assert not viewer._navigation_timer.isActive()
+
+    viewer.reset_view()
+    viewer._yaw = math.pi / 2
+    qtbot.keyPress(viewer, Qt.Key.Key_W)
+    qtbot.waitUntil(lambda: viewer._navigation_x > 0, timeout=1000)
+    qtbot.keyRelease(viewer, Qt.Key.Key_W)
+    assert abs(viewer._navigation_z) < 1e-6
+    viewer.reset_view()
+    assert viewer._navigation_x == viewer._navigation_z == 0
+
+
+def test_coplanar_edges_with_duplicate_vertices(qtbot, tmp_path):
+    path = tmp_path / "coplanar.obj"
+    path.write_text("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 4 5 6\n", encoding="utf-8")
+    viewer = Viewport3D()
+    qtbot.addWidget(viewer)
+    assert viewer.load_obj(path)
+    assert ((0.0, 0.0, 0.0), (1.0, 1.0, 0.0)) in viewer._internal_position_edges
+
+
+def test_simplified_controls_no_bottom_buttons(qtbot, sample_obj_file):
+    viewer = Viewport3D()
+    qtbot.addWidget(viewer)
+    viewer.resize(800, 600)
+    viewer.load_obj(sample_obj_file)
+    viewer.show()
+    # Bottom camera toolbar should be removed.
+    assert viewer.findChildren(QToolButton) == []
+
+    # Left drag orbits and keeps pitch safely above floor.
+    init_yaw = viewer._yaw
+    qtbot.mousePress(viewer, Qt.MouseButton.LeftButton, pos=QPoint(400, 300))
+    move_ev = QMouseEvent(
+        QMouseEvent.Type.MouseMove,
+        QPointF(460, 260),
+        Qt.MouseButton.LeftButton,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    viewer.mouseMoveEvent(move_ev)
+    qtbot.mouseRelease(viewer, Qt.MouseButton.LeftButton, pos=QPoint(460, 260))
+    assert viewer._yaw > init_yaw
+    assert math.radians(6) <= viewer._pitch <= math.radians(88)
+
+    # Right drag pans floor target directly.
+    qtbot.mousePress(viewer, Qt.MouseButton.RightButton, pos=QPoint(400, 300))
+    pan_ev = QMouseEvent(
+        QMouseEvent.Type.MouseMove,
+        QPointF(450, 340),
+        Qt.MouseButton.RightButton,
+        Qt.MouseButton.RightButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    viewer.mouseMoveEvent(pan_ev)
+    qtbot.mouseRelease(viewer, Qt.MouseButton.RightButton, pos=QPoint(450, 340))
+    assert viewer._navigation_x != 0.0 or viewer._navigation_z != 0.0
+
+    # Zooming allows getting close inside rooms (< 1.0m).
+    for _ in range(30):
+        viewer._zoom(0.85)
+    assert viewer._distance < 1.0
+
+    # Pressing R resets view cleanly.
+    qtbot.keyPress(viewer, Qt.Key.Key_R)
+    assert viewer._navigation_x == 0.0
+    assert viewer._navigation_z == 0.0
+    assert viewer._yaw == 0.0
+
+
+def test_near_plane_clipping():
+    # Segment crossing near plane z=0.12
+    seg = _clip_segment_near((0.0, 0.0, -1.0), (2.0, 0.0, 1.0), near=0.12)
+    assert seg is not None
+    assert seg[0][2] == pytest.approx(0.12)
+    assert seg[1] == (2.0, 0.0, 1.0)
+    assert _clip_segment_near((0.0, 0.0, -2.0), (1.0, 0.0, -0.5), near=0.12) is None
+
+    # Polygon partially behind camera stays visible after clipping
+    quad = [(-1.0, 0.0, -0.5), (1.0, 0.0, -0.5), (1.0, 2.0, 2.0), (-1.0, 2.0, 2.0)]
+    clipped, flags = _clip_polygon_near(quad, [True, True, True, True], near=0.12)
+    assert len(clipped) == 4
+    assert all(p[2] >= 0.12 - 1e-9 for p in clipped)
+    assert len(flags) == 4
+    # Synthetic clip edge should not draw a fake outline
+    assert False in flags
 
 
 @pytest.fixture
@@ -134,6 +237,27 @@ def test_viewport_3d_dynamic_scaling(qtbot, sample_obj_file: Path):
     assert viewer._floor_style == 2
 
 
+def test_reload_baked_scale_does_not_scale_twice(qtbot, sample_obj_file, tmp_path):
+    viewer = Viewport3D()
+    qtbot.addWidget(viewer)
+    assert viewer.load_obj(sample_obj_file)
+    viewer.set_width_scale(2.0)
+    expected = max(v[0] for v in viewer._vertices) - min(v[0] for v in viewer._vertices)
+    baked = tmp_path / "scaled.obj"
+    lines = []
+    for line in sample_obj_file.read_text().splitlines():
+        if line.startswith("v "):
+            x, y, z = map(float, line.split()[1:4])
+            line = f"v {x * 2} {y} {z * 2}"
+        lines.append(line)
+    baked.write_text("\n".join(lines))
+    assert viewer.load_obj(baked, preserve_camera=True, baked_width_scale=2.0)
+    actual = max(v[0] for v in viewer._vertices) - min(v[0] for v in viewer._vertices)
+    assert actual == pytest.approx(expected)
+    viewer.set_width_scale(1.0)
+    assert max(v[0] for v in viewer._vertices) - min(v[0] for v in viewer._vertices) == pytest.approx(expected / 2)
+
+
 def test_workspace_panel_parameter_controls_interaction(qtbot, sample_obj_file: Path):
     """Verifies interaction between spinboxes, floor combo, and 3D viewer."""
     panel = WorkspacePanel()
@@ -159,4 +283,3 @@ def test_workspace_panel_parameter_controls_interaction(qtbot, sample_obj_file: 
     # Switching to 2D hides parameter bar
     panel.show_2d_mode()
     assert not panel.bar_3d_controls.isVisible()
-

@@ -3,6 +3,7 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QFrame,
+    QDoubleSpinBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -94,6 +95,15 @@ class LeftPanel(QFrame):
         action_title.setObjectName("SectionHeader")
         action_layout.addWidget(action_title)
 
+        self.plan_length = QDoubleSpinBox(action_section)
+        self.plan_length.setRange(0.5, 200.0)
+        self.plan_length.setDecimals(2)
+        self.plan_length.setValue(10.24)
+        self.plan_length.setSuffix(" m")
+        self.plan_length.setToolTip("Planın gerçek uzun kenarını biliyorsanız girin; varsayılan değer tahmindir.")
+        action_layout.addWidget(QLabel("Plan uzun kenarı", action_section))
+        action_layout.addWidget(self.plan_length)
+
         action_btn_layout = QHBoxLayout()
         action_btn_layout.setSpacing(Spacing.SM)
 
@@ -155,13 +165,14 @@ class LeftPanel(QFrame):
 
     def set_processing_state(self, is_processing: bool) -> None:
         """Updates controls when conversion starts or finishes."""
+        self.plan_length.setEnabled(not is_processing)
         if is_processing:
             self.select_btn.setEnabled(False)
             self.convert_btn.setEnabled(False)
             self.convert_btn.setText("Converting...")
             self.cancel_btn.setVisible(True)
             self.cancel_btn.setEnabled(True)
-            self.status_val.setText("Processing [Simulation]...")
+            self.status_val.setText("Processing...")
             self._set_status_tone("processing")
         else:
             self.select_btn.setEnabled(True)

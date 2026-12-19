@@ -48,3 +48,59 @@ def test_canvas_zoom_signal(qtbot, plan_canvas, test_image_file: Path):
 
     with qtbot.waitSignal(plan_canvas.zoom_changed, timeout=1000):
         plan_canvas.fit_in_view()
+
+
+def test_workspace_quick_edit_mode_draw_undo_reset(qtbot, test_image_file: Path):
+    """Verifies Düzelt mode controls, drawing strokes, undo, and reset inside WorkspacePanel."""
+    from PySide6.QtCore import QPoint, Qt
+    from floorplan_app.ui.components.workspace_panel import WorkspacePanel
+
+    panel = WorkspacePanel()
+    qtbot.addWidget(panel)
+    panel.resize(900, 640)
+    panel.show()
+
+    assert not panel.btn_mode_edit.isEnabled()
+    assert panel.load_plan(test_image_file)
+    panel.set_edit_available(True)
+    assert panel.btn_mode_edit.isEnabled()
+
+    panel.show_edit_mode()
+    assert panel.btn_mode_edit.isChecked()
+    assert panel.bar_edit_controls.isVisible()
+    assert panel.canvas._edit_mode == "draw"
+
+    emitted = []
+    panel.wall_edits_changed.connect(emitted.append)
+
+    vp = panel.canvas.viewport()
+    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=QPoint(120, 120))
+    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, pos=QPoint(120, 120))
+
+    assert len(panel.canvas.get_strokes()) == 1
+    assert panel.canvas.get_strokes()[0]["mode"] == "draw"
+    assert panel.btn_edit_undo.isEnabled()
+    assert panel.btn_edit_reset.isEnabled()
+    assert len(emitted) == 1
+
+    # Switch to erase tool and draw another stroke
+    panel.btn_tool_erase.click()
+    assert panel.canvas._edit_mode == "erase"
+    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=QPoint(160, 160))
+    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, pos=QPoint(160, 160))
+    assert len(panel.canvas.get_strokes()) == 2
+    assert panel.canvas.get_strokes()[1]["mode"] == "erase"
+
+    # Undo pops last stroke
+    panel.btn_edit_undo.click()
+    assert len(panel.canvas.get_strokes()) == 1
+
+    # Reset clears all strokes
+    panel.btn_edit_reset.click()
+    assert len(panel.canvas.get_strokes()) == 0
+    assert not panel.btn_edit_undo.isEnabled()
+
+    # Leaving edit mode hides bar and restores pan mode
+    panel.show_2d_mode()
+    assert not panel.bar_edit_controls.isVisible()
+    assert panel.canvas._edit_mode is None

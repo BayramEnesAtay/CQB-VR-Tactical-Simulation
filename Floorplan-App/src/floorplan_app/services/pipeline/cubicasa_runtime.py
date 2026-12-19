@@ -3,10 +3,12 @@
 from collections.abc import Callable
 import os
 from pathlib import Path
+from collections import deque
+from queue import Empty, Queue
 import re
 import subprocess
 import sys
-import time
+from threading import Thread
 
 from floorplan_app.core.logger import setup_logger
 from floorplan_app.services.pipeline.base import (
@@ -33,15 +35,21 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
         runtime_script: Path | None = None,
         threshold: float = 0.2,
         wall_height: float = 2.8,
+        model: str = "hybrid",
+        meters_per_grid_pixel: float = 0.02,
     ) -> None:
+        if model != "hybrid":
+            raise ValueError(f"Unsupported model '{model}'. Only 'hybrid' is supported.")
         self._custom_python = Path(python_executable) if python_executable else None
         self._custom_script = Path(runtime_script) if runtime_script else None
         self.threshold = threshold
         self.wall_height = wall_height
+        self.model = model
+        self.meters_per_grid_pixel = meters_per_grid_pixel
 
     @property
     def adapter_name(self) -> str:
-        return "CubiCasa5k Neural Pipeline"
+        return "MiT-U-Net-B2 Hybrid + Guarded"
 
     @property
     def is_simulation(self) -> bool:
@@ -57,7 +65,7 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
             return Path(env_override)
 
         candidates = [
-            Path("/home/userA/Desktop/Bitirme/FloorplanTransformation/CubiCasa5k/.venv/bin/python"),
+            Path(__file__).resolve().parents[4] / "runtime" / ".venv" / "Scripts" / "python.exe",
             Path(__file__).resolve().parents[4] / "runtime" / ".venv" / "bin" / "python",
             Path(sys.executable),
         ]
@@ -126,6 +134,10 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
             str(self.threshold),
             "--wall-height",
             str(self.wall_height),
+            "--model",
+            self.model,
+            "--meters-per-grid-pixel",
+            str(self.meters_per_grid_pixel),
         ]
 
         logger.info(f"[REAL ENGINE] Executing: {' '.join(cmd)}")
@@ -138,14 +150,29 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
             process = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 bufsize=1,
                 cwd=str(script_path.parent),
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
 
-            stdout_lines: list[str] = []
+            stdout_lines = deque(maxlen=30)
+            lines: Queue[str | None] = Queue()
+
+            def drain_output():
+                try:
+                    if process.stdout:
+                        for line in process.stdout:
+                            lines.put(line)
+                finally:
+                    lines.put(None)
+
+            reader = Thread(target=drain_output, daemon=True)
+            reader.start()
 
             # Poll for completion and cancel checks while streaming progress
             while True:
@@ -162,39 +189,25 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
                         error_message="Conversion was cancelled by user.",
                     )
 
-                line = process.stdout.readline() if process.stdout else ""
-                if line:
-                    stdout_lines.append(line)
-                    match = PROGRESS_REGEX.search(line)
-                    if match and progress_callback:
-                        pct = int(match.group(1))
-                        msg = match.group(2).strip()
-                        progress_callback(pct, msg)
-
-                if process.poll() is not None:
-                    # Drain any remaining lines
-                    if process.stdout:
-                        for rest in process.stdout:
-                            stdout_lines.append(rest)
-                            match = PROGRESS_REGEX.search(rest)
-                            if match and progress_callback:
-                                pct = int(match.group(1))
-                                msg = match.group(2).strip()
-                                progress_callback(pct, msg)
+                try:
+                    line = lines.get(timeout=.1)
+                except Empty:
+                    continue
+                if line is None:
                     break
-
-                time.sleep(0.05)
-
-            stderr_out = process.stderr.read() if process.stderr else ""
-            ret_code = process.returncode
+                stdout_lines.append(line)
+                match = PROGRESS_REGEX.search(line)
+                if match and progress_callback:
+                    progress_callback(int(match.group(1)), match.group(2).strip())
+            ret_code = process.wait()
 
             if ret_code != 0:
-                err_detail = stderr_out.strip() or "".join(stdout_lines[-10:])
+                err_detail = "".join(stdout_lines).strip()
                 logger.error(f"[REAL ENGINE] Inference failed with exit code {ret_code}:\n{err_detail}")
                 return PipelineResult(
                     success=False,
                     is_mock=False,
-                    error_message=f"Model inference failed (exit code {ret_code}):\n{err_detail[:400]}",
+                    error_message=f"Model inference failed (exit code {ret_code}):\n{err_detail[-900:]}",
                 )
 
             # Discover generated output artifacts in output directory
@@ -205,6 +218,8 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
                 f"{stem}_post_icons.png",
                 f"{stem}_3d_model.obj",
                 f"{stem}_post_summary.json",
+                f"{stem}_annotations.json",
+                f"{stem}_unity.json",
             ]
 
             output_files: list[Path] = []
@@ -213,16 +228,11 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
                 if p.exists():
                     output_files.append(p)
 
-            # Also include any other matching files created in this session
-            for f in output_dir.glob(f"{stem}*"):
-                if f not in output_files and f.is_file():
-                    output_files.append(f)
-
-            if not output_files:
+            if len(output_files) != len(expected_patterns):
                 return PipelineResult(
                     success=False,
                     is_mock=False,
-                    error_message="Model finished but no output files were found in target folder.",
+                    error_message="Model finished but one or more expected output files are missing.",
                 )
 
             logger.info(f"[REAL ENGINE] Conversion succeeded with {len(output_files)} output artifacts.")
@@ -244,3 +254,60 @@ class CubiCasaRuntimeAdapter(PipelineAdapterInterface):
                 is_mock=False,
                 error_message=f"Failed to execute neural pipeline: {exc}",
             )
+
+    def rebuild_geometry(
+        self,
+        summary_path: Path,
+        edits_path: Path,
+        base_rooms_path: Path | None = None,
+        base_icons_path: Path | None = None,
+        wall_height: float = 2.8,
+        meters_per_grid_pixel: float | None = None,
+    ) -> tuple[bool, str]:
+        """Rebuilds 2D overlay, 3D OBJ, and Unity JSON from wall edits without re-running ML."""
+        try:
+            python_exe = self.find_python_executable()
+            runtime_dir = self.find_runtime_script().parent
+            rebuild_script = runtime_dir / "rebuild_geometry.py"
+            if not rebuild_script.exists():
+                return False, f"Rebuild script not found: {rebuild_script}"
+        except Exception as exc:
+            return False, str(exc)
+
+        cmd = [
+            str(python_exe),
+            str(rebuild_script),
+            "--summary",
+            str(summary_path.resolve()),
+            "--edits",
+            str(edits_path.resolve()),
+            "--wall-height",
+            str(wall_height),
+        ]
+        if meters_per_grid_pixel is not None:
+            cmd.extend(["--meters-per-grid-pixel", str(meters_per_grid_pixel)])
+        if base_rooms_path is not None:
+            cmd.extend(["--base-rooms", str(base_rooms_path.resolve())])
+        if base_icons_path is not None:
+            cmd.extend(["--base-icons", str(base_icons_path.resolve())])
+
+        try:
+            res = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                cwd=str(runtime_dir),
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                timeout=30,
+            )
+            if res.returncode != 0:
+                detail = (res.stderr or res.stdout).strip()
+                logger.error(f"[REBUILD] Failed (code {res.returncode}): {detail}")
+                return False, detail[-500:] or f"Exit code {res.returncode}"
+            return True, ""
+        except Exception as exc:
+            logger.error(f"[REBUILD] Unexpected error: {exc}", exc_info=True)
+            return False, str(exc)
