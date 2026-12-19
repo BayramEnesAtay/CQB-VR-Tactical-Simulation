@@ -76,7 +76,16 @@ def build_scene(geometry, image_name, image_size, content_box, meters_per_grid_p
         return center,axis,length,thickness,math.degrees(math.atan2(-axis[1],axis[0]))
 
     wall_region=shapely.union_all(geometry.wall_polygons)
-    openings_geometry=shapely.union_all(geometry.doors+geometry.windows)
+    opening_cutouts=[]
+    for poly in geometry.doors+geometry.windows:
+        _,axis,_,_=dimensions(poly)
+        x0,y0,x1,y1=poly.bounds
+        # Expand only perpendicular to the opening span so cutouts punch cleanly through wall slivers.
+        if abs(axis[0])>=abs(axis[1]):
+            opening_cutouts.append(box(x0,y0-3.0,x1,y1+3.0))
+        else:
+            opening_cutouts.append(box(x0-3.0,y0,x1+3.0,y1))
+    openings_geometry=shapely.union_all(opening_cutouts) if opening_cutouts else shapely.Polygon()
     cut=wall_region.difference(openings_geometry)
     walls=[]
     wall_shapes=[]
