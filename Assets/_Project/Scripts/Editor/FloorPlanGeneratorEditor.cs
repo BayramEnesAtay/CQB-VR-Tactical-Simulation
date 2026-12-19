@@ -15,6 +15,12 @@ public class FloorPlanGeneratorEditor : Editor
         EditorGUILayout.Space(15);
         EditorGUILayout.LabelField("2D Kat Planı -> 3D İnşaat Araçları", EditorStyles.boldLabel);
 
+        if (GUILayout.Button("📥 Sürükle-Bırak İçe Aktarıcıyı Aç (JSON -> 3D)", GUILayout.Height(28)))
+        {
+            FloorPlanImporterWindow.OpenWindow();
+        }
+        EditorGUILayout.Space(4);
+
         // 2. İnşa Et Butonu (Büyük Yeşil Buton)
         GUI.backgroundColor = new Color(0.3f, 0.85f, 0.45f);
         if (GUILayout.Button("🧱 Haritayı İnşa Et (Build 3D Scene)", GUILayout.Height(38)))

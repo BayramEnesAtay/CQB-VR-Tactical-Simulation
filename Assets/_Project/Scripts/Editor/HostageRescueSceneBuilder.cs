@@ -4,14 +4,13 @@ using FloorPlan3D;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 public static class HostageRescueSceneBuilder
 {
     public const string ScenePath = "Assets/_Project/Scenes/HostageRescue_Scene.unity";
     private const string FloorPlanJsonPath = "Assets/_Project/FloorPlans/kroki_unity.json";
-    private const string WallMatPath = "Assets/_Project/Materials/Duvar_mat.mat";
-    private const string FloorMatPath = "Assets/_Project/Materials/Yer_mat.mat";
     private const string PrimaryXrPrefabPath = "Assets/VRTemplateAssets/Prefabs/Setup/Complete XR Origin Set Up Variant.prefab";
     private const string FallbackXrPrefabPath = "Assets/Samples/XR Interaction Toolkit/3.3.1/Starter Assets/Prefabs/XR Origin (XR Rig).prefab";
 
@@ -27,37 +26,50 @@ public static class HostageRescueSceneBuilder
         if (jsonAsset == null)
             throw new Exception("Missing floor plan JSON asset: " + FloorPlanJsonPath);
 
+        // 0. Ensure clean tactical PBR materials & normal map imports exist
+        FloorPlanMaterialSetup.EnsureTacticalMaterials();
+        Material wallMat = AssetDatabase.LoadAssetAtPath<Material>(FloorPlanMaterialSetup.WallConcreteMatPath);
+        Material railingMat = AssetDatabase.LoadAssetAtPath<Material>(FloorPlanMaterialSetup.RailingSteelMatPath);
+        Material floorMat = AssetDatabase.LoadAssetAtPath<Material>(FloorPlanMaterialSetup.FloorConcreteMatPath);
+
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-        // 1. Build procedural FloorPlan root
+        // Tactical neutral daylight + soft shadow lighting
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.58f, 0.62f, 0.68f);
+        RenderSettings.ambientEquatorColor = new Color(0.42f, 0.43f, 0.45f);
+        RenderSettings.ambientGroundColor = new Color(0.24f, 0.23f, 0.22f);
+        Light sun = RenderSettings.sun;
+        if (sun == null)
+        {
+            GameObject lightGo = GameObject.Find("Directional Light");
+            if (lightGo != null) sun = lightGo.GetComponent<Light>();
+        }
+        if (sun != null)
+        {
+            sun.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            sun.intensity = 1.15f;
+            sun.color = new Color(1.0f, 0.97f, 0.92f);
+            sun.shadows = LightShadows.Soft;
+        }
+
+        // 1. Build procedural FloorPlan root with world-space metric box UVs & PBR materials
         GameObject root = new GameObject("FloorPlan_Root");
         root.transform.position = Vector3.zero;
         root.transform.rotation = Quaternion.identity;
 
         FloorPlanGenerator generator = root.AddComponent<FloorPlanGenerator>();
         generator.sceneJson = jsonAsset;
+        generator.wallMaterial = wallMat;
+        generator.railingMaterial = railingMat;
+        generator.floorMaterial = floorMat;
+        generator.wallTileSizeMeters = 2.4f;
+        generator.floorTileSizeMeters = 2.0f;
         generator.combineWallMeshes = true;
         generator.setStaticFlags = true;
         generator.generateColliders = true;
         generator.BuildScene();
         Physics.SyncTransforms();
-
-        // 2. Apply existing project materials when available
-        Material wallMat = AssetDatabase.LoadAssetAtPath<Material>(WallMatPath);
-        Transform combinedWalls = root.transform.Find("--- DUVARLAR ---/Combined_Walls_VR_Optimized");
-        if (wallMat != null && combinedWalls != null)
-        {
-            MeshRenderer mr = combinedWalls.GetComponent<MeshRenderer>();
-            if (mr != null) mr.sharedMaterial = wallMat;
-        }
-
-        Material floorMat = AssetDatabase.LoadAssetAtPath<Material>(FloorMatPath);
-        Transform floorSlab = root.transform.Find("--- ZEMIN ---/Building_Floor_Slab");
-        if (floorMat != null && floorSlab != null)
-        {
-            MeshRenderer mr = floorSlab.GetComponent<MeshRenderer>();
-            if (mr != null) mr.sharedMaterial = floorMat;
-        }
 
         // 3. Pick spawn inside largest interior room (excluding Outdoor / classId == 1)
         Vector3 spawnPos = new Vector3(0f, 0.05f, 0f);

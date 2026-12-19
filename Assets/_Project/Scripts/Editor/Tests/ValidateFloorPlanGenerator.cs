@@ -113,6 +113,19 @@ public static class ValidateFloorPlanGenerator
             check(combinedMf != null && combinedMf.sharedMesh != null && combinedMf.sharedMesh.vertexCount > 0, "Combined wall mesh has vertices");
             check(wallRenderers.Length == 1, "Single MeshRenderer after VR wall combining (found=" + wallRenderers.Length + ")");
 
+            // Verify metric world-space box UVs and valid tangents for URP normal maps
+            Vector2[] uvs = combinedMf.sharedMesh.uv;
+            float minU = float.MaxValue, maxU = float.MinValue;
+            for (int i = 0; i < uvs.Length; i++)
+            {
+                if (uvs[i].x < minU) minU = uvs[i].x;
+                if (uvs[i].x > maxU) maxU = uvs[i].x;
+            }
+            check(uvs.Length == combinedMf.sharedMesh.vertexCount && (maxU - minU) > 1.0f,
+                  $"Metric box UVs span > 1.0 (span={maxU - minU:F2})");
+            check(combinedMf.sharedMesh.tangents.Length == combinedMf.sharedMesh.vertexCount,
+                  "Combined wall mesh has valid tangents for URP normal maps");
+
             check(root.transform.Find("User_Custom_Marker") != null, "Non-owned User_Custom_Marker preserved");
 
             // --- Test 4: generateColliders = false ---

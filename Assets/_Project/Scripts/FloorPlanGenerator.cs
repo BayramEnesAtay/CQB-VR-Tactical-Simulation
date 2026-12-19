@@ -29,6 +29,24 @@ public class FloorPlanGenerator : MonoBehaviour
     [Tooltip("Bina taban zemini için prefab")]
     public GameObject floorPrefab;
 
+    [Header("2.5 Taktiksel Materyal ve Doku Ölçeği")]
+    [Tooltip("Ana duvarlar, kapı/pencere üstü ve altı için URP PBR materyal")]
+    public Material wallMaterial;
+
+    [Tooltip("Korkuluklar için opsiyonel materyal (Boş bırakılırsa duvar materyali kullanılır)")]
+    public Material railingMaterial;
+
+    [Tooltip("Bina taban zemini için URP PBR materyal")]
+    public Material floorMaterial;
+
+    [Tooltip("Bir doku tekrarının dünya uzayında kapladığı metre değeri (duvarlar)")]
+    [Min(0.25f)]
+    public float wallTileSizeMeters = 2.4f;
+
+    [Tooltip("Bir doku tekrarının dünya uzayında kapladığı metre değeri (zemin)")]
+    [Min(0.25f)]
+    public float floorTileSizeMeters = 2.0f;
+
     [Header("3. Eşya / Donatı Prefabları (Opsiyonel)")]
     public GameObject toiletPrefab;
     public GameObject sinkPrefab;
@@ -139,12 +157,15 @@ public class FloorPlanGenerator : MonoBehaviour
 
             floorObj.name = "Building_Floor_Slab";
             floorObj.transform.localScale = floorScale;
+            ApplyMaterialAndBoxUVs(floorObj, floorMaterial, floorTileSizeMeters, floorPrefab == null);
             ConfigureColliders(floorObj, false);
             ApplyStaticAndLayer(floorObj, wallLayer);
         }
 
         // 4. Duvarları İnşa Et
-        List<GameObject> createdWallObjects = new List<GameObject>();
+        List<GameObject> standardWallObjects = new List<GameObject>();
+        List<GameObject> railingWallObjects = new List<GameObject>();
+        List<GameObject> allWallObjects = new List<GameObject>();
         int spawnedWalls = 0;
         foreach (Wall w in data.walls)
         {
@@ -164,7 +185,11 @@ public class FloorPlanGenerator : MonoBehaviour
             Vector3 wallScale = new Vector3(w.length, w.height, w.thickness);
 
             GameObject wallObj = CreateWallPiece(targetPrefab, wallPos, wallRot, wallScale, $"{w.id} ({w.kind})", wallsContainer, wallLayer, "Create Wall");
-            createdWallObjects.Add(wallObj);
+            allWallObjects.Add(wallObj);
+            if (isRailing && railingMaterial != null && railingMaterial != wallMaterial)
+                railingWallObjects.Add(wallObj);
+            else
+                standardWallObjects.Add(wallObj);
             spawnedWalls++;
         }
 
@@ -222,7 +247,8 @@ public class FloorPlanGenerator : MonoBehaviour
                     Vector3 sillPos = new Vector3(op.center.x, op.bottom / 2f, op.center.z);
                     Vector3 sillScale = new Vector3(op.width, op.bottom, op.depth);
                     GameObject sillObj = CreateWallPiece(wallPrefab, sillPos, opRot, sillScale, $"{op.id}_sill", wallsContainer, wallLayer, "Create Opening Sill");
-                    createdWallObjects.Add(sillObj);
+                    standardWallObjects.Add(sillObj);
+                    allWallObjects.Add(sillObj);
                 }
 
                 float lintelHeight = wallHeight - op.bottom - op.height;
@@ -231,21 +257,48 @@ public class FloorPlanGenerator : MonoBehaviour
                     Vector3 lintelPos = new Vector3(op.center.x, op.bottom + op.height + (lintelHeight / 2f), op.center.z);
                     Vector3 lintelScale = new Vector3(op.width, lintelHeight, op.depth);
                     GameObject lintelObj = CreateWallPiece(wallPrefab, lintelPos, opRot, lintelScale, $"{op.id}_lintel", wallsContainer, wallLayer, "Create Opening Lintel");
-                    createdWallObjects.Add(lintelObj);
+                    standardWallObjects.Add(lintelObj);
+                    allWallObjects.Add(lintelObj);
                 }
             }
         }
 
         // --- VR MESH BATCHING / COMBINING OPTİMİZASYONU ---
-        if (combineWallMeshes && createdWallObjects.Count > 1)
+        if (combineWallMeshes && allWallObjects.Count > 1)
         {
-            CombineWallMeshes(wallsContainer, createdWallObjects, wallLayer);
+            if (standardWallObjects.Count > 0)
+            {
+                CombineWallMeshes(
+                    wallsContainer,
+                    standardWallObjects,
+                    wallLayer,
+                    "Combined_Walls_VR_Optimized",
+                    wallMaterial
+                );
+            }
+            if (railingWallObjects.Count > 0)
+            {
+                CombineWallMeshes(
+                    wallsContainer,
+                    railingWallObjects,
+                    wallLayer,
+                    "Combined_Railings_VR_Optimized",
+                    railingMaterial
+                );
+            }
         }
         else
         {
-            foreach (var w in createdWallObjects)
+            foreach (var w in standardWallObjects)
             {
+                ApplyMaterialAndBoxUVs(w, wallMaterial, wallTileSizeMeters, wallPrefab == null);
                 ApplyStaticAndLayer(w, wallLayer);
+            }
+            foreach (var r in railingWallObjects)
+            {
+                Material mat = railingMaterial != null ? railingMaterial : wallMaterial;
+                ApplyMaterialAndBoxUVs(r, mat, wallTileSizeMeters, railingPrefab == null && wallPrefab == null);
+                ApplyStaticAndLayer(r, wallLayer);
             }
         }
 
@@ -382,12 +435,17 @@ public class FloorPlanGenerator : MonoBehaviour
     }
 
     /// <summary>
-    /// VR Optimizasyonu: Birbirinden bağımsız duvarları tek bir birleşik Mesh'e dönüştürür.
-    /// Bu işlem Draw Call sayısını 30-50'den 1'e düşürür.
+    /// VR Optimizasyonu: Birbirinden bağımsız duvarları tek bir birleşik Mesh'e dönüştürür
+    /// ve dünya uzayında metrik kutu UV (box-projection) uygulayarak doku esnemesini önler.
     /// </summary>
-    private void CombineWallMeshes(Transform wallsParent, List<GameObject> wallObjects, int layer)
+    private void CombineWallMeshes(
+        Transform wallsParent,
+        List<GameObject> wallObjects,
+        int layer,
+        string combinedName,
+        Material overrideMaterial)
     {
-        Material sharedMat = null;
+        Material sharedMat = overrideMaterial;
         List<CombineInstance> combineList = new List<CombineInstance>();
 
         for (int i = 0; i < wallObjects.Count; i++)
@@ -410,7 +468,7 @@ public class FloorPlanGenerator : MonoBehaviour
         if (combineList.Count == 0) return;
 
         // Birleşik ana nesneyi oluştur
-        GameObject combinedWallObj = new GameObject("Combined_Walls_VR_Optimized");
+        GameObject combinedWallObj = new GameObject(combinedName);
         combinedWallObj.transform.SetParent(wallsParent, false);
         combinedWallObj.transform.localPosition = Vector3.zero;
         combinedWallObj.transform.localRotation = Quaternion.identity;
@@ -420,9 +478,10 @@ public class FloorPlanGenerator : MonoBehaviour
         MeshRenderer combinedMr = combinedWallObj.AddComponent<MeshRenderer>();
 
         Mesh finalMesh = new Mesh();
-        finalMesh.name = "Combined_FloorPlan_Walls";
+        finalMesh.name = combinedName + "_Mesh";
         finalMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         finalMesh.CombineMeshes(combineList.ToArray(), true, true);
+        ApplyBoxProjectedUVs(finalMesh, wallTileSizeMeters);
         combinedMf.sharedMesh = finalMesh;
         combinedMr.sharedMaterial = sharedMat;
 
@@ -450,6 +509,65 @@ public class FloorPlanGenerator : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(combinedWallObj, "Combine Wall Meshes");
 #endif
+    }
+
+    public static void ApplyBoxProjectedUVs(Mesh mesh, float tileMeters, Vector3? bakeScale = null, Vector3? uvOffset = null)
+    {
+        if (mesh == null) return;
+        float tile = Mathf.Max(0.25f, tileMeters);
+        Vector3[] verts = mesh.vertices;
+        Vector3[] normals = mesh.normals;
+        if (normals == null || normals.Length != verts.Length)
+        {
+            mesh.RecalculateNormals();
+            normals = mesh.normals;
+        }
+
+        Vector3 scale = bakeScale ?? Vector3.one;
+        Vector3 offset = uvOffset ?? Vector3.zero;
+        Vector2[] uvs = new Vector2[verts.Length];
+
+        for (int i = 0; i < verts.Length; i++)
+        {
+            Vector3 p = Vector3.Scale(verts[i], scale) + offset;
+            Vector3 n = normals[i];
+            float ax = Mathf.Abs(n.x);
+            float ay = Mathf.Abs(n.y);
+            float az = Mathf.Abs(n.z);
+
+            if (ay >= ax && ay >= az)
+                uvs[i] = new Vector2(p.x / tile, p.z / tile);
+            else if (ax >= az)
+                uvs[i] = new Vector2(p.z / tile, p.y / tile);
+            else
+                uvs[i] = new Vector2(p.x / tile, p.y / tile);
+        }
+
+        mesh.uv = uvs;
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+    }
+
+    private static void ApplyMaterialAndBoxUVs(GameObject obj, Material mat, float tileMeters, bool cloneMeshForUV)
+    {
+        if (obj == null) return;
+        MeshRenderer mr = obj.GetComponent<MeshRenderer>();
+        if (mr != null && mat != null)
+        {
+            mr.sharedMaterial = mat;
+        }
+
+        if (cloneMeshForUV)
+        {
+            MeshFilter mf = obj.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                Mesh copy = Instantiate(mf.sharedMesh);
+                copy.name = obj.name + "_UVMesh";
+                ApplyBoxProjectedUVs(copy, tileMeters, obj.transform.localScale, obj.transform.localPosition);
+                mf.sharedMesh = copy;
+            }
+        }
     }
 
     private void ApplyStaticAndLayer(GameObject obj, int layer)
