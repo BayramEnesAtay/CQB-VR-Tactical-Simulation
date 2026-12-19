@@ -50,6 +50,11 @@ public class FloorPlanGenerator : MonoBehaviour
     [HideInInspector]
     public FloorPlanScene lastLoadedScene;
 
+    private const string FloorContainerName = "--- ZEMIN ---";
+    private const string WallsContainerName = "--- DUVARLAR ---";
+    private const string OpeningsContainerName = "--- ACIKLIKLAR (KAPI/PENCERE) ---";
+    private const string FixturesContainerName = "--- DONATILAR (ESYALAR) ---";
+
     /// <summary>
     /// JSON verisini okur ve sahneyi VR standartlarında 3B olarak inşa eder.
     /// </summary>
@@ -62,9 +67,7 @@ public class FloorPlanGenerator : MonoBehaviour
             return;
         }
 
-        ClearScene();
-
-        // 1. JSON Parse
+        // 1. JSON Parse & Doğrulama
         FloorPlanScene data;
         try
         {
@@ -82,20 +85,40 @@ public class FloorPlanGenerator : MonoBehaviour
             return;
         }
 
+        float wallHeight = data.settings != null ? data.settings.wallHeight : 2.8f;
+        if (!IsFinitePositive(wallHeight))
+        {
+            Debug.LogError($"[FloorPlanGenerator] Geçersiz settings.wallHeight değeri: {wallHeight}");
+            return;
+        }
+
+        ClearScene();
+
         lastLoadedScene = data;
         int wallLayer = LayerMask.NameToLayer(wallLayerName);
         if (wallLayer == -1) wallLayer = 0;
 
         // 2. Kapsayıcı Hiyerarşi
-        Transform floorContainer = GetOrCreateContainer("--- ZEMIN ---");
-        Transform wallsContainer = GetOrCreateContainer("--- DUVARLAR ---");
-        Transform openingsContainer = GetOrCreateContainer("--- ACIKLIKLAR (KAPI/PENCERE) ---");
-        Transform fixturesContainer = GetOrCreateContainer("--- DONATILAR (ESYALAR) ---");
+        Transform floorContainer = GetOrCreateContainer(FloorContainerName);
+        Transform wallsContainer = GetOrCreateContainer(WallsContainerName);
+        Transform openingsContainer = GetOrCreateContainer(OpeningsContainerName);
+        Transform fixturesContainer = GetOrCreateContainer(FixturesContainerName);
 
         // 3. Zemin Plakası
-        if (data.bounds != null)
+        if (data.bounds != null && data.bounds.size != null &&
+            IsFinitePositive(data.bounds.size.x) && IsFinitePositive(data.bounds.size.z))
         {
-            Vector3 floorPos = new Vector3(0f, -0.05f, 0f);
+            float floorCenterX = 0f;
+            float floorCenterZ = 0f;
+            if (data.bounds.min != null && data.bounds.max != null &&
+                IsFinite(data.bounds.min.x) && IsFinite(data.bounds.min.z) &&
+                IsFinite(data.bounds.max.x) && IsFinite(data.bounds.max.z))
+            {
+                floorCenterX = (data.bounds.min.x + data.bounds.max.x) * 0.5f;
+                floorCenterZ = (data.bounds.min.z + data.bounds.max.z) * 0.5f;
+            }
+
+            Vector3 floorPos = new Vector3(floorCenterX, -0.05f, floorCenterZ);
             Vector3 floorScale = new Vector3(data.bounds.size.x + 0.5f, 0.1f, data.bounds.size.z + 0.5f);
 
             GameObject floorObj;
@@ -107,7 +130,8 @@ public class FloorPlanGenerator : MonoBehaviour
             {
                 floorObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 floorObj.transform.SetParent(floorContainer, false);
-                floorObj.transform.position = floorPos;
+                floorObj.transform.localPosition = floorPos;
+                floorObj.transform.localRotation = Quaternion.identity;
 #if UNITY_EDITOR
                 if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(floorObj, "Create Floor Slab");
 #endif
@@ -115,45 +139,101 @@ public class FloorPlanGenerator : MonoBehaviour
 
             floorObj.name = "Building_Floor_Slab";
             floorObj.transform.localScale = floorScale;
+            ConfigureColliders(floorObj, false);
             ApplyStaticAndLayer(floorObj, wallLayer);
         }
 
         // 4. Duvarları İnşa Et
         List<GameObject> createdWallObjects = new List<GameObject>();
+        int spawnedWalls = 0;
         foreach (Wall w in data.walls)
         {
+            if (w == null || w.center == null ||
+                !IsFinite(w.center.x) || !IsFinite(w.center.z) || !IsFinite(w.rotationY) ||
+                !IsFinitePositive(w.length) || !IsFinitePositive(w.height) || !IsFinitePositive(w.thickness))
+            {
+                Debug.LogWarning($"[FloorPlanGenerator] Geçersiz duvar verisi atlandı: {(w != null ? w.id : "null")}");
+                continue;
+            }
+
             bool isRailing = w.kind == "railing";
             GameObject targetPrefab = (isRailing && railingPrefab != null) ? railingPrefab : wallPrefab;
 
             Vector3 wallPos = new Vector3(w.center.x, w.height / 2f, w.center.z);
             Quaternion wallRot = Quaternion.Euler(0f, w.rotationY, 0f);
+            Vector3 wallScale = new Vector3(w.length, w.height, w.thickness);
 
-            GameObject wallObj;
-            if (targetPrefab != null)
-            {
-                wallObj = SpawnObject(targetPrefab, wallPos, wallRot, wallsContainer);
-            }
-            else
-            {
-                wallObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                wallObj.transform.SetParent(wallsContainer, false);
-                wallObj.transform.position = wallPos;
-                wallObj.transform.rotation = wallRot;
-#if UNITY_EDITOR
-                if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(wallObj, "Create Wall");
-#endif
-            }
-
-            wallObj.name = $"{w.id} ({w.kind})";
-            wallObj.layer = wallLayer;
-            wallObj.transform.localScale = new Vector3(w.length, w.height, w.thickness);
-
-            if (generateColliders && wallObj.GetComponent<Collider>() == null)
-            {
-                wallObj.AddComponent<BoxCollider>();
-            }
-
+            GameObject wallObj = CreateWallPiece(targetPrefab, wallPos, wallRot, wallScale, $"{w.id} ({w.kind})", wallsContainer, wallLayer, "Create Wall");
             createdWallObjects.Add(wallObj);
+            spawnedWalls++;
+        }
+
+        // 5. Kapı ve Pencereleri İnşa Et
+        int spawnedOpenings = 0;
+        if (data.openings != null)
+        {
+            foreach (Opening op in data.openings)
+            {
+                if (op == null || op.center == null ||
+                    !IsFinite(op.center.x) || !IsFinite(op.center.z) || !IsFinite(op.rotationY) ||
+                    !IsFinitePositive(op.width) || !IsFinitePositive(op.depth) || !IsFinitePositive(op.height) ||
+                    !IsFiniteNonNegative(op.bottom))
+                {
+                    Debug.LogWarning($"[FloorPlanGenerator] Geçersiz açıklık verisi atlandı: {(op != null ? op.id : "null")}");
+                    continue;
+                }
+
+                bool isDoor = op.kind == "door";
+                GameObject targetPrefab = isDoor ? doorPrefab : windowPrefab;
+
+                float yPos = op.bottom + (op.height / 2f);
+                Vector3 opPos = new Vector3(op.center.x, yPos, op.center.z);
+                Quaternion opRot = Quaternion.Euler(0f, op.rotationY, 0f);
+
+                GameObject opObj = null;
+                if (targetPrefab != null)
+                {
+                    opObj = SpawnObject(targetPrefab, opPos, opRot, openingsContainer);
+                    opObj.transform.localScale = new Vector3(op.width, op.height, op.depth);
+                    ConfigureColliders(opObj, false);
+                }
+                else
+                {
+                    opObj = new GameObject($"{op.id} ({op.kind})");
+                    opObj.transform.SetParent(openingsContainer, false);
+                    opObj.transform.localPosition = opPos;
+                    opObj.transform.localRotation = opRot;
+                    opObj.transform.localScale = new Vector3(op.width, op.height, op.depth);
+#if UNITY_EDITOR
+                    if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(opObj, "Create Opening Marker");
+#endif
+                }
+
+                if (opObj != null)
+                {
+                    opObj.name = $"{op.id} ({op.kind})";
+                    ApplyStaticAndLayer(opObj, wallLayer);
+                    spawnedOpenings++;
+                }
+
+                // Açıklık altı (sill) ve üstü (lintel) duvar parçaları
+                if (op.bottom > 0f)
+                {
+                    Vector3 sillPos = new Vector3(op.center.x, op.bottom / 2f, op.center.z);
+                    Vector3 sillScale = new Vector3(op.width, op.bottom, op.depth);
+                    GameObject sillObj = CreateWallPiece(wallPrefab, sillPos, opRot, sillScale, $"{op.id}_sill", wallsContainer, wallLayer, "Create Opening Sill");
+                    createdWallObjects.Add(sillObj);
+                }
+
+                float lintelHeight = wallHeight - op.bottom - op.height;
+                if (lintelHeight > 0f)
+                {
+                    Vector3 lintelPos = new Vector3(op.center.x, op.bottom + op.height + (lintelHeight / 2f), op.center.z);
+                    Vector3 lintelScale = new Vector3(op.width, lintelHeight, op.depth);
+                    GameObject lintelObj = CreateWallPiece(wallPrefab, lintelPos, opRot, lintelScale, $"{op.id}_lintel", wallsContainer, wallLayer, "Create Opening Lintel");
+                    createdWallObjects.Add(lintelObj);
+                }
+            }
         }
 
         // --- VR MESH BATCHING / COMBINING OPTİMİZASYONU ---
@@ -169,52 +249,20 @@ public class FloorPlanGenerator : MonoBehaviour
             }
         }
 
-        // 5. Kapı ve Pencereleri İnşa Et
-        int spawnedOpenings = 0;
-        if (data.openings != null)
-        {
-            foreach (Opening op in data.openings)
-            {
-                bool isDoor = op.kind == "door";
-                GameObject targetPrefab = isDoor ? doorPrefab : windowPrefab;
-
-                float yPos = op.bottom + (op.height / 2f);
-                Vector3 opPos = new Vector3(op.center.x, yPos, op.center.z);
-                Quaternion opRot = Quaternion.Euler(0f, op.rotationY, 0f);
-
-                GameObject opObj = null;
-                if (targetPrefab != null)
-                {
-                    opObj = SpawnObject(targetPrefab, opPos, opRot, openingsContainer);
-                    opObj.transform.localScale = new Vector3(op.width, op.height, op.depth);
-                }
-                else
-                {
-                    opObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    opObj.transform.SetParent(openingsContainer, false);
-                    opObj.transform.position = opPos;
-                    opObj.transform.rotation = opRot;
-                    opObj.transform.localScale = new Vector3(op.width, op.height, op.depth * 1.05f);
-#if UNITY_EDITOR
-                    if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(opObj, "Create Opening Marker");
-#endif
-                }
-
-                if (opObj != null)
-                {
-                    opObj.name = $"{op.id} ({op.kind})";
-                    ApplyStaticAndLayer(opObj, wallLayer);
-                    spawnedOpenings++;
-                }
-            }
-        }
-
         // 6. Eşyaları (Fixtures) İnşa Et
         int spawnedFixtures = 0;
         if (data.fixtures != null)
         {
             foreach (Fixture fix in data.fixtures)
             {
+                if (fix == null || fix.center == null ||
+                    !IsFinite(fix.center.x) || !IsFinite(fix.center.z) ||
+                    !IsFinite(fix.depth) || !IsFinite(fix.rotationY))
+                {
+                    Debug.LogWarning($"[FloorPlanGenerator] Geçersiz donatı verisi atlandı: {(fix != null ? fix.id : "null")}");
+                    continue;
+                }
+
                 GameObject prefab = GetFixturePrefab(fix.classId, fix.className);
                 if (prefab == null) continue;
 
@@ -231,6 +279,8 @@ public class FloorPlanGenerator : MonoBehaviour
             }
         }
 
+        Physics.SyncTransforms();
+
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
@@ -241,7 +291,94 @@ public class FloorPlanGenerator : MonoBehaviour
 
         string optTag = combineWallMeshes ? "<color=cyan>[VR Mesh Combined: 1 Draw Call]</color>" : "";
         Debug.Log($"<color=green><b>[FloorPlanGenerator] Başarıyla Tamamlandı!</b></color> {optTag}\n" +
-                  $"Duvar: {data.walls.Length} | Açıklık: {spawnedOpenings} | Eşya: {spawnedFixtures}");
+                  $"Duvar: {spawnedWalls} | Açıklık: {spawnedOpenings} | Eşya: {spawnedFixtures}");
+    }
+
+    private GameObject CreateWallPiece(
+        GameObject targetPrefab,
+        Vector3 position,
+        Quaternion rotation,
+        Vector3 scale,
+        string objectName,
+        Transform parent,
+        int layer,
+        string undoLabel)
+    {
+        GameObject pieceObj;
+        if (targetPrefab != null)
+        {
+            pieceObj = SpawnObject(targetPrefab, position, rotation, parent);
+        }
+        else
+        {
+            pieceObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pieceObj.transform.SetParent(parent, false);
+            pieceObj.transform.localPosition = position;
+            pieceObj.transform.localRotation = rotation;
+#if UNITY_EDITOR
+            if (!Application.isPlaying) Undo.RegisterCreatedObjectUndo(pieceObj, undoLabel);
+#endif
+        }
+
+        pieceObj.name = objectName;
+        pieceObj.layer = layer;
+        pieceObj.transform.localScale = scale;
+        ConfigureColliders(pieceObj, true);
+        return pieceObj;
+    }
+
+    private void ConfigureColliders(GameObject obj, bool ensureBoxCollider)
+    {
+        Collider[] colliders = obj.GetComponentsInChildren<Collider>(true);
+        if (!generateColliders)
+        {
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                Collider col = colliders[i];
+                if (col == null) continue;
+                col.enabled = false;
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    if (!PrefabUtility.IsPartOfPrefabInstance(col))
+                    {
+                        Undo.DestroyObjectImmediate(col);
+                    }
+                    continue;
+                }
+#endif
+                Destroy(col);
+            }
+            return;
+        }
+
+        if (ensureBoxCollider && colliders.Length == 0)
+        {
+            obj.AddComponent<BoxCollider>();
+        }
+    }
+
+    private static bool IsFinite(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    private static bool IsFinitePositive(float value)
+    {
+        return IsFinite(value) && value > 0f;
+    }
+
+    private static bool IsFiniteNonNegative(float value)
+    {
+        return IsFinite(value) && value >= 0f;
+    }
+
+    private static bool IsOwnedContainerName(string containerName)
+    {
+        return containerName == FloorContainerName ||
+               containerName == WallsContainerName ||
+               containerName == OpeningsContainerName ||
+               containerName == FixturesContainerName;
     }
 
     /// <summary>
@@ -297,6 +434,14 @@ public class FloorPlanGenerator : MonoBehaviour
             GameObject obj = wallObjects[i];
             MeshRenderer mr = obj.GetComponent<MeshRenderer>();
             MeshFilter mf = obj.GetComponent<MeshFilter>();
+#if UNITY_EDITOR
+            if (!Application.isPlaying && PrefabUtility.IsPartOfPrefabInstance(obj))
+            {
+                if (mr != null) mr.enabled = false;
+                ApplyStaticAndLayer(obj, layer);
+                continue;
+            }
+#endif
             if (mr != null) DestroyImmediate(mr);
             if (mf != null) DestroyImmediate(mf);
             ApplyStaticAndLayer(obj, layer);
@@ -332,6 +477,11 @@ public class FloorPlanGenerator : MonoBehaviour
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             GameObject child = transform.GetChild(i).gameObject;
+            if (!IsOwnedContainerName(child.name))
+            {
+                continue;
+            }
+
 #if UNITY_EDITOR
             if (!Application.isPlaying)
             {
@@ -339,33 +489,43 @@ public class FloorPlanGenerator : MonoBehaviour
             }
             else
             {
+                child.SetActive(false);
+                child.transform.SetParent(null, false);
                 Destroy(child);
             }
 #else
+            child.SetActive(false);
+            child.transform.SetParent(null, false);
             Destroy(child);
 #endif
         }
+
+        Physics.SyncTransforms();
     }
 
     private Transform GetOrCreateContainer(string containerName)
     {
-        Transform container = transform.Find(containerName);
-        if (container == null)
+        for (int i = 0; i < transform.childCount; i++)
         {
-            GameObject go = new GameObject(containerName);
-            go.transform.SetParent(this.transform, false);
-            go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.identity;
-            go.transform.localScale = Vector3.one;
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
+            Transform child = transform.GetChild(i);
+            if (child.name == containerName)
             {
-                Undo.RegisterCreatedObjectUndo(go, "Create Sub Container");
+                return child;
             }
-#endif
-            container = go.transform;
         }
-        return container;
+
+        GameObject go = new GameObject(containerName);
+        go.transform.SetParent(this.transform, false);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one;
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            Undo.RegisterCreatedObjectUndo(go, "Create Sub Container");
+        }
+#endif
+        return go.transform;
     }
 
     private GameObject SpawnObject(GameObject prefab, Vector3 position, Quaternion rotation, Transform parent)
@@ -378,14 +538,17 @@ public class FloorPlanGenerator : MonoBehaviour
             GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
             if (instance != null)
             {
-                instance.transform.position = position;
-                instance.transform.rotation = rotation;
+                instance.transform.localPosition = position;
+                instance.transform.localRotation = rotation;
                 Undo.RegisterCreatedObjectUndo(instance, "Generate Floor Plan Object");
                 return instance;
             }
         }
 #endif
-        return Instantiate(prefab, position, rotation, parent);
+        GameObject runtimeInstance = Instantiate(prefab, parent);
+        runtimeInstance.transform.localPosition = position;
+        runtimeInstance.transform.localRotation = rotation;
+        return runtimeInstance;
     }
 
     private GameObject GetFixturePrefab(int classId, string className)
