@@ -1,0 +1,30 @@
+RescueStreet | Third-party art
+
+Sketchfab models under Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Police suv white_fbx by birdf5994
+https://sketchfab.com/3d-models/police-suv-white-fbx-6000aeaa78864c7a82032f1598a4117d
+
+Ambulance by mk2design
+https://sketchfab.com/3d-models/ambulance-b78313c16c9d46a7a67643245cf278d2
+
+Realistic Tree by Daniel (danielpetrov)
+https://sketchfab.com/3d-models/realistic-tree-d989c0f801d847b9a74992ec4ddcfdfc
+
+European House #1 and European House #3 by Satik64
+https://sketchfab.com/3d-models/european-house-1-a81c9bcf068f47ccb737bead5fac3e0d
+https://sketchfab.com/3d-models/european-house-3-ebdc29841f4d4b1fbc3d63c841a0a48a
+
+Adaptations include coordinate conversion, rescaling, mesh grouping, URP
+material conversion, texture compression and removal of the ambulance shadow plane.
+Include these credits when distributing the scene or a build containing it.
+
+Poly Haven CC0 textures
+https://polyhaven.com/a/roof_tiles
+https://polyhaven.com/a/plastered_wall
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/leafy_grass
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/pavement_02
+https://polyhaven.com/a/brown_mud_leaves_01

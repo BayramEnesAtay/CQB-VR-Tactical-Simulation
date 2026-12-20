@@ -1,0 +1,15 @@
+InteriorKit
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Bedroom Furniture Set - Game Ready by Melon Polygons
+https://sketchfab.com/3d-models/bedroom-furniture-set-game-ready-c30a07d2f8bc4f0a843f1629c5ef78c4
+
+Low Poly Kitchen Furniture - Game Ready by Rashad Ibrahimli
+https://sketchfab.com/3d-models/low-poly-kitchen-furniture-game-ready-b8639735c0874d8098f4739bfcb61f0e
+
+Low Poly Door - Game Ready by Rashad Ibrahimli
+https://sketchfab.com/3d-models/low-poly-door-game-ready-58468a515dfa4fbc87be0265bec592ab
+
+Adaptations include coordinate and scale conversion, omission of the bedroom display plane,
+URP material conversion and Android texture compression. Retain credits on distribution.
