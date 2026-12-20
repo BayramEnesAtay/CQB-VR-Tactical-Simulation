@@ -139,3 +139,6 @@ htmlcov/
 /Floorplan-App/sample_data/images.png
 /Floorplan-App/sample_data/indir (6).jpeg
 /Floorplan-App/sample_data/indir.jpeg
+
+# Local inference model weights
+/Floorplan-App/runtime/weights/

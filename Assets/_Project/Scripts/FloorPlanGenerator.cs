@@ -68,6 +68,10 @@ public class FloorPlanGenerator : MonoBehaviour
     [HideInInspector]
     public FloorPlanScene lastLoadedScene;
 
+    // Yalnızca bu bileşen tarafından üretilen (birleşik veya UV kopyası) mesh'ler
+    [SerializeField, HideInInspector]
+    private List<Mesh> generatedMeshes = new List<Mesh>();
+
     private const string FloorContainerName = "--- ZEMIN ---";
     private const string WallsContainerName = "--- DUVARLAR ---";
     private const string OpeningsContainerName = "--- ACIKLIKLAR (KAPI/PENCERE) ---";
@@ -109,6 +113,16 @@ public class FloorPlanGenerator : MonoBehaviour
             Debug.LogError($"[FloorPlanGenerator] Geçersiz settings.wallHeight değeri: {wallHeight}");
             return;
         }
+
+#if UNITY_EDITOR
+        int undoGroup = -1;
+        if (!Application.isPlaying)
+        {
+            Undo.IncrementCurrentGroup();
+            undoGroup = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName("Build Floor Plan");
+        }
+#endif
 
         ClearScene();
 
@@ -337,6 +351,10 @@ public class FloorPlanGenerator : MonoBehaviour
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
+            if (undoGroup >= 0)
+            {
+                Undo.CollapseUndoOperations(undoGroup);
+            }
             EditorUtility.SetDirty(gameObject);
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
         }
@@ -482,6 +500,7 @@ public class FloorPlanGenerator : MonoBehaviour
         finalMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         finalMesh.CombineMeshes(combineList.ToArray(), true, true);
         ApplyBoxProjectedUVs(finalMesh, wallTileSizeMeters);
+        TrackGeneratedMesh(finalMesh, "Create Combined Wall Mesh");
         combinedMf.sharedMesh = finalMesh;
         combinedMr.sharedMaterial = sharedMat;
 
@@ -548,7 +567,7 @@ public class FloorPlanGenerator : MonoBehaviour
         mesh.RecalculateBounds();
     }
 
-    private static void ApplyMaterialAndBoxUVs(GameObject obj, Material mat, float tileMeters, bool cloneMeshForUV)
+    private void ApplyMaterialAndBoxUVs(GameObject obj, Material mat, float tileMeters, bool cloneMeshForUV)
     {
         if (obj == null) return;
         MeshRenderer mr = obj.GetComponent<MeshRenderer>();
@@ -565,6 +584,7 @@ public class FloorPlanGenerator : MonoBehaviour
                 Mesh copy = Instantiate(mf.sharedMesh);
                 copy.name = obj.name + "_UVMesh";
                 ApplyBoxProjectedUVs(copy, tileMeters, obj.transform.localScale, obj.transform.localPosition);
+                TrackGeneratedMesh(copy, "Create Box UV Mesh");
                 mf.sharedMesh = copy;
             }
         }
@@ -618,7 +638,84 @@ public class FloorPlanGenerator : MonoBehaviour
 #endif
         }
 
+        CleanupGeneratedMeshes(allowEditorUndo: true);
         Physics.SyncTransforms();
+    }
+
+    private void OnDestroy()
+    {
+        // Play Mode'da üretilen runtime mesh'leri temizle.
+        // Edit Mode'da OnDestroy sırasında DestroyImmediate çağrısı Undo ile geri getirilen
+        // GameObject'lerin mesh referanslarını bozabileceği ve Undo.DestroyObjectImmediate
+        // OnDestroy içinde güvenli olmadığı için burada mesh silinmez.
+        if (Application.isPlaying)
+        {
+            CleanupGeneratedMeshes(allowEditorUndo: false);
+        }
+    }
+
+    private void TrackGeneratedMesh(Mesh mesh, string undoLabel)
+    {
+        if (mesh == null) return;
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+        {
+            Undo.RegisterCreatedObjectUndo(mesh, undoLabel);
+            Undo.RecordObject(this, undoLabel);
+        }
+#endif
+        if (generatedMeshes == null)
+        {
+            generatedMeshes = new List<Mesh>();
+        }
+        generatedMeshes.Add(mesh);
+    }
+
+    private void CleanupGeneratedMeshes(bool allowEditorUndo)
+    {
+        if (generatedMeshes == null || generatedMeshes.Count == 0) return;
+
+#if UNITY_EDITOR
+        bool useEditorUndo = !Application.isPlaying && allowEditorUndo;
+        if (useEditorUndo)
+        {
+            Undo.RecordObject(this, "Clear Generated Meshes");
+        }
+#endif
+
+        for (int i = generatedMeshes.Count - 1; i >= 0; i--)
+        {
+            Mesh mesh = generatedMeshes[i];
+            if (!IsSafeToDestroyGeneratedMesh(mesh)) continue;
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                if (useEditorUndo)
+                {
+                    Undo.DestroyObjectImmediate(mesh);
+                }
+                else
+                {
+                    DestroyImmediate(mesh);
+                }
+                continue;
+            }
+#endif
+            Destroy(mesh);
+        }
+
+        generatedMeshes.Clear();
+    }
+
+    private static bool IsSafeToDestroyGeneratedMesh(Mesh mesh)
+    {
+        if (mesh == null) return false;
+#if UNITY_EDITOR
+        if (EditorUtility.IsPersistent(mesh)) return false;
+        if (!string.IsNullOrEmpty(AssetDatabase.GetAssetPath(mesh))) return false;
+#endif
+        return true;
     }
 
     private Transform GetOrCreateContainer(string containerName)

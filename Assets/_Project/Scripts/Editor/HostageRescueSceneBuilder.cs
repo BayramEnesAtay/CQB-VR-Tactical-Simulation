@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
 using FloorPlan3D;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -25,6 +26,21 @@ public static class HostageRescueSceneBuilder
         TextAsset jsonAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(FloorPlanJsonPath);
         if (jsonAsset == null)
             throw new Exception("Missing floor plan JSON asset: " + FloorPlanJsonPath);
+
+        if (File.Exists(Path.GetFullPath(ScenePath)))
+        {
+            bool overwrite = EditorUtility.DisplayDialog(
+                "Mevcut Sahnenin Üzerine Yazılsın mı?",
+                $"'{ScenePath}' zaten mevcut. Yeniden oluşturmak mevcut sahnenin üzerine yazacaktır. Devam etmek istiyor musunuz?",
+                "Üzerine Yaz",
+                "İptal"
+            );
+            if (!overwrite)
+                return null;
+        }
+
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            return null;
 
         // 0. Ensure clean tactical PBR materials & normal map imports exist
         FloorPlanMaterialSetup.EnsureTacticalMaterials();

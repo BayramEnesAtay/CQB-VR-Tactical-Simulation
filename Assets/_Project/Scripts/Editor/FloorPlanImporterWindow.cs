@@ -231,24 +231,51 @@ public class FloorPlanImporterWindow : EditorWindow
             if (!File.Exists(fullSrc))
             {
                 _parseError = "Dosya bulunamadı: " + fullSrc;
+                Repaint();
                 return;
             }
 
-            Directory.CreateDirectory(FloorPlansDir);
-            string fileName = Path.GetFileName(fullSrc);
-            string assetPath = FloorPlansDir + "/" + fileName;
-            string fullDst = Path.GetFullPath(assetPath);
-
-            if (!string.Equals(fullSrc, fullDst, StringComparison.OrdinalIgnoreCase))
+            string rawJson = File.ReadAllText(fullSrc);
+            if (!TryValidateFloorPlanJson(rawJson, out _, out string validationError))
             {
-                File.Copy(fullSrc, fullDst, true);
+                _parseError = validationError;
+                Repaint();
+                return;
+            }
+
+            string fullDstDir = Path.GetFullPath(FloorPlansDir)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string dstDirWithSep = fullDstDir + Path.DirectorySeparatorChar;
+            bool isAlreadyInDestination = fullSrc.StartsWith(dstDirWithSep, StringComparison.OrdinalIgnoreCase);
+
+            string assetPath;
+            if (isAlreadyInDestination)
+            {
+                string relativePath = fullSrc.Substring(dstDirWithSep.Length).Replace('\\', '/');
+                assetPath = FloorPlansDir + "/" + relativePath;
+            }
+            else
+            {
+                Directory.CreateDirectory(FloorPlansDir);
+                string fileName = Path.GetFileName(fullSrc);
+                string candidateAssetPath = FloorPlansDir + "/" + fileName;
+                assetPath = AssetDatabase.GenerateUniqueAssetPath(candidateAssetPath);
+                string fullDst = Path.GetFullPath(assetPath);
+
+                File.Copy(fullSrc, fullDst, false);
                 AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
             }
 
             TextAsset asset = AssetDatabase.LoadAssetAtPath<TextAsset>(assetPath);
+            if (asset == null && isAlreadyInDestination)
+            {
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+                asset = AssetDatabase.LoadAssetAtPath<TextAsset>(assetPath);
+            }
             if (asset == null)
             {
                 _parseError = "JSON dosyası TextAsset olarak yüklenemedi: " + assetPath;
+                Repaint();
                 return;
             }
             SetJsonAsset(asset);
@@ -256,7 +283,39 @@ public class FloorPlanImporterWindow : EditorWindow
         catch (Exception ex)
         {
             _parseError = "JSON içe aktarma hatası: " + ex.Message;
+            Repaint();
         }
+    }
+
+    private static bool TryValidateFloorPlanJson(string jsonText, out FloorPlanScene scene, out string error)
+    {
+        scene = null;
+        error = null;
+
+        if (string.IsNullOrWhiteSpace(jsonText))
+        {
+            error = "JSON dosyası boş.";
+            return false;
+        }
+
+        try
+        {
+            scene = JsonUtility.FromJson<FloorPlanScene>(jsonText);
+        }
+        catch (Exception ex)
+        {
+            error = "JSON ayrıştırılamadı: " + ex.Message;
+            return false;
+        }
+
+        if (scene == null || scene.walls == null)
+        {
+            scene = null;
+            error = "Bu JSON geçerli bir FloorPlanScene yapısı içermiyor.";
+            return false;
+        }
+
+        return true;
     }
 
     private void SetJsonAsset(TextAsset asset)
@@ -267,30 +326,24 @@ public class FloorPlanImporterWindow : EditorWindow
         _parseError = null;
 
         if (asset == null) return;
-        try
+        if (!TryValidateFloorPlanJson(asset.text, out FloorPlanScene scene, out string error))
         {
-            FloorPlanScene scene = JsonUtility.FromJson<FloorPlanScene>(asset.text);
-            if (scene == null || scene.walls == null)
-            {
-                _parseError = "Bu JSON geçerli bir FloorPlanScene yapısı içermiyor.";
-                return;
-            }
-            _parsedPreview = scene;
-            float minW = float.MaxValue;
-            if (scene.openings != null)
-            {
-                foreach (Opening op in scene.openings)
-                {
-                    if (op != null && op.kind == "door" && op.width > 0f && op.width < minW)
-                        minW = op.width;
-                }
-            }
-            _minDoorWidth = minW < float.MaxValue ? minW : 0f;
+            _parseError = error;
+            Repaint();
+            return;
         }
-        catch (Exception ex)
+
+        _parsedPreview = scene;
+        float minW = float.MaxValue;
+        if (scene.openings != null)
         {
-            _parseError = "JSON ayrıştırılamadı: " + ex.Message;
+            foreach (Opening op in scene.openings)
+            {
+                if (op != null && op.kind == "door" && op.width > 0f && op.width < minW)
+                    minW = op.width;
+            }
         }
+        _minDoorWidth = minW < float.MaxValue ? minW : 0f;
         Repaint();
     }
 
@@ -345,6 +398,7 @@ public class FloorPlanImporterWindow : EditorWindow
             "Assets/_Project/Scenes"
         );
         if (string.IsNullOrEmpty(savePath)) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
         ApplyTacticalLighting();
