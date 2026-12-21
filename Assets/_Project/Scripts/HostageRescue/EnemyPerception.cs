@@ -12,6 +12,9 @@ namespace CQB.Rescue
         void OnDisable() => WeaponProjectileFlight.ShotLaunched -= OnSound;
         void OnSound(Scene scene, Vector3 position)
         {
+#if UNITY_EDITOR
+            using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Perception);
+#endif
             if (scene == gameObject.scene && (transform.position - position).sqrMagnitude <= hearingRadius * hearingRadius)
                 Heard?.Invoke();
         }

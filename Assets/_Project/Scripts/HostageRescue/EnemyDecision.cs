@@ -18,6 +18,9 @@ namespace CQB.Rescue
 
         public static EnemyAction Select(EnemyBlackboard state)
         {
+#if UNITY_EDITOR
+            using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Decision);
+#endif
             foreach (var child in Children)
                 if (child.guard(state)) return child.action;
             return EnemyAction.Idle;

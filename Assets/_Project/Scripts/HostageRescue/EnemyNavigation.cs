@@ -9,9 +9,18 @@ namespace CQB.Rescue
         NavMeshAgent Agent { get; set; }
         void Awake() => Agent = GetComponent<NavMeshAgent>();
         public bool Moving => Agent.isOnNavMesh && Agent.velocity.sqrMagnitude > 0.01f;
-        public bool Begin(Vector3 destination) => Agent.isOnNavMesh && Agent.SetDestination(destination);
+        public bool Begin(Vector3 destination)
+        {
+#if UNITY_EDITOR
+            using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.NavRequest);
+#endif
+            return Agent.isOnNavMesh && Agent.SetDestination(destination);
+        }
         public EnemyResult Poll(Vector3 destination)
         {
+#if UNITY_EDITOR
+            using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.NavPoll);
+#endif
             var agent = Agent;
             if (!agent.isOnNavMesh) return EnemyResult.Failure;
             if (agent.pathPending) return EnemyResult.Running;

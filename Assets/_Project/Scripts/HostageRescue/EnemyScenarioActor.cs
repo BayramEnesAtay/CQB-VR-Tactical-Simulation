@@ -47,6 +47,9 @@ namespace CQB.Rescue
         }
         void Tick()
         {
+#if UNITY_EDITOR
+            using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Tick);
+#endif
             var next = EnemyDecision.Select(state);
             if (next == EnemyAction.Move && Time.time < retryAt) next = EnemyAction.Idle;
             if (next != active)
