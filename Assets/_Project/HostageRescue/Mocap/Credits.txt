@@ -1,0 +1,17 @@
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+
+CMU Graphics Lab Motion Capture Database
+https://mocap.cs.cmu.edu/
+
+BVH conversion by Bruce Hahne, mirrored by una-dinosauria:
+https://github.com/una-dinosauria/cmu-mocap
+
+Source recordings:
+23_03 - kneeling and rising
+139_09 - ducking
+142_16 - scared
+
+Adapted for this project by Humanoid retargeting, clip trimming, 30 Hz sampling,
+timing adjustments and horizontal root displacement limits. The data can be
+used in research and products. The source motion data must not be resold directly.

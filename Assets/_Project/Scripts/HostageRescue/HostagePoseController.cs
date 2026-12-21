@@ -1,0 +1,140 @@
+using System.Collections;
+using UnityEngine;
+
+namespace CQB.Rescue
+{
+    public sealed class HostagePoseController : MonoBehaviour
+    {
+        private const int PostureKneel = 0;
+        private const int PostureStand = 1;
+        private const int PostureFear = 2;
+
+        private static readonly int PostureHash = Animator.StringToHash("Posture");
+        private static readonly int KneelDownHash = Animator.StringToHash("KneelDown");
+        private static readonly int FearReactionHash = Animator.StringToHash("FearReaction");
+        private static readonly int KneelingHash = Animator.StringToHash("Kneeling");
+        private static readonly int StandingUpHash = Animator.StringToHash("StandingUp");
+        private static readonly int StandingHash = Animator.StringToHash("Standing");
+        private static readonly int WalkingHash = Animator.StringToHash("Walking");
+        private static readonly int DuckingHash = Animator.StringToHash("Ducking");
+        private static readonly int CrouchedHash = Animator.StringToHash("Crouched");
+        private static readonly int RecoveringHash = Animator.StringToHash("Recovering");
+
+        public Animator animator;
+        public HostageDecision decision;
+        public HostagePerception perception;
+
+        [SerializeField, Min(0.1f)] private float fearHoldDuration = 3.4f;
+        [SerializeField] private int postureLayerIndex = 0;
+
+        private bool _hasBeenReleased;
+        private float _panicUntil;
+        private Coroutine _panicRoutine;
+        private int _desiredPosture = PostureKneel;
+        private int _appliedPosture = -1;
+
+        public bool CanMove
+        {
+            get
+            {
+                if (animator == null || _desiredPosture != PostureStand)
+                    return false;
+
+                int currentHash = animator.GetCurrentAnimatorStateInfo(postureLayerIndex).shortNameHash;
+                if (IsLowPosture(currentHash) || !IsUpright(currentHash))
+                    return false;
+
+                if (animator.IsInTransition(postureLayerIndex))
+                {
+                    int nextHash = animator.GetNextAnimatorStateInfo(postureLayerIndex).shortNameHash;
+                    if (IsLowPosture(nextHash) || !IsUpright(nextHash))
+                        return false;
+                }
+
+                return true;
+            }
+        }
+
+        private void Awake()
+        {
+            if (animator == null)
+                animator = GetComponentInChildren<Animator>();
+
+            if (decision == null)
+                decision = GetComponent<HostageDecision>();
+            if (perception == null)
+                perception = GetComponent<HostagePerception>();
+        }
+
+        private void OnEnable()
+        {
+            if (perception != null) perception.Threat += ReactToThreat;
+            if (decision != null) decision.Changed += OnDecision;
+            if (decision != null) OnDecision(decision.State);
+        }
+
+        private void OnDisable()
+        {
+            if (perception != null) perception.Threat -= ReactToThreat;
+            if (decision != null) decision.Changed -= OnDecision;
+            if (_panicRoutine != null) StopCoroutine(_panicRoutine);
+            _panicRoutine = null;
+            _panicUntil = 0f;
+        }
+
+        private void OnDecision(HostageState state)
+        {
+            if (state == HostageState.Following || state == HostageState.Rescued)
+                _hasBeenReleased = true;
+            if (state == HostageState.Rescued)
+            {
+                if (_panicRoutine != null) StopCoroutine(_panicRoutine);
+                _panicRoutine = null;
+                _panicUntil = 0f;
+            }
+            ApplyPosture(_panicUntil > Time.time ? PostureFear : _hasBeenReleased ? PostureStand : PostureKneel);
+        }
+
+        private IEnumerator HoldFear()
+        {
+            while (_panicUntil > Time.time)
+                yield return new WaitForSeconds(_panicUntil - Time.time);
+            _panicRoutine = null;
+            _panicUntil = 0f;
+            ApplyPosture(_hasBeenReleased ? PostureStand : PostureKneel);
+        }
+
+        public void ReactToThreat()
+        {
+            if (IsRescued() || !_hasBeenReleased || !isActiveAndEnabled)
+                return;
+
+            _panicUntil = Time.time + fearHoldDuration;
+            ApplyPosture(PostureFear);
+            if (_panicRoutine == null) _panicRoutine = StartCoroutine(HoldFear());
+        }
+
+        private bool IsRescued() =>
+            decision != null && decision.State == HostageState.Rescued;
+
+        private void ApplyPosture(int posture)
+        {
+            _desiredPosture = posture;
+            if (animator == null || _appliedPosture == posture)
+                return;
+
+            _appliedPosture = posture;
+            animator.SetInteger(PostureHash, posture);
+        }
+
+        private static bool IsUpright(int hash) =>
+            hash == StandingHash || hash == WalkingHash;
+
+        private static bool IsLowPosture(int hash) =>
+            hash == KneelDownHash || hash == FearReactionHash || hash == KneelingHash ||
+            hash == StandingUpHash ||
+            hash == DuckingHash ||
+            hash == CrouchedHash ||
+            hash == RecoveringHash;
+    }
+}

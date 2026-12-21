@@ -4,7 +4,7 @@
 
 - Unity 6000.3.11f1, URP, XR Interaction Toolkit 3.3.1, OpenXR.
 - Hedef Meta Quest 2. İlk prototip tek oyunculu. İleride iki Quest 2 ile ortak oturum hedefleniyor.
-- Dal `dev/hostage-rescue`. Bu belgenin hazırlandığı anda son gönderilen temel commit `b0e2e927075e78aa84d7275dc2b70c5a39c96a23`. Geliştirmeye bu dalın güncel commit'inden devam edin.
+- Dal `dev/hostage-rescue`. Geliştirmeye bu dalın güncel commit'inden devam edin.
 - Master ve atış poligonu sahnesi ayrı geliştirme kapsamıdır. Değişiklik öncesi `AGENTS.md` okunmalı. Önemli yeni özellikler için mimari inceleme, plan ve insan onayı gerekir.
 
 ## Projeyi açma
@@ -32,10 +32,10 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 1. Dış çevre | Prototip tamamlandı | Sokak, bahçe, polis SUV, ambulans, çatı, pencereler, çevre evleri ve bitkiler |
 | 2. Fiziksel ortam ve XR | Prototip tamamlandı | Hazır mobilyalar, ahşap etkileşimli kapılar, XR rig, avatar, hareket ve silahlar |
 | 2.1. Silah başlangıç düzeni | Yerleşim hazır | Polis aracının arkasında kompakt ekipman masası ve yakında oyuncu başlangıç noktası |
-| 3. Rehine | Bekliyor | Model, rig, animasyon, etkileşim, takip et / bekle |
-| 4. Navigasyon ve kurtarma | Bekliyor | Unity AI Navigation paketini gerekçesiyle planlamak, geçişleri doğrulamak, tahliye alanını işlevsel yapmak |
+| 3. Rehine | İlk oynanabilir sürüm | Mixamo karakteri, humanoid rig, diz çökme, ayağa kalkma, korku/eğilme, yürüme, XR komutu, takip et / bekle |
+| 3.1. Navigasyon ve kurtarma | İlk oynanabilir sürüm | AI Navigation 2.0.17, editörde bake edilmiş NavMesh, 11 hareketli kapı, tek seferlik kurtarma olayı |
+| 4. Düşman AI | Planlama | Algılama, hafıza, Behavior Tree, eylemler ve oyun içi çatışma |
 | 5. Görev yönetimi | Bekliyor | Başarı, başarısızlık, süre, rehinenin sağlığı, olay kaydı ve görev raporu |
-| 6. Düşman AI | Bekliyor | Algılama, hafıza, Behavior Tree, eylemler ve oyun içi çatışma |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
@@ -86,7 +86,11 @@ Hedef stabil 72 FPS, yaklaşık 13,89 ms kare bütçesi. 90 FPS için 11,11 ms. 
 
 ## AI ve multiplayer mimarisi
 
-Algılama, karar ve eylem katmanları ayrı olmalı. Blackboard algılanan bilgileri tutar. Behavior Tree kararları yönetir, hareket ve animasyon eylemleri bağımsız bileşenlerde kalır. Utility AI daha sonra kişilik ve durum çeşitliliği için değerlendirilebilir. İlk prototipte düşman ML eğitimi planlanmıyor. Unity AI Navigation paketi henüz eklenmedi.
+Algılama, karar ve eylem katmanları ayrı olmalı. Blackboard algılanan bilgileri tutar. Behavior Tree kararları yönetir, hareket ve animasyon eylemleri bağımsız bileşenlerde kalır. Utility AI daha sonra kişilik ve durum çeşitliliği için değerlendirilebilir. İlk prototipte düşman ML eğitimi planlanmıyor. Unity AI Navigation 2.0.17 eklendi.
+
+Rehine için `Assets/_Project/Scripts/HostageRescue/` altında HostagePerception (XR komut algısı ve yakın silah sesi), HostageDecision (Waiting / Following / Rescued), HostagePoseController (poz ve korku geçişleri), HostageNavigation (hareket), RescueZone (tek seferlik tahliye) bileşenleri bulunur. `Assets/_Project/HostageRescue/` altında prefab, kontrolcü, materyal, özgün FBX'ten çıkarılan dokular ve bake edilmiş NavMeshData var. Rehine oyuncudan yaklaşık 1,4 m mesafe korur, kapalı yol bulduğunda bekler, açılınca yeniden yol arar. NavMesh fizik collider'larından editörde oluşturuldu; kapılar stationary carving kullanır. Scene içindeki prefab oyuncu referansları instance override olarak atanır. Yeni harita veya mobilya düzeni değiştiğinde NavMesh tekrar bake edilmeli. 47.867 üçgenli model tek materyal, 2K renk, 1K normal ve ASTC 6×6 ile kullanılıyor.
+
+CMU hareket yakalama kayıtları (23_03, 139_09, 142_16) Humanoid'e dönüştürülerek `Mocap/` altında 7 klip oluşturuldu. Özgün 120 Hz BVH verisi 30 Hz'e örneklendi ve animasyon anahtarı sayısı 28.968'den 9.503'e düşürüldü. İlk poz diz çökmedir, XR takip komutu ayağa kalkma animasyonu tamamlandıktan sonra hareketi açar. Yakında silah atışı gerçekleştiğinde korku, eğilme, korunma ve ayağa kalkma dizisi çalışır; tekrarlanan atış korku süresini uzatır. Kurtarıldıktan sonra bu komutlar durumu değiştirmez. WeaponProjectileFlight yalnızca başarılı atışta sahne ve konum bilgisi içeren olay yayınlar; rehine algısı kendi sahnesindeki 8 m yarıçaplı olayları dinler. Bu ilk işitme prototipi akustik engel/duvar zayıflatması içermez. CMU kaynak ve lisans bilgileri `Mocap/Credits.txt` dosyasındadır.
 
 Multiplayer öncesi oyuncu referansını doğrudan tek bir global kamera üzerinden dağıtmayın. Oyuncu kimliği, görev durumu, etkileşim ve karakter kontrolü bağımsız olmalı. Ağ paketi ve senkronizasyon mimarisi ayrı onaylı fazda ele alınacak.
 
@@ -98,7 +102,10 @@ Multiplayer öncesi oyuncu referansını doğrudan tek bir global kamera üzerin
 - Önceki Play Mode kapı testi, 90 derece açılma, kapanma ve önündeki CharacterController ile engellenince geri dönmeyi doğruladı.
 - En güncel `RescueEquipment` sahnesinde 23/23 kontrol geçti. Tek XR Origin, Interaction Manager, EventSystem ve AudioListener; iki M1911 ve bir AK74, socket başlangıç seçimi, namlu/ses referansları, locomotion XR referansları, test namlusu ile her silah için mermi havuzu ve duvar çarpışması doğrulandı. Gerçek XR tetik/başlık testi yapılmadı. Editor batch ortamında OpenXR cihazı bulunmadığı mesajı görüldü.
 - Atış poligonu sahnesinin SHA256 değeri `DA7CFF544C7476C3BF151F6352E42C02C1A62189F1730D413EBD6C730EBF49CB` olarak korundu.
+- Rehine prototipinde 14/14 Play Mode kontrolü geçti. Geçerli humanoid avatar, NavMesh üzerinde başlangıç, XR seçim olayları ile takip/bekleme, 11 kapı engeli, kapalı yol ve açık yol, hareket ve durma, ambulans bölgesine ulaşma ve tek kurtarma olayı doğrulandı. Fiziksel XR kontrolcü testi yapılmadı.
+- Animasyon geliştirmesinin son Unity Play Mode testinde 25/25 kontrol geçti. Diz çökme, ayağa kalkarken hareketin engellenmesi, XR takip/bekleme, silah sesiyle korku ve çömelme, tekrarlanan atışla korunma süresinin uzaması, toparlanma ve tahliye doğrulandı. Atış poligonunda mermi regresyon testi de geçti; testte mermi görsel havuzu 4 nesnede sabit kaldı. Animasyon pozları Unity kamerasından ayrıca görüntülendi.
 - Quest 2 oynanış ve performans testi kullanıcı tarafından yapılacak.
+- XR oyuncu avatarında `RescueEquipment` için baş yüksekliğinden türetilen çömelme etkin. `VRAvatarController` humanoid Animator IK ile kalçayı indirip animasyondaki ayak hedeflerini korur; avatar kökü zemin yüksekliğinde kalır. `VRPlayerAvatar` kontrolcüsünde IK Pass etkin, mevcut poligon avatarında çömelme özelliği kapalıdır. `ValidateAvatarCrouch` Play Mode testinde 1,60 m'den 0,90 m'ye kadar baş yüksekliği ve ayağa kalkma doğrulandı; ayak yüksekliği sapması en fazla 4 mm. Mevcut `ValidateAvatarWalk` regresyon testi geçti. Gerçek Quest 2 testi bekliyor.
 
 Testler ve geçici üretim araçları yerel `Floorplan-App/tmp/faz1/` içinde. Bu klasör ignore edilir ve arkadaşın klonunda bulunmaz. Kaydedilmiş Unity sahneleri ve varlıkları çalışmak için yerel üretim araçlarına ihtiyaç duymaz. Yeni önemli geliştirmelerde tekrar üretilebilir Editor doğrulamalarını proje içinde kalıcı ve temiz şekilde hazırlayın.
 

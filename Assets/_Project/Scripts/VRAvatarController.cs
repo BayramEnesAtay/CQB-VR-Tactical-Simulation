@@ -18,6 +18,9 @@ public class VRAvatarController : MonoBehaviour
     public Transform headBone;
     public Vector3 bodyOffset = new Vector3(0f, 0f, -0.15f);
     public float turnSmoothSpeed = 10f;
+    [SerializeField] private bool alignBodyToTrackedHeight;
+    [SerializeField, Min(0.5f)] private float referenceEyeHeight = 1.6f;
+    [SerializeField, Min(0f)] private float maximumCrouchDepth = 0.7f;
 
     [Header("Kol takibi")]
     [SerializeField] private TwoBoneIKConstraint leftArm;
@@ -113,6 +116,40 @@ public class VRAvatarController : MonoBehaviour
         // In VR keep using the origin so leaning or turning the head cannot trigger steps.
         if (animator && characterController)
             SampleMotion(simulated, Time.deltaTime);
+    }
+
+    private void OnAnimatorIK(int layerIndex)
+    {
+        if (layerIndex != 0 || !alignBodyToTrackedHeight || !animator || !animator.isHuman ||
+            !headCamera || !transform.parent)
+            return;
+
+        float eyeHeight = transform.parent.InverseTransformPoint(headCamera.position).y;
+        if (!float.IsFinite(eyeHeight) || eyeHeight < 0.2f)
+            return;
+
+        float crouchDepth = Mathf.Clamp(referenceEyeHeight - eyeHeight, 0f, maximumCrouchDepth);
+        if (crouchDepth < 0.01f)
+            return;
+
+        // Capture the animated foot goals before lowering the humanoid hips.
+        // The leg solver bends the knees while retaining the original foot pose.
+        Vector3 leftPosition = animator.GetIKPosition(AvatarIKGoal.LeftFoot);
+        Vector3 rightPosition = animator.GetIKPosition(AvatarIKGoal.RightFoot);
+        Quaternion leftRotation = animator.GetIKRotation(AvatarIKGoal.LeftFoot);
+        Quaternion rightRotation = animator.GetIKRotation(AvatarIKGoal.RightFoot);
+
+        animator.bodyPosition -= transform.up * crouchDepth;
+        PlantFoot(AvatarIKGoal.LeftFoot, leftPosition, leftRotation);
+        PlantFoot(AvatarIKGoal.RightFoot, rightPosition, rightRotation);
+    }
+
+    private void PlantFoot(AvatarIKGoal foot, Vector3 position, Quaternion rotation)
+    {
+        animator.SetIKPositionWeight(foot, 1f);
+        animator.SetIKRotationWeight(foot, 1f);
+        animator.SetIKPosition(foot, position);
+        animator.SetIKRotation(foot, rotation);
     }
 
     private void SampleMotion(bool simulated, float dt)

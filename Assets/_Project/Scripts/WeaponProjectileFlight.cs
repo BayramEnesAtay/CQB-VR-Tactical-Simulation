@@ -12,6 +12,7 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
     private const float StreakLength = 0.3f;
     private const float MaximumLifetime = 5f;
     private static readonly Dictionary<Scene, WeaponProjectileFlight> Flights = new();
+    public static event System.Action<Scene, Vector3> ShotLaunched;
     private static readonly ProfilerMarker FixedStepMarker = new("CQB.ProjectileFlight.FixedStep");
 
     private struct Projectile
@@ -49,7 +50,10 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
             flight.physics = scene.GetPhysicsScene();
             Flights[scene] = flight;
         }
-        return flight.Add(weapon.transform, muzzle, range, speed, reporter);
+        if (!flight.Add(weapon.transform, muzzle, range, speed, reporter))
+            return false;
+        ShotLaunched?.Invoke(scene, muzzle.position);
+        return true;
     }
 
     private bool Add(Transform weapon, Transform muzzle, float range, float speed,

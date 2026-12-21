@@ -3765,6 +3765,7 @@ GameObject:
   m_Component:
   - component: {fileID: 106243676}
   - component: {fileID: 106243677}
+  - component: {fileID: 106243678}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -3808,6 +3809,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000001, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000013411045, y: 0, z: 0.000015258789}
+--- !u!208 &106243678
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 106243675}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.50000006, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000013411045, y: 0, z: 0.000015258789}
+  m_TimeToStationary: 0.12
 --- !u!1 &107137903
 GameObject:
   m_ObjectHideFlags: 0
@@ -9060,6 +9077,73 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &269247239
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 269247242}
+  - component: {fileID: 269247241}
+  - component: {fileID: 269247240}
+  m_Layer: 0
+  m_Name: Hostage Rescue Zone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &269247240
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 269247239}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c54bf85c998c5246a17a6e5cd346c3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.RescueZone
+  hostage: {fileID: 553218379}
+--- !u!65 &269247241
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 269247239}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.6, y: 1.8, z: 1.15}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &269247242
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 269247239}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 3, y: 0.9025, z: -15.6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &270005359
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13822,6 +13906,7 @@ GameObject:
   m_Component:
   - component: {fileID: 383232455}
   - component: {fileID: 383232456}
+  - component: {fileID: 383232457}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -13865,6 +13950,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0.00000047683716, y: 0, z: 0}
+--- !u!208 &383232457
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 383232454}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5, y: 0.5, z: 0.5}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000047683716, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &389434349
 GameObject:
   m_ObjectHideFlags: 0
@@ -13974,6 +14075,9 @@ MonoBehaviour:
   headBone: {fileID: 1779616028}
   bodyOffset: {x: 0, y: 0.03, z: -0.15}
   turnSmoothSpeed: 10
+  alignBodyToTrackedHeight: 1
+  referenceEyeHeight: 1.6
+  maximumCrouchDepth: 0.7
   leftArm: {fileID: 2039012841}
   rightArm: {fileID: 289366921}
   trackingBlendSeconds: 0.12
@@ -30413,6 +30517,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 24667753}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &553218379 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4315936747364115409, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+  m_PrefabInstance: {fileID: 7691683585734769168}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 034c276a0dc323843b8d0895c5bcdc72, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.HostageDecision
 --- !u!1 &553335746
 GameObject:
   m_ObjectHideFlags: 0
@@ -33973,6 +34088,70 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!1 &660348675
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 660348677}
+  - component: {fileID: 660348676}
+  m_Layer: 0
+  m_Name: RescueNavigation
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &660348676
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 660348675}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
+  m_SerializedVersion: 0
+  m_AgentTypeID: 0
+  m_CollectObjects: 0
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 2, z: 0}
+  m_LayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_UseGeometry: 0
+  m_DefaultArea: 0
+  m_GenerateLinks: 0
+  m_IgnoreNavMeshAgent: 1
+  m_IgnoreNavMeshObstacle: 1
+  m_OverrideTileSize: 0
+  m_TileSize: 256
+  m_OverrideVoxelSize: 0
+  m_VoxelSize: 0.16666667
+  m_MinRegionArea: 2
+  m_NavMeshData: {fileID: 23800000, guid: 458a81e8ff178bc4e93025d1a2e39aea, type: 2}
+  m_BuildHeightMesh: 0
+--- !u!4 &660348677
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 660348675}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &664234322
 GameObject:
   m_ObjectHideFlags: 0
@@ -35296,6 +35475,7 @@ GameObject:
   m_Component:
   - component: {fileID: 722174426}
   - component: {fileID: 722174427}
+  - component: {fileID: 722174428}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -35339,6 +35519,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000002, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000011920929, y: 0, z: 0}
+--- !u!208 &722174428
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 722174425}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5000001, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000011920929, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &726434486
 GameObject:
   m_ObjectHideFlags: 0
@@ -36332,6 +36528,7 @@ GameObject:
   m_Component:
   - component: {fileID: 766406948}
   - component: {fileID: 766406949}
+  - component: {fileID: 766406950}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -36375,6 +36572,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000001, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000047683716, y: 0, z: 0}
+--- !u!208 &766406950
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 766406947}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.50000006, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000047683716, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &767472949
 GameObject:
   m_ObjectHideFlags: 0
@@ -39758,6 +39971,7 @@ GameObject:
   m_Component:
   - component: {fileID: 852348007}
   - component: {fileID: 852348008}
+  - component: {fileID: 852348009}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -39801,6 +40015,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000002, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000013411045, y: 0, z: 0.000015258789}
+--- !u!208 &852348009
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 852348006}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5000001, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000013411045, y: 0, z: 0.000015258789}
+  m_TimeToStationary: 0.12
 --- !u!1 &852765609
 GameObject:
   m_ObjectHideFlags: 0
@@ -45365,6 +45595,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1031346610}
   - component: {fileID: 1031346611}
+  - component: {fileID: 1031346612}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -45408,6 +45639,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0.000000017229468, y: 0, z: 0}
+--- !u!208 &1031346612
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1031346609}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5, y: 0.5, z: 0.5}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.000000017229468, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &1034085346
 GameObject:
   m_ObjectHideFlags: 0
@@ -48388,6 +48635,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1145288022}
   - component: {fileID: 1145288023}
+  - component: {fileID: 1145288024}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -48431,6 +48679,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000002, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000071525574, y: 0, z: 0}
+--- !u!208 &1145288024
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145288021}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5000001, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000071525574, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &1147307638
 GameObject:
   m_ObjectHideFlags: 0
@@ -52681,6 +52945,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1284989698}
   - component: {fileID: 1284989699}
+  - component: {fileID: 1284989700}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -52724,6 +52989,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000004, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000011920929, y: 0, z: 0}
+--- !u!208 &1284989700
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1284989697}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5000002, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000011920929, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &1285029670
 GameObject:
   m_ObjectHideFlags: 0
@@ -57524,6 +57805,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1472296280}
   - component: {fileID: 1472296281}
+  - component: {fileID: 1472296282}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -57567,6 +57849,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: -0.00000023841858, y: 0, z: 0}
+--- !u!208 &1472296282
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1472296279}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5, y: 0.5, z: 0.5}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: -0.00000023841858, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &1476226993
 GameObject:
   m_ObjectHideFlags: 0
@@ -65893,6 +66191,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1695851502}
   - component: {fileID: 1695851503}
+  - component: {fileID: 1695851504}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -65936,6 +66235,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000002, y: 1, z: 1.0000002}
   m_Center: {x: 0.00000023841858, y: 0, z: 0}
+--- !u!208 &1695851504
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1695851501}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5000001, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0.00000023841858, y: 0, z: 0}
+  m_TimeToStationary: 0.12
 --- !u!1 &1696260472
 GameObject:
   m_ObjectHideFlags: 0
@@ -71805,6 +72120,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1838924115}
   - component: {fileID: 1838924116}
+  - component: {fileID: 1838924117}
   m_Layer: 0
   m_Name: WoodTeak
   m_TagString: Untagged
@@ -71848,6 +72164,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.0000002, y: 1, z: 1.0000002}
   m_Center: {x: 0, y: 0, z: 0.0000076293945}
+--- !u!208 &1838924117
+NavMeshObstacle:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1838924114}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Shape: 1
+  m_Extents: {x: 0.5000001, y: 0.5, z: 0.5000001}
+  m_MoveThreshold: 0.06
+  m_Carve: 1
+  m_CarveOnlyStationary: 1
+  m_Center: {x: 0, y: 0, z: 0.0000076293945}
+  m_TimeToStationary: 0.12
 --- !u!1 &1844424421
 GameObject:
   m_ObjectHideFlags: 0
@@ -83012,6 +83344,71 @@ MonoBehaviour:
   m_MinAngleAllowed: 0.1
   m_MaxAngleAllowed: 5
   m_TimeUntilThresholdReachesMaxAngle: 3
+--- !u!1001 &7691683585734769168
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -4.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.0025000125
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -4.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1828359610584331937, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4340756271038820459, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 1577661803}
+    - target: {fileID: 5435481346630901671, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: m_Name
+      value: Hostage_Root
+      objectReference: {fileID: 0}
+    - target: {fileID: 8774090792104109678, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 1577661803}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3d88ccd63b658e348943b9b2725822cf, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -83030,3 +83427,6 @@ SceneRoots:
   - {fileID: 308576903}
   - {fileID: 140760851}
   - {fileID: 76239101}
+  - {fileID: 660348677}
+  - {fileID: 7691683585734769168}
+  - {fileID: 269247242}
