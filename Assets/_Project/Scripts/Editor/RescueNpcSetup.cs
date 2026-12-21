@@ -69,6 +69,34 @@ namespace CQB.Editor
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Scene save failed.");
         }
 
+        public static void AddOptionalNpc()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath);
+            var actors = UnityEngine.Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (actors.Length != 1 || !actors[0].marker)
+                throw new InvalidOperationException("Expected exactly one configured NPC.");
+            var first = actors[0];
+            // Reuse the separate marker route validated by the two-instance Play Mode test.
+            var offset = Vector3.forward * 4f;
+            if (!NavMesh.SamplePosition(first.transform.position + offset, out var start, 0.45f, NavMesh.AllAreas) ||
+                !NavMesh.SamplePosition(first.marker.position + offset, out var goal, 0.45f, NavMesh.AllAreas) ||
+                NavMesh.Raycast(start.position, goal.position, out _, NavMesh.AllAreas))
+                throw new InvalidOperationException("Second marker route unavailable.");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Output + "ScenarioNpc.prefab");
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            root.name = "Scenario NPC (Optional)";
+            root.transform.position = start.position;
+            root.SetActive(false);
+            var marker = new GameObject("NPC Movement Marker (Optional)");
+            marker.transform.position = goal.position;
+            var actor = root.GetComponent<EnemyScenarioActor>();
+            actor.marker = marker.transform;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(root);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(root.transform);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(actor);
+            if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Scene save failed.");
+        }
+
         static Vector3 FindPoint(Vector3 origin, float distance)
         {
             foreach (Vector3 direction in new[] {Vector3.right, Vector3.forward, Vector3.left, Vector3.back})

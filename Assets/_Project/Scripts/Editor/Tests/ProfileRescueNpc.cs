@@ -66,18 +66,20 @@ namespace CQB.Editor
         {
             var actors = new EnemyScenarioActor[n];
             actors[0] = Object.FindFirstObjectByType<EnemyScenarioActor>();
+            var optional = Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Single(a => !a.gameObject.activeSelf);
+            if (n == 2)
+            {
+                actors[1] = optional;
+                optional.gameObject.SetActive(true);
+            }
             var start = actors[0].transform.position;
-            var goal = actors[0].marker.position;
             var starts = new Vector3[n];
             var goals = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
-                starts[i] = OnMesh(start + Vector3.forward * (4*i));
-                goals[i] = OnMesh(goal + Vector3.forward * (4*i));
-                if (i == 0) continue;
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/HostageRescue/ScenarioNpc.prefab");
-                actors[i] = Object.Instantiate(prefab, starts[i], Quaternion.identity).GetComponent<EnemyScenarioActor>();
-                actors[i].marker = new GameObject("Benchmark destination").transform;
+                starts[i] = OnMesh(actors[i].transform.position);
+                goals[i] = OnMesh(actors[i].marker.position);
             }
             // Align the real repeating timers for the simultaneous-retry case.
             foreach (var actor in actors) actor.enabled = false;
@@ -216,9 +218,10 @@ namespace CQB.Editor
             await EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
             await Resources.UnloadUnusedAssets();
             GC.Collect();
-            var live = Resources.FindObjectsOfTypeAll<EnemyScenarioActor>().Count(a => a.gameObject.scene.IsValid());
-            if (previous.Any(a => a) || live != 1) throw new InvalidOperationException("Actor retained across reload");
-            Debug.Log($"NPC RELOAD old={previous.Length} live={live} managedHeapBytes={GC.GetTotalMemory(false)}");
+            var live = Resources.FindObjectsOfTypeAll<EnemyScenarioActor>().Where(a => a.gameObject.scene.IsValid()).ToArray();
+            if (previous.Any(a => a) || live.Length != 2 || live.Count(a => a.gameObject.activeInHierarchy) != 1)
+                throw new InvalidOperationException("Actor retained across reload or incorrect default configuration");
+            Debug.Log($"NPC RELOAD old={previous.Length} live={live.Length} active=1 managedHeapBytes={GC.GetTotalMemory(false)}");
         }
     }
 }
