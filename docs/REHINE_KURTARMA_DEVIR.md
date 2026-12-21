@@ -46,10 +46,6 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | Dosya / klasör | Kullanım |
 | --- | --- |
 | `Assets/_Project/Scenes/RescueEquipment.unity` | En güncel geliştirme sahnesi. Dış çevre, mobilyalar, ahşap kapılar, XR rig ve silahlar |
-| `Assets/_Project/Scenes/RescueFurnished.unity` | XR aktarmadan önceki döşenmiş ev kontrol noktası |
-| `Assets/_Project/Scenes/RescueInterior.unity` | İlk iç mekân ve fiziksel kapı prototipi |
-| `Assets/_Project/Scenes/RescueStreet.unity` | Hazır çevre modelleri ve dokularla dış mekân |
-| `Assets/_Project/Scenes/RescueGarden.unity` | İlk düşük maliyetli çevre prototipi |
 | `Assets/_Project/Scenes/HostageRescue_Scene.unity` | Kroki üretimi ile ilk oluşturulan temel sahne |
 | `Assets/_Project/Scenes/TirShootingRange_Scene.unity` | Çalışan atış poligonu |
 | `Assets/_Project/FloorPlans/kroki_unity.json` | Orijinal plan |
@@ -122,7 +118,7 @@ Model ağırlıkları `Floorplan-App/runtime/weights/`, geçici test çıktılar
 
 ### Gönderim öncesi kontrol
 
-- Önerilen kapsam, yeni beş sahne ve meta dosyaları, yeni iki sanat klasörü ve klasör metaları, RescueGarden JSON, RescuePalette materyali, RescueDoor, RescueExterior, RescueVehicles ve bu belgedir. 330 dosyalık varlık listesi yaklaşık 106,89 MiB çalışma kopyası verisi içerir; iki klasör metası ve bu belge de eklenmelidir. En büyük dosya güncel sahne (10,67 MiB). Git LFS nesneleri de uzak sunucuya ulaşmalıdır.
+- Paylaşılan güncel sahne yalnızca RescueEquipment'dır. Dört geçici sahne ve eski prototip üretim araçları kaldırıldı. İki sanat klasörü, klasör metaları, RescueGarden JSON (güncel sahneye bağlı), RescueDoor ve bu belge korunur. En büyük sahne dosyası 10,67 MiB'dir. Git LFS nesneleri de uzak sunucuya ulaşmalıdır.
 - Yeni sahnedeki doğrudan GUID referansları incelendi. 42 yeni varlık referansı önerilen kapsam içindedir. Dört eksik UI sprite GUID'i orijinal atış poligonundan da geliyor (aynı sekiz sprite referansı). Bunların hangi kontrolcü göstergelerinde kullanıldığını ileride inceleyin. Bu eksikler yeni mobilya, dış çevre veya silah mesh'leriyle ilgili değildir.
 - Unity çalışırken bazı ortak Tirgames materyallerindeki eski `_MainTex` ve `_Color` alanları yeniden serileştirilmiş. Bu değişiklikler mevcut poligonla ortak olduğu için önerilen yeni dosya commit'inden hariç tutulmalı. Önceden mevcut olan kullanıcı sahnesi ve ayar değişiklikleri de ayrı inceleme gerektirir.
-- Son başarılı uzak commit `b0e2e92`. Yeni aşamalar henüz commit/push edilmedi. Paylaşmadan önce onaylanmış dosya listesi ve uzak dal doğrulanmalı.
+- İlk ortak geliştirme commit'i `2baaa44`. Güncel sahneyle devam etmek için dalın son commit'ini çekin.
