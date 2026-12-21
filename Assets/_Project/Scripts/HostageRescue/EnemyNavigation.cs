@@ -9,6 +9,14 @@ namespace CQB.Rescue
         NavMeshAgent Agent { get; set; }
         void Awake() => Agent = GetComponent<NavMeshAgent>();
         public bool Moving => Agent.isOnNavMesh && Agent.velocity.sqrMagnitude > 0.01f;
+        public float Speed => Agent.isOnNavMesh ? Agent.velocity.magnitude : 0f;
+        public bool TryProject(Vector3 point, out Vector3 destination)
+        {
+            destination = default;
+            if (!Agent.isOnNavMesh || !NavMesh.SamplePosition(point, out var hit, 2f, Agent.areaMask)) return false;
+            destination = hit.position;
+            return true;
+        }
         public bool Begin(Vector3 destination)
         {
 #if UNITY_EDITOR

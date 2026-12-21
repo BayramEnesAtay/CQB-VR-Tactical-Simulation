@@ -30,14 +30,22 @@ namespace CQB.Editor
             var editorAvatar = AssetDatabase.LoadAssetAtPath<AnimatorController>(Mixamo + "VRPlayerAvatar.controller");
             var idle = editorAvatar.layers[0].stateMachine.defaultState.motion;
             var controller = AnimatorController.CreateAnimatorControllerAtPath(Output + "ScenarioNpc.controller");
+            controller.AddParameter(new AnimatorControllerParameter { name = "WalkRate", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
             var machine = controller.layers[0].stateMachine;
             var standing = machine.AddState("Idle");
             standing.motion = idle;
             standing.speed = 0;
-            machine.AddState("Walk").motion = AssetDatabase.LoadAllAssetsAtPath(Mixamo + "Animations/walking-normal.fbx")
+            var walk = machine.AddState("Walk");
+            walk.motion = AssetDatabase.LoadAllAssetsAtPath(Mixamo + "Animations/walking-normal.fbx")
                 .OfType<AnimationClip>().First(c => !c.name.StartsWith("__preview"));
+            walk.iKOnFeet = true;
+            walk.speedParameter = "WalkRate";
+            walk.speedParameterActive = true;
             machine.AddState("React").motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(Output + "Mocap/FearReaction.anim");
             machine.AddState("Inactive").motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(Output + "Mocap/Kneeling.anim");
+            machine.AddState("Duck").motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(Output + "Mocap/Ducking.anim");
+            machine.AddState("Crouch").motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(Output + "Mocap/Crouched.anim");
+            machine.AddState("Recover").motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(Output + "Mocap/Recovering.anim");
             var root = new GameObject("Scenario NPC");
             var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Mixamo + "Dusman_TPose.fbx"), root.transform);
             var animator = model.GetComponent<Animator>();
@@ -65,6 +73,9 @@ namespace CQB.Editor
             var actor = root.GetComponent<EnemyScenarioActor>();
             actor.marker = marker.transform;
             PrefabUtility.RecordPrefabInstancePropertyModifications(actor);
+            var perception = root.GetComponent<EnemyPerception>();
+            perception.SetTargetProvider(UnityEngine.Object.FindFirstObjectByType<SceneTargetProvider>());
+            PrefabUtility.RecordPrefabInstancePropertyModifications(perception);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Scene save failed.");
         }
@@ -91,9 +102,12 @@ namespace CQB.Editor
             marker.transform.position = goal.position;
             var actor = root.GetComponent<EnemyScenarioActor>();
             actor.marker = marker.transform;
+            var perception = root.GetComponent<EnemyPerception>();
+            perception.SetTargetProvider(first.GetComponent<EnemyPerception>().TargetProvider);
             PrefabUtility.RecordPrefabInstancePropertyModifications(root);
             PrefabUtility.RecordPrefabInstancePropertyModifications(root.transform);
             PrefabUtility.RecordPrefabInstancePropertyModifications(actor);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(perception);
             if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException("Scene save failed.");
         }
 

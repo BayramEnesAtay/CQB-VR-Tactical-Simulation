@@ -13,6 +13,7 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
     private const float MaximumLifetime = 5f;
     private static readonly Dictionary<Scene, WeaponProjectileFlight> Flights = new();
     public static event System.Action<Scene, Vector3> ShotLaunched;
+    public static event System.Action<Scene, Vector3, Transform> ShotSourceLaunched;
     private static readonly ProfilerMarker FixedStepMarker = new("CQB.ProjectileFlight.FixedStep");
 
     private struct Projectile
@@ -53,6 +54,7 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
         if (!flight.Add(weapon.transform, muzzle, range, speed, reporter))
             return false;
         ShotLaunched?.Invoke(scene, muzzle.position);
+        ShotSourceLaunched?.Invoke(scene, muzzle.position, weapon.transform);
         return true;
     }
 

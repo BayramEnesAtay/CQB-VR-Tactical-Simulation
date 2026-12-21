@@ -65,6 +65,7 @@ namespace CQB.Editor
             Require(active.Length == (enableSecond ? 2 : 1), "Active NPC count");
             foreach (var actor in active)
             {
+                actor.SetAutonomousEnabled(false);
                 Require(actor.GetComponent<NavMeshAgent>().isOnNavMesh, "NPC on NavMesh");
                 actor.RequestMove();
             }

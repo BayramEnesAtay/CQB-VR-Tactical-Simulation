@@ -38,6 +38,7 @@ namespace CQB.Editor
             {
                 await Task.Delay(1200);
                 var first = Object.FindFirstObjectByType<EnemyScenarioActor>();
+                first.SetAutonomousEnabled(false);
                 var start = first.transform.position;
                 var goal = first.marker.position;
                 EnemyScenarioActor second = null;
@@ -49,6 +50,7 @@ namespace CQB.Editor
                     if (Vector3.Distance(a,b) < 1f) continue;
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/HostageRescue/ScenarioNpc.prefab");
                     second = Object.Instantiate(prefab, a, first.transform.rotation).GetComponent<EnemyScenarioActor>();
+                    second.SetAutonomousEnabled(false);
                     second.marker = new GameObject("Second NPC test marker").transform;
                     second.marker.position = b;
                     placed = true;

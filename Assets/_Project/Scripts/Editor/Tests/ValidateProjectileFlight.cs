@@ -9,6 +9,32 @@ using Object = UnityEngine.Object;
 
 public static class ValidateProjectileFlight
 {
+    private const string BatchPending = "CQB.ValidateProjectileFlight";
+
+    public static void RunBatch()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/_Project/Scenes/TirShootingRange_Scene.unity");
+        SessionState.SetBool(BatchPending, true);
+        EditorApplication.EnterPlaymode();
+    }
+
+    [InitializeOnLoadMethod]
+    private static void RegisterBatch()
+    {
+        EditorApplication.playModeStateChanged += change =>
+        {
+            if (change != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(BatchPending, false)) return;
+            SessionState.EraseBool(BatchPending);
+            EditorApplication.delayCall += RunBatchCheck;
+        };
+    }
+
+    private static async void RunBatchCheck()
+    {
+        try { Debug.Log(await Run()); EditorApplication.Exit(0); }
+        catch (Exception exception) { Debug.LogException(exception); EditorApplication.Exit(1); }
+    }
+
     [MenuItem("Tools/CQB VR/Validate Projectile Flight")]
     private static async void ValidateFromMenu()
     {

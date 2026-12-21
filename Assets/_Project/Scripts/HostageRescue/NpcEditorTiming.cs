@@ -7,7 +7,7 @@ namespace CQB.Rescue
     // Inclusive main-thread timings; nested measurements are already included in Tick.
     public static class NpcEditorTiming
     {
-        public enum Scope { Tick, Decision, NavRequest, NavPoll, Perception }
+        public enum Scope { Tick, Decision, NavRequest, NavPoll, Perception, Vision }
         public static Action<Scope, long, long> Report;
 
         public readonly struct Measurement : IDisposable

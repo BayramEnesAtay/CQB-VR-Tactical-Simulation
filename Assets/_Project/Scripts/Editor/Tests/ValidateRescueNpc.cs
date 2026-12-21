@@ -59,6 +59,7 @@ namespace CQB.Editor
                 {
                     actor = UnityEngine.Object.FindFirstObjectByType<EnemyScenarioActor>();
                     Require(actor && actor.marker && actor.GetComponent<NavMeshAgent>().isOnNavMesh, "NPC scene bindings");
+                    actor.SetAutonomousEnabled(false);
                     actor.RequestMove();
                     step++;
                 }

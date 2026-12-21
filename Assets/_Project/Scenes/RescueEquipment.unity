@@ -55363,6 +55363,10 @@ PrefabInstance:
       propertyPath: marker
       value: 
       objectReference: {fileID: 153495319}
+    - target: {fileID: 4960936596453443187, guid: 53aabe4d7b685964392fd0cd6c73e654, type: 3}
+      propertyPath: targetProvider
+      value: 
+      objectReference: {fileID: 1577661809}
     - target: {fileID: 8847776973101843167, guid: 53aabe4d7b685964392fd0cd6c73e654, type: 3}
       propertyPath: m_LocalPosition.x
       value: -2.75
@@ -61971,6 +61975,7 @@ GameObject:
   - component: {fileID: 1577661807}
   - component: {fileID: 1577661806}
   - component: {fileID: 1577661805}
+  - component: {fileID: 1577661809}
   m_Layer: 2
   m_Name: XR Origin Hands (XR Rig)
   m_TagString: Untagged
@@ -61995,6 +62000,20 @@ MonoBehaviour:
   m_CameraFloorOffsetObject: {fileID: 773800877}
   m_RequestedTrackingOriginMode: 2
   m_CameraYOffset: 1.6
+--- !u!114 &1577661809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1577661801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27d566cf2db648b2bbbd5e777183f4bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.SceneTargetProvider
+  targetRoot: {fileID: 1577661803}
+  aimPoint: {fileID: 1874250867}
 --- !u!4 &1577661803
 Transform:
   m_ObjectHideFlags: 0
@@ -83487,6 +83506,10 @@ PrefabInstance:
       propertyPath: marker
       value: 
       objectReference: {fileID: 1902248295}
+    - target: {fileID: 4960936596453443187, guid: 53aabe4d7b685964392fd0cd6c73e654, type: 3}
+      propertyPath: targetProvider
+      value: 
+      objectReference: {fileID: 1577661809}
     - target: {fileID: 8847776973101843167, guid: 53aabe4d7b685964392fd0cd6c73e654, type: 3}
       propertyPath: m_LocalPosition.x
       value: -2.75

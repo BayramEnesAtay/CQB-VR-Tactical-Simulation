@@ -21,8 +21,9 @@ namespace CQB.Editor
     {
         const string ScenePath = "Assets/_Project/Scenes/RescueEquipment.unity";
         const string Pending = "CQB.ProfileRescueNpc";
-        static readonly long[] ticks = new long[5], bytes = new long[5];
-        static readonly int[] calls = new int[5];
+        static readonly int scopeCount = Enum.GetValues(typeof(Scope)).Length;
+        static readonly long[] ticks = new long[scopeCount], bytes = new long[scopeCount];
+        static readonly int[] calls = new int[scopeCount];
         static int lastFrame, requests, pairedFrames;
         static long frameTicks, peak, pairedPeak;
 
@@ -78,6 +79,7 @@ namespace CQB.Editor
             var goals = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
+                actors[i].SetAutonomousEnabled(false);
                 starts[i] = OnMesh(actors[i].transform.position);
                 goals[i] = OnMesh(actors[i].marker.position);
             }

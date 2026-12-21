@@ -135,6 +135,13 @@ MonoBehaviour:
   marker: {fileID: 0}
   tickInterval: 0.15
   reactionSeconds: 1
+  blockedPathRetrySeconds: 1.5
+  autonomousEnabled: 1
+  patrolWaitSeconds: 4
+  soundMemorySeconds: 6
+  protectionHoldSeconds: 0.8
+  investigationAttempts: 2
+  autonomousPriorities: 040000000500000006000000
 --- !u!1001 &6221087910646396523
 PrefabInstance:
   m_ObjectHideFlags: 0

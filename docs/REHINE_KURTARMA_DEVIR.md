@@ -34,12 +34,18 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 2.1. Silah başlangıç düzeni | Yerleşim hazır | Polis aracının arkasında kompakt ekipman masası ve yakında oyuncu başlangıç noktası |
 | 3. Rehine | İlk oynanabilir sürüm | Mixamo karakteri, humanoid rig, diz çökme, ayağa kalkma, korku/eğilme, yürüme, XR komutu, takip et / bekle |
 | 3.1. Navigasyon ve kurtarma | İlk oynanabilir sürüm | AI Navigation 2.0.17, editörde bake edilmiş NavMesh, 11 hareketli kapı, tek seferlik kurtarma olayı |
-| 4. Düşman AI | Planlama | Algılama, hafıza, Behavior Tree, eylemler ve oyun içi çatışma |
+| 4. Düşman AI | 4A ve 4B tamamlandı | Sahne hedef sağlayıcısı, görüş/işitme, hedef hafızası, otomatik devriye, gözlem, araştırma, korunma ve animasyon. Oyun içi çatışma (4C) ve cihaz kabulü bekliyor |
+| 4A. Algılama ve hafıza | Editörde tamamlandı | Sahne kapsamlı hedef, görüş, ses, engeller ve hedef hafızası |
+| 4B. Davranış ve animasyon | Editörde tamamlandı | Devriye, gözlem, araştırma, korunma ve hareket yakalama pozları |
+| 4C. Oyun içi çatışma ve hasar | Bekliyor | Mevcut mermi altyapısına NPC oyun silahı, oyun sağlığı ve etkisizleşme bağlantıları |
+| 4D. Kalite ve kabul | Bekliyor | Görsel kalite, tek/iki NPC ile cihaz performansı, regresyon ve Quest 2 kabulü |
 | 5. Görev yönetimi | Bekliyor | Başarı, başarısızlık, süre, rehinenin sağlığı, olay kaydı ve görev raporu |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
 | 10. Mobilya algılama | Gelecek araştırması | Ayrı offline mobilya tespit modeli, JSON ve prefab eşleştirmesi |
+
+Faz 4'e devam edecek geliştirici [Faz 4 devam planını](FAZ4_DEVAM_PLANI.md) okuyup 4C'den başlamalı. Arkadaşın önceki NPC prototipi ve ölçümlerinin tarihsel kaydı [Faz 4 uygulama raporunda](FAZ4_UYGULAMA_RAPORU.md) bulunuyor. İlk plan [Faz 4 düşman AI planı](FAZ4_DUSMAN_AI_PLANI.md) dosyasında. Yeni uygulama öncesinde 4A ve 4B test girişlerini çalıştırıp ortamın doğruluğunu kontrol edin; Quest 2 cihaz kabulü açık durumdadır.
 
 ## Sahne ve dosya haritası
 
@@ -94,6 +100,10 @@ CMU hareket yakalama kayıtları (23_03, 139_09, 142_16) Humanoid'e dönüştür
 
 Multiplayer öncesi oyuncu referansını doğrudan tek bir global kamera üzerinden dağıtmayın. Oyuncu kimliği, görev durumu, etkileşim ve karakter kontrolü bağımsız olmalı. Ağ paketi ve senkronizasyon mimarisi ayrı onaylı fazda ele alınacak.
 
+Faz 4A'da `SceneTargetProvider` XR Origin ve takip edilen kameraya açık referans taşır. `RescueEquipment` içindeki iki `EnemyPerception` örneği aynı sahne sağlayıcısını kullanır. Algılayıcı, 0,30 s varsayılan örnekleme aralığıyla sahne fizik verisinden görüş alanı, mesafe ve engel bilgisini toplar. Sabit 16 elemanlı raycast tamponu taşarsa görüş kabul edilmez. Kendi collider'ları ve diğer sahne nesneleri elenir. `EnemyBlackboard` son görülen hedef, konum, zaman, geçerlilik süresi (varsayılan 4 s), görünürlük, ayrı ses konumu/zamanı ve son navigasyon sonucunu saklar. Mevcut `ShotLaunched` olayı korunmuştur; `ShotSourceLaunched` kaynak Transform'u taşıyarak NPC'nin kendi atışını ayırt etmesine imkân verir. Ayrıntılı kapsam `docs/FAZ4_DEVAM_PLANI.md` dosyasındadır.
+
+Faz 4B'de `EnemyDecision` saf öncelik seçicisi, `EnemyScenarioActor` eylem yaşam döngüsü, `EnemyNavigation` hareket ve `EnemyAnimation` görsel pozları yönetir. `ScenarioNpc.prefab` otomatik davranışları etkin başlatır ve Inspector'da devriye beklemesi, ses hafızası, korunma süresi, araştırma deneme sınırı ve öncelikler ayarlanabilir. NPC başlangıç ve işaret noktası arasında hareket eder; hedef görünürken durup bakar, görünürlük kaybolduğunda geçerli son konumu bir defa araştırır. Ses olayı Duck, Crouch, Recover hareket yakalama kliplerini çalıştırır ve geçerli ses konumunu araştırabilir. NavMeshAgent hızı `WalkRate` animasyon parametresini sürer. Görsel dönüş yalnızca gerektiğinde kare güncellemesi kullanır. Manuel testler `SetAutonomousEnabled(false)` ile aynı hareket/tepki arayüzlerini doğrular. NPC ateşleme ve hasar bağlantısı 4C kapsamındadır.
+
 ## Test durumu
 
 - Önceki temel FloorPlanGenerator ve importer doğrulaması 36/36 kontrol.
@@ -106,6 +116,8 @@ Multiplayer öncesi oyuncu referansını doğrudan tek bir global kamera üzerin
 - Animasyon geliştirmesinin son Unity Play Mode testinde 25/25 kontrol geçti. Diz çökme, ayağa kalkarken hareketin engellenmesi, XR takip/bekleme, silah sesiyle korku ve çömelme, tekrarlanan atışla korunma süresinin uzaması, toparlanma ve tahliye doğrulandı. Atış poligonunda mermi regresyon testi de geçti; testte mermi görsel havuzu 4 nesnede sabit kaldı. Animasyon pozları Unity kamerasından ayrıca görüntülendi.
 - Quest 2 oynanış ve performans testi kullanıcı tarafından yapılacak.
 - XR oyuncu avatarında `RescueEquipment` için baş yüksekliğinden türetilen çömelme etkin. `VRAvatarController` humanoid Animator IK ile kalçayı indirip animasyondaki ayak hedeflerini korur; avatar kökü zemin yüksekliğinde kalır. `VRPlayerAvatar` kontrolcüsünde IK Pass etkin, mevcut poligon avatarında çömelme özelliği kapalıdır. `ValidateAvatarCrouch` Play Mode testinde 1,60 m'den 0,90 m'ye kadar baş yüksekliği ve ayağa kalkma doğrulandı; ayak yüksekliği sapması en fazla 4 mm. Mevcut `ValidateAvatarWalk` regresyon testi geçti. Gerçek Quest 2 testi bekliyor.
+- Faz 4A `ValidateEnemyPerception` son Play Mode koşusunda 31/31 kontrol geçti. `ValidateRescueNpc`, `ValidateOptionalNpc`, `ValidateRescueDoors`, `ProfileRescueNpc` ve `ValidateProjectileFlight.RunBatch` başarılı. İki NPC profilinde ölçülen yönetilen AI tepe süresi 0,1823 ms, AI motor kapsamı tepe örneği 0,4183 ms ve ölçülen GC tahsisi 0 B. İzole fizik sahnesinde 500 görünür ve 500 engellenmiş örneğin ortalama sorgu süresi sırasıyla 2,791 ve 2,624 µs, her iki koşuda 0 B GC. Mermi görsel havuzu 4 nesnede sabit kaldı. Ölçümler headless Unity Editor'a aittir; cihaz FPS/GPU sonucu değildir.
+- Faz 4B `ValidateEnemyBehavior` son koşusu 30/30 kontrol, 4A algılama, NPC, ikinci NPC, 11 kapı ve profil regresyonları başarılı. Çömelme ölçümünde baş kemiği köke göre 1,542 m'den 0,767 m'ye indi; ayak kemiklerinin yerden yüksekliği tolerans içinde kaldı. İki otomatik NPC profilinde 80 karar örneğinin kare bazlı yönetilen bölüm tepe süresi 0,1473 ms, 0 B ölçülen GC, sahne geneli AI/animasyon motor örneği tepe süresi 0,4511 ms. Headless Editor ölçümleri gerçek Quest 2 cihaz kabulü değildir. Fiziksel görünüm ve animasyon kalitesi cihazda doğrulanmalıdır.
 
 Testler ve geçici üretim araçları yerel `Floorplan-App/tmp/faz1/` içinde. Bu klasör ignore edilir ve arkadaşın klonunda bulunmaz. Kaydedilmiş Unity sahneleri ve varlıkları çalışmak için yerel üretim araçlarına ihtiyaç duymaz. Yeni önemli geliştirmelerde tekrar üretilebilir Editor doğrulamalarını proje içinde kalıcı ve temiz şekilde hazırlayın.
 
