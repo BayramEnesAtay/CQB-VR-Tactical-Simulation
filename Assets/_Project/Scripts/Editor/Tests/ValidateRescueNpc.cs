@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 
 namespace CQB.Editor
 {
@@ -14,6 +15,11 @@ namespace CQB.Editor
         static EnemyScenarioActor actor;
         static int step;
         static double deadline;
+        static RescueZone zone;
+        static int rescueEvents;
+        static float enteredAt;
+        static AsyncOperation reload;
+        const string ScenePath = "Assets/_Project/Scenes/RescueEquipment.unity";
 
         public static void Run()
         {
@@ -30,7 +36,7 @@ namespace CQB.Editor
             a.NotifyEvent();
             a.RequestMove();
             Require(EnemyDecision.Select(a) == EnemyAction.Inactive && EnemyDecision.Select(b) == EnemyAction.Idle, "terminal and isolated state");
-            EditorSceneManager.OpenScene("Assets/_Project/Scenes/RescueEquipment.unity");
+            EditorSceneManager.OpenScene(ScenePath);
             SessionState.SetBool(Pending, true);
             EditorApplication.EnterPlaymode();
         }
@@ -68,16 +74,30 @@ namespace CQB.Editor
                 }
                 else if (step == 3 && actor.GetComponentInChildren<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Inactive"))
                 {
-                    var zone = UnityEngine.Object.FindFirstObjectByType<RescueZone>();
+                    zone = UnityEngine.Object.FindFirstObjectByType<RescueZone>();
                     Require(zone && zone.hostage && zone.hostage.State == HostageState.Waiting, "hostage starts waiting");
                     zone.hostage.ToggleFollow();
-                    int count = 0;
-                    zone.HostageRescued += () => count++;
+                    rescueEvents = 0;
+                    zone.HostageRescued += () => rescueEvents++;
                     var agent = zone.hostage.GetComponentInChildren<NavMeshAgent>();
                     Require(agent && agent.Warp(zone.GetComponent<BoxCollider>().bounds.center), "hostage placed in rescue zone");
-                    zone.SendMessage("OnTriggerStay", zone.hostage.GetComponentInChildren<Collider>());
-                    zone.SendMessage("OnTriggerStay", zone.hostage.GetComponentInChildren<Collider>());
-                    Require(zone.hostage.State == HostageState.Rescued && count == 1, "single rescue event");
+                    enteredAt = Time.fixedTime;
+                    step++;
+                }
+                else if (step == 4 && Time.fixedTime > enteredAt + 0.5f)
+                {
+                    Require(zone.hostage.State == HostageState.Rescued && rescueEvents == 1, "single rescue event through physics");
+                    reload = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+                    step++;
+                }
+                else if (step == 5 && reload.isDone)
+                {
+                    Require(!actor && !zone, "previous scene unloaded");
+                    zone = UnityEngine.Object.FindFirstObjectByType<RescueZone>();
+                    actor = UnityEngine.Object.FindFirstObjectByType<EnemyScenarioActor>();
+                    Require(zone && zone.hostage && zone.hostage.State == HostageState.Waiting, "hostage reset after reload");
+                    Require(actor && actor.marker && actor.GetComponentInChildren<Animator>().GetCurrentAnimatorStateInfo(0).IsName("Idle"), "NPC reset after reload");
+                    Debug.Log("PASS physics rescue, single event, fresh hostage and NPC after scene reload");
                     Finish(0);
                 }
             }
