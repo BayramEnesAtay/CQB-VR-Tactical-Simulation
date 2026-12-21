@@ -31,7 +31,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 0. 2B–3B | Mevcut | Masaüstü MiT-U-Net-B2 Hybrid + Guarded çıkarımı, JSON aktarımı, Unity FloorPlanGenerator |
 | 1. Dış çevre | Prototip tamamlandı | Sokak, bahçe, polis SUV, ambulans, çatı, pencereler, çevre evleri ve bitkiler |
 | 2. Fiziksel ortam ve XR | Prototip tamamlandı | Hazır mobilyalar, ahşap etkileşimli kapılar, XR rig, avatar, hareket ve silahlar |
-| 2.1. Silah başlangıç düzeni | Sıradaki iş | Mevcut uzun silah rafının yerini değiştirmek ve doğal bir ekipman alma noktası tasarlamak |
+| 2.1. Silah başlangıç düzeni | Yerleşim hazır | Polis aracının arkasında kompakt ekipman masası ve yakında oyuncu başlangıç noktası |
 | 3. Rehine | Bekliyor | Model, rig, animasyon, etkileşim, takip et / bekle |
 | 4. Navigasyon ve kurtarma | Bekliyor | Unity AI Navigation paketini gerekçesiyle planlamak, geçişleri doğrulamak, tahliye alanını işlevsel yapmak |
 | 5. Görev yönetimi | Bekliyor | Başarı, başarısızlık, süre, rehinenin sağlığı, olay kaydı ve görev raporu |
@@ -67,11 +67,7 @@ Model çıkarımı Unity dışında, masaüstü uygulamasında çalışır. Unit
 
 ## Silah yerleşimi kararı
 
-Şu anki sahnede poligonun uzun rafı bahçede bulunuyor. XR, socket ve mermi sistemi test edildi ancak rafın konumu gerçekçi senaryoya uygun görülmedi.
-
-Öneri, oyuncunun ön bahçeye girmeden önce polis aracının yanında hazırlık yapmasıdır. Başlangıç noktasına yakın, kaldırım geçişini kapatmayan küçük bir ekipman kasası veya taşıma çantası içinde bir uzun silah ve bir tabanca bulunabilir. Oyuncu tercih ettiği silahı XR ile alır. İleride açılabilir bagaj veya XR avatarındaki taşıma noktaları ayrı bir geliştirme olabilir.
-
-Önce mevcut polis SUV ölçüsünü, yaya geçişini ve XR erişimini sahnede kontrol edin. Mevcut XRGrabInteractable, WeaponRackSocketFilter ve socket attach referanslarını yeniden kullanın. Silah sistemi çalışır durumdayken sadece konum, görsel destek ve seçim düzeni değiştirilmeli. Bu yerleşim henüz uygulanmadı.
+Uzun poligon rafı kaldırıldı. Oyuncu polis SUV'nun arkasında kaldırımda başlıyor. Kompakt ekipman masasında bir AK74 ve iki M1911 yatay duruyor. Mevcut XRGrabInteractable, WeaponRackSocketFilter ve socket attach referansları yeniden kullanıldı. Oyuncu silahını aldıktan sonra bahçe kapısına ilerler. İleride açılabilir bagaj veya XR avatarındaki taşıma noktaları ayrı bir geliştirme olabilir.
 
 ## Quest 2 performans kuralları
 
