@@ -1,5 +1,7 @@
 # Faz 4 – Uygulama ve doğrulama raporu
 
+> Güncel durum: 4A ve 4B sonradan `46e9d0b` ile, 4C aşağıdaki 7. bölümde tamamlandı. Bu belgenin 1–6. bölümleri ilk NPC prototipinin tarihsel kayıtlarıdır. Quest 2 cihaz kabulü hâlâ açıktır.
+
 ## 1. Çalışmanın kapsamı ve mevcut durum
 
 - Proje: CQB-VR-Tactical-Simulation_old.
@@ -180,4 +182,32 @@ Git durumunda ayrıca üç Tirgames materyal değişikliği, ShootingRange2, ba�
 APK oluşturulmadı. Kullanıcı fiziksel cihaz testini daha sonra kendi ortamında gerçekleştirecek. Mevcut build sahne listesinde kurtarma sahnesi varsayılan başlangıç olarak ayarlanmış değildi.
 
 **Kapanış durumu:** NPC prototipinin editör kabulü başarılı. Faz 4'ün MD kapsamındaki bütün maddeleri ve cihaz kabulü tamamlanmadığı için Faz 4 açık olarak kalmalıdır.
+
+## 7. Faz 4C uygulaması ve güncel doğrulama (23 Aralık 2026)
+
+`dev/hostage-rescue` dalında `46e9d0b` ve yerel sabit kamera ölçüm commit'i `99816a8` üzerinden devam edildi. Başlangıçta `ValidateEnemyPerception` ve `ValidateEnemyBehavior` tekrar başarılı oldu. Önceki 1280×720 Intel Iris Xe ölçümü başlangıç görünümünde 68 draw call ve 106.214 üçgen, izole bir NPC için 1 draw call ve 41.532 üçgen, iki NPC için 2 draw call ve 83.064 üçgen gösterdi. Başlangıç görüşünde iki NPC de kamera dışında bulunuyordu.
+
+### 7.1 Çatışma ve hasar
+
+- `Health` karakter başına değiştirilebilir sağlık, tek terminal bildirimi ve hasar olayını sağlar. `IDamageable` çarpışma alıcısı, `DamageInfo` ve `ShotEvent` atış kimliği, sahne, kaynak ve çarpışma bilgisini taşır. Rehinenin `Incapacitated` durumu takip ve tahliyeyi durdurur. Kurtarılan rehine hasardan korunur.
+- `WeaponDamageSource` sadece kurtarma senaryosundaki üç oyuncu silahına ve NPC prefabına eklendi. `WeaponProjectileFlight` başarılı atıştan sonra mevcut iki ses olayının yanında tipli oyun atış olayı yayınlar. Kurtarma mermisi kendi sahibinin collider'larını ve farklı sahnelerin collider'larını eler, XR Origin'in mevcut CharacterController'ını hedef olarak kabul eder. Mermi ilk geçerli çarpışmada havuza döner ve alıcıya tek hasar bildirimi verir.
+- `EnemyCombat` hareket ve karar katmanlarından ayrı kalır. `EnemyScenarioActor` çatışma eylemini başlatır ve keser. NPC'nin kendi atışı ve varsayılan müttefik NPC atışı korunma tepkisi oluşturmaz. Rehine ses tepkisi çalışmaya devam eder. NPC'nin sağlığı tükenince ateşleme, hareket ve karar döngüsü sona erer. Oyuncunun sağlığı tükenince hedef sağlayıcısı hedefi geçersiz kılar ve oyuncu silahları yeni atış kabul etmez.
+- Mevcut Mixamo kaynaklarından `CombatAim`, `CombatWalk`, `CombatDefeated` Humanoid klipleri ayrıştırıldı. Orijinal FBX import ayarları ve ortak poligon animasyonları korundu. Düşman silah modeli mevcut AK74 görsel varlığından alınmıştır. Tutuş ve namlu sahne prefabı üzerinden yapılandırılmıştır; silah geri tepmesi kısa, tahsissiz bir animasyonla uygulanır. `RescueCombatSetup.Build` kurulumu tekrar üretebilir.
+
+### 7.2 Play Mode doğrulamaları
+
+| Test | Sonuç |
+| --- | --- |
+| `ValidateRescueCombat` | Başarılı: engel, tek hasar, farklı sahne, XR karakter collider'ı, iki yakın NPC, nişan/etkisizleşme, oyuncu ve rehine sağlık sonlanması, sahne yenileme |
+| `ValidateEnemyPerception` | Başarılı: görüş, engel, hafıza, ses, sahne ve yaşam döngüsü |
+| `ValidateEnemyBehavior` | Başarılı: otonom hareket, araştırma, korunma ve terminal durum |
+| `ValidateAvatarCrouch` | Başarılı: yürüyüş regresyonu dahil; ayak yüksekliği sapması en fazla 4 mm |
+| `ValidateRescueNpc` / `ValidateOptionalNpc` | Başarılı: tek/iki NPC, ayrı belirteçler, tahliye, yeniden yükleme |
+| `ValidateRescueDoors` | Başarılı: 11/11 kapalı/açık/tekrar kapalı NavMesh geçişi doğrulaması |
+| `ValidateProjectileFlight.RunBatch` | Başarılı: poligon skor/mermi akışı, havuz 4 nesnede sabit |
+| `ProfileRescueNpc` | Başarılı: tek ve iki NPC bekleme, yürüyüş, kapalı yol ve ses örnekleri, ölçülen GC 0 B |
+
+Yeni çatışma testinde 7 eşzamanlı görsel nesneyle ısınan kurtarma havuzu tekrar kullanımda büyümedi. İki NPC, işitme yarıçapları içinde ayrı hedeflerle dört/dört oyun atışı gerçekleştirdi. 54 AI karar örneğinde yönetilen kapsamın kare tepe süresi 0,5162 ms, AI/animasyon motor kapsamı tepe örneği 0,7106 ms ve ölçülen AI GC tahsisi 0 B idi. Yalıtılmış çatışma testinde ajan hareketi kapalıdır; yürüyüş/NavMesh profilinin kanıtı ayrıca `ProfileRescueNpc` koşusundadır.
+
+Ölçüm kayıtları yerel `Logs/phase4-final-ValidateRescueCombat.log`, `Logs/phase4-regression-ValidateRescueDoors.log`, `Logs/phase4-regression-ValidateProjectileFlight.log` ve `Logs/phase4-regression-ProfileRescueNpc.log` dosyalarıdır.
 

@@ -9,14 +9,16 @@ namespace CQB.Rescue
         public readonly float LastSeenAt;
         public readonly float ExpiresAt;
         public readonly bool Visible;
+        public readonly bool Damageable;
 
-        public TargetMemory(Transform target, Vector3 position, float seenAt, float expiresAt, bool visible)
+        public TargetMemory(Transform target, Vector3 position, float seenAt, float expiresAt, bool visible, bool damageable = false)
         {
             Target = target;
             LastPosition = position;
             LastSeenAt = seenAt;
             ExpiresAt = expiresAt;
             Visible = visible;
+            Damageable = damageable;
         }
     }
 
@@ -26,6 +28,7 @@ namespace CQB.Rescue
         public bool ReactionPending { get; private set; }
         public bool ManualReactionPending { get; private set; }
         public bool MovePending { get; private set; }
+        public bool CombatAvailable { get; private set; }
         public TargetMemory Target { get; private set; }
         public Vector3 LastSoundPosition { get; private set; }
         public float LastSoundAt { get; private set; } = float.NegativeInfinity;
@@ -42,10 +45,12 @@ namespace CQB.Rescue
         public void FinishReaction() => ReactionPending = ManualReactionPending = false;
         public void FinishMove() => MovePending = false;
 
-        public void Observe(Transform target, Vector3 position, float now, float memorySeconds)
+        public void SetCombatAvailable(bool available) => CombatAvailable = available;
+
+        public void Observe(Transform target, Vector3 position, float now, float memorySeconds, bool damageable = false)
         {
             if (!Inactive && target)
-                Target = new TargetMemory(target, position, now, now + memorySeconds, true);
+                Target = new TargetMemory(target, position, now, now + memorySeconds, true, damageable);
         }
 
         public void LoseSight(float now)
@@ -53,7 +58,7 @@ namespace CQB.Rescue
             if (!Target.Target || !Target.Target.gameObject.activeInHierarchy || now >= Target.ExpiresAt)
                 Target = default;
             else if (Target.Visible)
-                Target = new TargetMemory(Target.Target, Target.LastPosition, Target.LastSeenAt, Target.ExpiresAt, false);
+                Target = new TargetMemory(Target.Target, Target.LastPosition, Target.LastSeenAt, Target.ExpiresAt, false, Target.Damageable);
         }
 
         public void ForgetTarget() => Target = default;

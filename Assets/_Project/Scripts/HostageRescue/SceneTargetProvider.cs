@@ -25,6 +25,8 @@ namespace CQB.Rescue
                 !aimPoint.IsChildOf(targetRoot))
                 return false;
 
+            if (targetRoot.TryGetComponent<Health>(out var health) && !health.IsAlive) return false;
+
             root = targetRoot;
             position = aimPoint.position;
             return true;

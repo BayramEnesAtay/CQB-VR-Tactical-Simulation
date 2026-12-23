@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 4315936747364115409}
   - component: {fileID: 4340756271038820459}
   - component: {fileID: 1178324668713424596}
+  - component: {fileID: 4585445669567277459}
   m_Layer: 0
   m_Name: Hostage
   m_TagString: Untagged
@@ -256,6 +257,19 @@ MonoBehaviour:
   perception: {fileID: 8774090792104109678}
   fearHoldDuration: 3.4
   postureLayerIndex: 0
+--- !u!114 &4585445669567277459
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5435481346630901671}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43cfd562660855345b64823f335573a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.Health
+  maximum: 100
 --- !u!1001 &849351598096100939
 PrefabInstance:
   m_ObjectHideFlags: 0

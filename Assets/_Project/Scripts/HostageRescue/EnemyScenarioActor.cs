@@ -15,7 +15,7 @@ namespace CQB.Rescue
         [SerializeField, Min(1f)] float soundMemorySeconds = 6f;
         [SerializeField, Min(0.2f)] float protectionHoldSeconds = 0.8f;
         [SerializeField, Min(1)] int investigationAttempts = 2;
-        [SerializeField] EnemyAction[] autonomousPriorities = { EnemyAction.Observe, EnemyAction.Investigate, EnemyAction.Patrol };
+        [SerializeField] EnemyAction[] autonomousPriorities = { EnemyAction.Engage, EnemyAction.Observe, EnemyAction.Investigate, EnemyAction.Patrol };
         readonly EnemyBlackboard state = new EnemyBlackboard();
         public EnemyBlackboard State => state;
         public EnemyAction CurrentAction => active ?? EnemyAction.Idle;
@@ -23,6 +23,8 @@ namespace CQB.Rescue
         EnemyNavigation navigation;
         EnemyAnimation poses;
         EnemyPerception perception;
+        EnemyCombat combat;
+        Health health;
         EnemyAction? active;
         float reactionEnd;
         float retryAt;
@@ -42,11 +44,15 @@ namespace CQB.Rescue
             navigation = GetComponent<EnemyNavigation>();
             poses = GetComponent<EnemyAnimation>();
             perception = GetComponent<EnemyPerception>();
+            combat = GetComponent<EnemyCombat>();
+            health = GetComponent<Health>();
             home = transform.position;
         }
         void OnEnable()
         {
             perception.SoundHeard += OnSoundHeard;
+            if (health) health.Depleted += Deactivate;
+            if (health && !health.IsAlive) state.Deactivate();
             state.SchedulePatrol(Time.time + patrolWaitSeconds);
             if (state.Inactive)
             {
@@ -58,9 +64,11 @@ namespace CQB.Rescue
         void OnDisable()
         {
             perception.SoundHeard -= OnSoundHeard;
+            if (health) health.Depleted -= Deactivate;
             CancelInvoke();
+            if (combat) combat.Cancel();
             navigation.Cancel();
-            poses.StopFacing();
+            poses.ResetPose();
             state.ClearPerception();
             active = null;
         }
@@ -69,7 +77,7 @@ namespace CQB.Rescue
         {
             if (autonomousEnabled == value) return;
             autonomousEnabled = value;
-            if (active == EnemyAction.Patrol || active == EnemyAction.Investigate || active == EnemyAction.Observe || active == EnemyAction.Protect)
+            if (active == EnemyAction.Patrol || active == EnemyAction.Investigate || active == EnemyAction.Observe || active == EnemyAction.Protect || active == EnemyAction.Engage)
             {
                 LeaveAction();
                 active = null;
@@ -94,6 +102,7 @@ namespace CQB.Rescue
 #endif
             float now = Time.time;
             if (!state.Inactive) perception.PollVision(state, now);
+            state.SetCombatAvailable(combat && combat.Available);
             var next = EnemyDecision.Select(state, autonomousEnabled, now, soundMemorySeconds, autonomousPriorities);
             if (next != active)
             {
@@ -105,6 +114,7 @@ namespace CQB.Rescue
                 if (next == EnemyAction.Patrol || next == EnemyAction.Move) SetMarkerDestination(next);
                 if (next == EnemyAction.Investigate) SetInvestigationDestination(now);
                 if (next == EnemyAction.Protect) BeginProtection(now);
+                if (next == EnemyAction.Engage) combat.Begin(now);
             }
             switch (next)
             {
@@ -119,12 +129,17 @@ namespace CQB.Rescue
                     poses.Show("Idle");
                     poses.Face(state.Target.LastPosition);
                     break;
+                case EnemyAction.Engage:
+                    poses.Show("Aim");
+                    poses.Face(state.Target.LastPosition);
+                    if (combat.Tick(state.Target, now)) poses.PlayShot();
+                    break;
                 case EnemyAction.Move:
                 case EnemyAction.Patrol:
                 case EnemyAction.Investigate:
                     UpdateMovement(next, now);
                     break;
-                case EnemyAction.Inactive: poses.Show("Inactive"); break;
+                case EnemyAction.Inactive: poses.Show(health && !health.IsAlive ? "Defeated" : "Inactive"); break;
                 default: poses.Show("Idle"); break;
             }
         }
@@ -133,6 +148,8 @@ namespace CQB.Rescue
         {
             if (active == EnemyAction.Move || active == EnemyAction.Patrol || active == EnemyAction.Investigate)
                 navigation.Cancel();
+            if (active == EnemyAction.Engage && combat) combat.Cancel();
+            poses.StopShot();
             pathRequested = false;
             poses.StopFacing();
         }

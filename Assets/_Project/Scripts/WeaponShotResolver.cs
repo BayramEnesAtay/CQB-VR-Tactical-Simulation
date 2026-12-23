@@ -31,9 +31,15 @@ public static class WeaponShotResolver
 
     internal static bool FindImpact(PhysicsScene physics, Transform weapon, Vector3 origin, Vector3 direction,
         float distance, out RaycastHit impact)
+        => FindImpact(physics, weapon, origin, direction, distance, out impact, null, null);
+
+    internal static bool FindImpact(PhysicsScene physics, Transform weapon, Vector3 origin, Vector3 direction,
+        float distance, out RaycastHit impact, Transform owner, Scene? gameplayScene)
     {
+        // The XR rig uses Ignore Raycast. Include its existing character controller for rescue shots.
+        int mask = gameplayScene.HasValue ? Physics.AllLayers : Physics.DefaultRaycastLayers;
         int count;
-        while ((count = physics.Raycast(origin, direction, hits, distance, Physics.DefaultRaycastLayers,
+        while ((count = physics.Raycast(origin, direction, hits, distance, mask,
                     QueryTriggerInteraction.Ignore)) == hits.Length)
             Array.Resize(ref hits, hits.Length * 2);
 
@@ -44,9 +50,21 @@ public static class WeaponShotResolver
             var hit = hits[i];
             var collider = hit.collider;
             if (hit.distance >= nearest || collider == null ||
-                (weapon != null && collider.transform.IsChildOf(weapon)) ||
-                collider.GetComponentInParent<XROrigin>() != null)
+                (weapon != null && collider.transform.IsChildOf(weapon)))
                 continue;
+
+            bool xrCollider = collider.GetComponentInParent<XROrigin>() != null;
+            if (gameplayScene.HasValue)
+            {
+                if (collider.gameObject.scene != gameplayScene.Value ||
+                    (owner && collider.transform.IsChildOf(owner))) continue;
+
+                bool defaultLayer = (Physics.DefaultRaycastLayers & (1 << collider.gameObject.layer)) != 0;
+                bool playerBody = xrCollider && collider is CharacterController &&
+                    collider.TryGetComponent<CQB.Rescue.Health>(out _);
+                if ((!defaultLayer || xrCollider) && !playerBody) continue;
+            }
+            else if (xrCollider) continue;
 
             nearest = hit.distance;
             impact = hit;

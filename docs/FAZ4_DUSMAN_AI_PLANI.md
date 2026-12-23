@@ -1,6 +1,6 @@
 # Faz 4 – Düşman NPC ve oyun içi çatışma planı
 
-Durum: İnsan onayı bekleyen uygulama planı. Başlangıç commit'i `e2b96bf`, sahne `Assets/_Project/Scenes/RescueEquipment.unity`. İlk sürüm tek oyunculu ve Quest 2 hedeflidir.
+Durum: İlk Faz 4 uygulama planı. Başlangıç commit'i `e2b96bf`, sahne `Assets/_Project/Scenes/RescueEquipment.unity`. İlk sürüm tek oyunculu ve Quest 2 hedeflidir. Güncel uygulama durumu ve kabul kayıtları `FAZ4_DEVAM_PLANI.md` ile `FAZ4_UYGULAMA_RAPORU.md` dosyalarındadır.
 
 ## Oynanış hedefi
 

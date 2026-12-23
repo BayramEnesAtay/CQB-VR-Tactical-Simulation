@@ -2,7 +2,7 @@ using System;
 
 namespace CQB.Rescue
 {
-    public enum EnemyAction { Idle, React, Move, Inactive, Observe, Investigate, Patrol, Protect }
+    public enum EnemyAction { Idle, React, Move, Inactive, Observe, Investigate, Patrol, Protect, Engage }
     public enum EnemyResult { Running, Success, Failure }
 
     // Reactive priority selector. Leaves retain their state in the action runner.
@@ -15,7 +15,7 @@ namespace CQB.Rescue
             (state => state.ReactionPending, EnemyAction.React),
             (state => state.MovePending, EnemyAction.Move)
         };
-        static readonly EnemyAction[] DefaultPriorities = { EnemyAction.Observe, EnemyAction.Investigate, EnemyAction.Patrol };
+        static readonly EnemyAction[] DefaultPriorities = { EnemyAction.Engage, EnemyAction.Observe, EnemyAction.Investigate, EnemyAction.Patrol };
 
         public static EnemyAction Select(EnemyBlackboard state)
         {
@@ -44,6 +44,10 @@ namespace CQB.Rescue
             {
                 switch (candidate)
                 {
+                    case EnemyAction.Engage:
+                        if (state.CombatAvailable && state.Target.Damageable && state.Target.Target &&
+                            state.Target.Visible && now < state.Target.ExpiresAt) return EnemyAction.Engage;
+                        break;
                     case EnemyAction.Observe:
                         if (state.Target.Target && state.Target.Visible && now < state.Target.ExpiresAt)
                             return EnemyAction.Observe;

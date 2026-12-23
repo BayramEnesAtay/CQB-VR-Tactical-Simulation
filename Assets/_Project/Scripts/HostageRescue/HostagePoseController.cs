@@ -84,6 +84,14 @@ namespace CQB.Rescue
 
         private void OnDecision(HostageState state)
         {
+            if (state == HostageState.Incapacitated)
+            {
+                if (_panicRoutine != null) StopCoroutine(_panicRoutine);
+                _panicRoutine = null;
+                _panicUntil = 0f;
+                ApplyPosture(PostureKneel);
+                return;
+            }
             if (state == HostageState.Following || state == HostageState.Rescued)
                 _hasBeenReleased = true;
             if (state == HostageState.Rescued)
@@ -106,7 +114,7 @@ namespace CQB.Rescue
 
         public void ReactToThreat()
         {
-            if (IsRescued() || !_hasBeenReleased || !isActiveAndEnabled)
+            if (IsTerminal() || !_hasBeenReleased || !isActiveAndEnabled)
                 return;
 
             _panicUntil = Time.time + fearHoldDuration;
@@ -114,8 +122,8 @@ namespace CQB.Rescue
             if (_panicRoutine == null) _panicRoutine = StartCoroutine(HoldFear());
         }
 
-        private bool IsRescued() =>
-            decision != null && decision.State == HostageState.Rescued;
+        private bool IsTerminal() => decision != null &&
+            (decision.State == HostageState.Rescued || decision.State == HostageState.Incapacitated);
 
         private void ApplyPosture(int posture)
         {

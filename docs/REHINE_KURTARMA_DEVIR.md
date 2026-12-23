@@ -34,18 +34,18 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 2.1. Silah başlangıç düzeni | Yerleşim hazır | Polis aracının arkasında kompakt ekipman masası ve yakında oyuncu başlangıç noktası |
 | 3. Rehine | İlk oynanabilir sürüm | Mixamo karakteri, humanoid rig, diz çökme, ayağa kalkma, korku/eğilme, yürüme, XR komutu, takip et / bekle |
 | 3.1. Navigasyon ve kurtarma | İlk oynanabilir sürüm | AI Navigation 2.0.17, editörde bake edilmiş NavMesh, 11 hareketli kapı, tek seferlik kurtarma olayı |
-| 4. Düşman AI | 4A ve 4B tamamlandı | Sahne hedef sağlayıcısı, görüş/işitme, hedef hafızası, otomatik devriye, gözlem, araştırma, korunma ve animasyon. Oyun içi çatışma (4C) ve cihaz kabulü bekliyor |
+| 4. Düşman AI | 4A, 4B ve 4C editörde tamamlandı | Sahne hedef sağlayıcısı, görüş/işitme, hedef hafızası, devriye, araştırma, korunma, oyun içi silah, sağlık ve etkisizleşme. 4D cihaz kabulü açık |
 | 4A. Algılama ve hafıza | Editörde tamamlandı | Sahne kapsamlı hedef, görüş, ses, engeller ve hedef hafızası |
 | 4B. Davranış ve animasyon | Editörde tamamlandı | Devriye, gözlem, araştırma, korunma ve hareket yakalama pozları |
-| 4C. Oyun içi çatışma ve hasar | Bekliyor | Mevcut mermi altyapısına NPC oyun silahı, oyun sağlığı ve etkisizleşme bağlantıları |
-| 4D. Kalite ve kabul | Bekliyor | Görsel kalite, tek/iki NPC ile cihaz performansı, regresyon ve Quest 2 kabulü |
+| 4C. Oyun içi çatışma ve hasar | Editörde tamamlandı | NPC oyun silahı, ortak hasar sözleşmesi, oyuncu/rehine/NPC sağlığı ve etkisizleşme |
+| 4D. Kalite ve kabul | Devam ediyor | Editör regresyonu ve gerçek render ölçümü, Quest 2 performans kabulü |
 | 5. Görev yönetimi | Bekliyor | Başarı, başarısızlık, süre, rehinenin sağlığı, olay kaydı ve görev raporu |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
 | 10. Mobilya algılama | Gelecek araştırması | Ayrı offline mobilya tespit modeli, JSON ve prefab eşleştirmesi |
 
-Faz 4'e devam edecek geliştirici [Faz 4 devam planını](FAZ4_DEVAM_PLANI.md) okuyup 4C'den başlamalı. Arkadaşın önceki NPC prototipi ve ölçümlerinin tarihsel kaydı [Faz 4 uygulama raporunda](FAZ4_UYGULAMA_RAPORU.md) bulunuyor. İlk plan [Faz 4 düşman AI planı](FAZ4_DUSMAN_AI_PLANI.md) dosyasında. Yeni uygulama öncesinde 4A ve 4B test girişlerini çalıştırıp ortamın doğruluğunu kontrol edin; Quest 2 cihaz kabulü açık durumdadır.
+Faz 4'e devam edecek geliştirici [Faz 4 devam planını](FAZ4_DEVAM_PLANI.md) ve güncel [Faz 4 uygulama raporunu](FAZ4_UYGULAMA_RAPORU.md) okuyup 4D cihaz kabulünden devam etmeli. İlk plan [Faz 4 düşman AI planı](FAZ4_DUSMAN_AI_PLANI.md) dosyasında. 4A, 4B ve 4C test girişlerini yeniden çalıştırmak için `ValidateEnemyPerception`, `ValidateEnemyBehavior` ve `ValidateRescueCombat` sınıfları kullanılabilir.
 
 ## Sahne ve dosya haritası
 
@@ -102,7 +102,9 @@ Multiplayer öncesi oyuncu referansını doğrudan tek bir global kamera üzerin
 
 Faz 4A'da `SceneTargetProvider` XR Origin ve takip edilen kameraya açık referans taşır. `RescueEquipment` içindeki iki `EnemyPerception` örneği aynı sahne sağlayıcısını kullanır. Algılayıcı, 0,30 s varsayılan örnekleme aralığıyla sahne fizik verisinden görüş alanı, mesafe ve engel bilgisini toplar. Sabit 16 elemanlı raycast tamponu taşarsa görüş kabul edilmez. Kendi collider'ları ve diğer sahne nesneleri elenir. `EnemyBlackboard` son görülen hedef, konum, zaman, geçerlilik süresi (varsayılan 4 s), görünürlük, ayrı ses konumu/zamanı ve son navigasyon sonucunu saklar. Mevcut `ShotLaunched` olayı korunmuştur; `ShotSourceLaunched` kaynak Transform'u taşıyarak NPC'nin kendi atışını ayırt etmesine imkân verir. Ayrıntılı kapsam `docs/FAZ4_DEVAM_PLANI.md` dosyasındadır.
 
-Faz 4B'de `EnemyDecision` saf öncelik seçicisi, `EnemyScenarioActor` eylem yaşam döngüsü, `EnemyNavigation` hareket ve `EnemyAnimation` görsel pozları yönetir. `ScenarioNpc.prefab` otomatik davranışları etkin başlatır ve Inspector'da devriye beklemesi, ses hafızası, korunma süresi, araştırma deneme sınırı ve öncelikler ayarlanabilir. NPC başlangıç ve işaret noktası arasında hareket eder; hedef görünürken durup bakar, görünürlük kaybolduğunda geçerli son konumu bir defa araştırır. Ses olayı Duck, Crouch, Recover hareket yakalama kliplerini çalıştırır ve geçerli ses konumunu araştırabilir. NavMeshAgent hızı `WalkRate` animasyon parametresini sürer. Görsel dönüş yalnızca gerektiğinde kare güncellemesi kullanır. Manuel testler `SetAutonomousEnabled(false)` ile aynı hareket/tepki arayüzlerini doğrular. NPC ateşleme ve hasar bağlantısı 4C kapsamındadır.
+Faz 4B'de `EnemyDecision` saf öncelik seçicisi, `EnemyScenarioActor` eylem yaşam döngüsü, `EnemyNavigation` hareket ve `EnemyAnimation` görsel pozları yönetir. `ScenarioNpc.prefab` otomatik davranışları etkin başlatır ve Inspector'da devriye beklemesi, ses hafızası, korunma süresi, araştırma deneme sınırı ve öncelikler ayarlanabilir. NPC başlangıç ve işaret noktası arasında hareket eder; hedef görünürken durup bakar, görünürlük kaybolduğunda geçerli son konumu bir defa araştırır. Ses olayı Duck, Crouch, Recover hareket yakalama kliplerini çalıştırır ve geçerli ses konumunu araştırabilir. NavMeshAgent hızı `WalkRate` animasyon parametresini sürer. Görsel dönüş yalnızca gerektiğinde kare güncellemesi kullanır. Manuel testler `SetAutonomousEnabled(false)` ile aynı hareket/tepki arayüzlerini doğrular.
+
+Faz 4C'de `EnemyCombat` eklendi. `Engage` kararı görünür, canlı ve hasar alabilen hedefe nişan alır ve mevcut mermi havuzunu kullanır. `Health`, `WeaponDamageSource`, `DamageInfo` ve `ShotEvent` NPC, rehine ve oyuncu sağlığını ayrı işler. NPC, kendi ve varsayılan müttefik atış seslerini eleyebilir. Oyun başlangıç ayarları 100 sağlık, NPC için 15, oyuncunun AK74'ü için 30 ve M1911 için 25 hasar değeridir. Bunlar Inspector'dan ayarlanabilir. Sağlığı tükenen oyuncu yeni mermi ateşleyemez; NPC terminal animasyonla durur; rehine `Incapacitated` olduğunda takip ve tahliye edilemez. `Deactivate()` manuel kontrolü eski `Inactive` animasyonuyla kullanılabilir. `RescueCombatSetup.Build` prefab ve sahne bağlantılarının tekrar oluşturulmasını sağlar.
 
 ## Test durumu
 

@@ -12,6 +12,7 @@ namespace CQB.Rescue
         public HostagePerception perception;
 
         private HostageState state = HostageState.Waiting;
+        private Health health;
 
         public HostageState State => state;
 
@@ -21,23 +22,30 @@ namespace CQB.Rescue
         {
             if (perception == null)
                 perception = GetComponent<HostagePerception>();
+            health = GetComponent<Health>();
         }
 
         private void OnEnable()
         {
             if (perception != null)
                 perception.Command += HandleCommand;
+            if (health)
+            {
+                health.Depleted += OnHealthDepleted;
+                if (!health.IsAlive) OnHealthDepleted();
+            }
         }
 
         private void OnDisable()
         {
             if (perception != null)
                 perception.Command -= HandleCommand;
+            if (health) health.Depleted -= OnHealthDepleted;
         }
 
         public void ToggleFollow()
         {
-            if (state == HostageState.Rescued)
+            if (state == HostageState.Rescued || state == HostageState.Incapacitated)
                 return;
 
             SetState(state == HostageState.Following ? HostageState.Waiting : HostageState.Following);
@@ -45,11 +53,17 @@ namespace CQB.Rescue
 
         public bool TryRescue()
         {
-            if (state != HostageState.Following)
+            if (state != HostageState.Following || (health && !health.IsAlive))
                 return false;
 
+            if (health) health.Protect();
             SetState(HostageState.Rescued);
             return true;
+        }
+
+        private void OnHealthDepleted()
+        {
+            if (state != HostageState.Rescued) SetState(HostageState.Incapacitated);
         }
 
         private void HandleCommand()

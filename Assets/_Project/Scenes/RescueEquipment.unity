@@ -10455,6 +10455,7 @@ GameObject:
   - component: {fileID: 294092555}
   - component: {fileID: 294092557}
   - component: {fileID: 294092556}
+  - component: {fileID: 294092560}
   m_Layer: 0
   m_Name: M1911 (1)
   m_TagString: Untagged
@@ -10810,6 +10811,20 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &294092560
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 294092552}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1c9f10fd9141a24b98a826fe885b9f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.WeaponDamageSource
+  owner: {fileID: 1577661810}
+  damage: 25
 --- !u!1 &296467028
 GameObject:
   m_ObjectHideFlags: 0
@@ -11444,6 +11459,7 @@ GameObject:
   - component: {fileID: 308576906}
   - component: {fileID: 308576905}
   - component: {fileID: 308576904}
+  - component: {fileID: 308576911}
   m_Layer: 0
   m_Name: AK74
   m_TagString: Untagged
@@ -11836,6 +11852,20 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 308576901}
   m_Mesh: {fileID: 4300000, guid: 6f966b9a7c817ed49973b4a8762cbbdf, type: 3}
+--- !u!114 &308576911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 308576901}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1c9f10fd9141a24b98a826fe885b9f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.WeaponDamageSource
+  owner: {fileID: 1577661810}
+  damage: 30
 --- !u!1 &310336012
 GameObject:
   m_ObjectHideFlags: 0
@@ -61976,6 +62006,7 @@ GameObject:
   - component: {fileID: 1577661806}
   - component: {fileID: 1577661805}
   - component: {fileID: 1577661809}
+  - component: {fileID: 1577661810}
   m_Layer: 2
   m_Name: XR Origin Hands (XR Rig)
   m_TagString: Untagged
@@ -62000,20 +62031,6 @@ MonoBehaviour:
   m_CameraFloorOffsetObject: {fileID: 773800877}
   m_RequestedTrackingOriginMode: 2
   m_CameraYOffset: 1.6
---- !u!114 &1577661809
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1577661801}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 27d566cf2db648b2bbbd5e777183f4bf, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.SceneTargetProvider
-  targetRoot: {fileID: 1577661803}
-  aimPoint: {fileID: 1874250867}
 --- !u!4 &1577661803
 Transform:
   m_ObjectHideFlags: 0
@@ -62147,6 +62164,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_ActionAssets:
   - {fileID: -944628639613478452, guid: c348712bda248c246b8c49b3db54643f, type: 3}
+--- !u!114 &1577661809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1577661801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27d566cf2db648b2bbbd5e777183f4bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.SceneTargetProvider
+  targetRoot: {fileID: 1577661803}
+  aimPoint: {fileID: 1874250867}
+--- !u!114 &1577661810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1577661801}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43cfd562660855345b64823f335573a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.Health
+  maximum: 100
 --- !u!1 &1578997484
 GameObject:
   m_ObjectHideFlags: 0
@@ -77064,6 +77108,7 @@ GameObject:
   - component: {fileID: 1960228722}
   - component: {fileID: 1960228724}
   - component: {fileID: 1960228723}
+  - component: {fileID: 1960228727}
   m_Layer: 0
   m_Name: M1911
   m_TagString: Untagged
@@ -77419,6 +77464,20 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &1960228727
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960228719}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b1c9f10fd9141a24b98a826fe885b9f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.WeaponDamageSource
+  owner: {fileID: 1577661810}
+  damage: 25
 --- !u!1 &1960948275
 GameObject:
   m_ObjectHideFlags: 0

@@ -7,6 +7,7 @@ namespace CQB.Rescue
     public sealed class EnemyPerception : MonoBehaviour
     {
         [SerializeField, Min(0)] float hearingRadius = 8f;
+        [SerializeField] bool reactToAlliedShots;
         [SerializeField] SceneTargetProvider targetProvider;
         [SerializeField, Min(0)] float visionRange = 12f;
         [SerializeField, Range(0, 360)] float fieldOfView = 100f;
@@ -34,6 +35,8 @@ namespace CQB.Rescue
         void OnSourceSound(Scene scene, Vector3 position, Transform source)
         {
             if (source && source.IsChildOf(transform)) return;
+            if (!reactToAlliedShots && source && source.TryGetComponent<WeaponDamageSource>(out var weapon) &&
+                weapon.SourceKind == ShotSourceKind.Enemy) return;
             OnSound(scene, position);
         }
 
@@ -69,7 +72,11 @@ namespace CQB.Rescue
             }
 
             if (state.Target.Target != target) state.ForgetTarget();
-            if (IsVisible(target, position)) state.Observe(target, position, now, Mathf.Max(memorySeconds, visionInterval));
+            if (IsVisible(target, position))
+            {
+                bool damageable = target.TryGetComponent<Health>(out var health) && health.isActiveAndEnabled && health.IsAlive;
+                state.Observe(target, position, now, Mathf.Max(memorySeconds, visionInterval), damageable);
+            }
             else state.LoseSight(now);
         }
 

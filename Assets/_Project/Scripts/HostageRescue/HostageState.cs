@@ -11,6 +11,7 @@ namespace CQB.Rescue
     {
         Waiting,
         Following,
-        Rescued
+        Rescued,
+        Incapacitated
     }
 }

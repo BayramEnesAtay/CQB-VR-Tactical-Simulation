@@ -1,6 +1,6 @@
 # Faz 4 – Düşman davranışları ve oyun içi çatışma devam planı
 
-**Durum:** 4A ve 4B onaylandı ve editörde uygulandı; 4C–4D bekliyor. Başlangıç `89122cf`, dal `dev/hostage-rescue`, sahne `Assets/_Project/Scenes/RescueEquipment.unity`. Önceki uygulamanın kanıtları `FAZ4_UYGULAMA_RAPORU.md` dosyasındadır.
+**Durum:** 4A, 4B ve 4C editörde uygulandı ve doğrulandı. 4D görsel kalite ve performans incelemesi ile fiziksel Quest 2 kabulü devam ediyor. Başlangıç `89122cf`, dal `dev/hostage-rescue`, sahne `Assets/_Project/Scenes/RescueEquipment.unity`. Uygulama kanıtları `FAZ4_UYGULAMA_RAPORU.md` dosyasındadır.
 
 ## 1. Mevcut durum ve kalan kapsam
 
@@ -43,6 +43,8 @@ Uygulama sonucu: Carbon mimari incelemesini, Neon saf karar seçicisi kodunu, Hy
 - İlk entegrasyon tek NPC ile yapılır. Sonra isteğe bağlı ikinci örnek etkinleştirilip ortak havuz, sahne izolasyonu ve yeniden yükleme sınanır.
 
 Kabul: Oyun içi mermi çarpışması doğru alıcıya en fazla bir kez bildirilir, engel çarpışmaları hasarı önler, terminal durum ve sahne yenilemesi aktif eylemleri temizler, poligon skor/mermi akışı değişmez.
+
+Uygulama sonucu: `EnemyCombat`, `Health`, `IDamageable`, `DamageInfo`, `ShotEvent` ve sahneye özel `WeaponDamageSource` tamamlandı. `EnemyDecision` görünür ve geçerli hasar hedefi için `Engage` seçer. Ateşleme mevcut 96 kapasiteli sahne mermi havuzundan yapılır. Oyuncu, rehine ve iki NPC'nin sağlığı bağımsızdır. Inspector'dan ayarlanabilir başlangıç değerleri karakter başına 100 sağlık, NPC atışı 15, oyuncu tüfeği 30 ve tabanca 25 oyun hasarıdır. NPC için ilk tepki gecikmesi 0,75 s, ateş aralığı 0,9 s'dir. Yakın müttefik NPC atışlarının korunma davranışını tetiklemesi Inspector'dan ayarlanabilir ve varsayılan olarak kapalıdır. NPC'nin Humanoid silahla yürüme, nişan ve etkisizleşme klipleri mevcut kaynaklardan türetildi. Ateşleme sırasında kısa silah geri tepme animasyonu uygulanır. Mevcut poligon testleri başarılıdır. `ValidateRescueCombat` iki yakın NPC'nin dört/dört atış yaptığı profilde 54 karar örneği, 0,5162 ms yönetilen AI tepe süresi, 0 B GC ve 0,7106 ms sahne AI/animasyon motor kapsamı kaydetti. Bu değerler editör verisidir.
 
 ### 4D – Kalite, Quest 2 ve kapanış
 

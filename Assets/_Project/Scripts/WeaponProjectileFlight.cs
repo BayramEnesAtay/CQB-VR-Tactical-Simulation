@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using CQB.Rescue;
 using CQB.Training;
 using Unity.Profiling;
 using UnityEngine;
@@ -14,11 +15,16 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
     private static readonly Dictionary<Scene, WeaponProjectileFlight> Flights = new();
     public static event System.Action<Scene, Vector3> ShotLaunched;
     public static event System.Action<Scene, Vector3, Transform> ShotSourceLaunched;
+    public static event System.Action<ShotEvent> GameplayShotLaunched;
+    private static ulong nextShotId;
     private static readonly ProfilerMarker FixedStepMarker = new("CQB.ProjectileFlight.FixedStep");
 
     private struct Projectile
     {
         public Transform Weapon;
+        public Transform Owner;
+        public ShotEvent Shot;
+        public float Damage;
         public Vector3 Origin;
         public Vector3 PreviousPosition;
         public Vector3 Position;
@@ -43,6 +49,8 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
             return false;
 
         var scene = weapon.gameObject.scene;
+        weapon.TryGetComponent<WeaponDamageSource>(out var damageSource);
+        if (damageSource && (!damageSource.CanLaunch || muzzle.gameObject.scene != scene)) return false;
         if (!Flights.TryGetValue(scene, out var flight) || flight == null)
         {
             var host = new GameObject("Weapon Projectile Flight");
@@ -51,16 +59,18 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
             flight.physics = scene.GetPhysicsScene();
             Flights[scene] = flight;
         }
-        if (!flight.Add(weapon.transform, muzzle, range, speed, reporter))
+        if (!flight.Add(weapon.transform, muzzle, range, speed, reporter, damageSource, out var shot))
             return false;
         ShotLaunched?.Invoke(scene, muzzle.position);
         ShotSourceLaunched?.Invoke(scene, muzzle.position, weapon.transform);
+        if (shot.Id != 0) GameplayShotLaunched?.Invoke(shot);
         return true;
     }
 
     private bool Add(Transform weapon, Transform muzzle, float range, float speed,
-        TrainingShotReporter reporter)
+        TrainingShotReporter reporter, WeaponDamageSource damageSource, out ShotEvent shot)
     {
+        shot = default;
         if (active.Count >= Capacity)
             return false;
 
@@ -68,9 +78,14 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
         if (session != null && session.State != TrainingState.Running)
             session = null;
         Vector3 origin = muzzle.position;
+        Transform owner = damageSource ? damageSource.Owner.transform : null;
+        if (damageSource) shot = new ShotEvent(++nextShotId, gameObject.scene, owner, origin);
         active.Add(new Projectile
         {
             Weapon = weapon,
+            Owner = owner,
+            Shot = shot,
+            Damage = damageSource ? damageSource.Damage : 0f,
             Origin = origin,
             PreviousPosition = origin,
             Position = origin,
@@ -100,13 +115,19 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
             Vector3 direction = distance > 0f ? travel / distance : Vector3.zero;
             float segment = Mathf.Min(distance, projectile.RemainingDistance);
             if (segment > 0f && WeaponShotResolver.FindImpact(physics, projectile.Weapon, projectile.Position, direction,
-                    segment, out var impact))
+                    segment, out var impact, projectile.Owner, projectile.Damage > 0f ? projectile.Shot.Scene : null))
             {
                 Release(index, projectile.Visual);
                 var body = impact.rigidbody;
                 if (body != null && !body.isKinematic)
                     body.AddForceAtPosition(direction * ImpactImpulse, impact.point, ForceMode.Impulse);
                 Report(projectile, WeaponShotResolver.ResolveTargetImpact(impact, direction));
+                if (projectile.Damage > 0f && impact.collider)
+                {
+                    var target = impact.collider.GetComponentInParent<IDamageable>();
+                    if (target is Component receiver && receiver && receiver.gameObject.scene == projectile.Shot.Scene)
+                        target.ApplyDamage(new DamageInfo(projectile.Shot, receiver.transform, impact.point, projectile.Damage));
+                }
             }
             else if (segment >= projectile.RemainingDistance || projectile.RemainingTime <= 0f)
             {
