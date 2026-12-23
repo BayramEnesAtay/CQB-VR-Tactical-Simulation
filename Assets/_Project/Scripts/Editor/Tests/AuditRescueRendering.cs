@@ -6,6 +6,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Profiling;
+using UnityEngine.Rendering;
+using Unity.Profiling;
 using Object = UnityEngine.Object;
 using CQB.Rescue;
 
@@ -14,6 +16,14 @@ namespace CQB.Editor
     public static class AuditRescueRendering
     {
         const string Pending = "CQB.AuditRescueRendering.Cpu";
+        const string VisualPending = "CQB.AuditRescueRendering.Visual";
+
+        public static void RunVisual()
+        {
+            EditorSceneManager.OpenScene("Assets/_Project/Scenes/RescueEquipment.unity");
+            SessionState.SetBool(VisualPending, true);
+            EditorApplication.EnterPlaymode();
+        }
 
         public static void RunCpu()
         {
@@ -27,10 +37,109 @@ namespace CQB.Editor
         {
             EditorApplication.playModeStateChanged += mode =>
             {
+                if (mode == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(VisualPending, false))
+                {
+                    SessionState.EraseBool(VisualPending);
+                    EditorApplication.delayCall += MeasureVisual;
+                    return;
+                }
                 if (mode != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Pending, false)) return;
                 SessionState.EraseBool(Pending);
                 EditorApplication.delayCall += MeasureCpu;
             };
+        }
+
+        static async void MeasureVisual()
+        {
+            RenderTexture target = null;
+            GameObject probe = null;
+            try
+            {
+                if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                    throw new InvalidOperationException("Graphics device required for visual audit.");
+                await Task.Delay(1500);
+                var actors = Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                var optional = actors.Single(a => !a.gameObject.activeSelf);
+                foreach (var actor in actors) actor.SetAutonomousEnabled(false);
+                var source = Object.FindFirstObjectByType<Camera>();
+                if (!source) throw new InvalidOperationException("No scene camera.");
+                probe = new GameObject("Render audit camera");
+                var camera = probe.AddComponent<Camera>();
+                camera.CopyFrom(source);
+                camera.enabled = false;
+                camera.stereoTargetEye = StereoTargetEyeMask.None;
+                probe.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
+                camera.ResetProjectionMatrix();
+                target = new RenderTexture(1280, 720, 24);
+                target.Create();
+                var request = new RenderPipeline.StandardRequest { destination = target };
+                if (!RenderPipeline.SupportsRenderRequest(camera, request))
+                    throw new InvalidOperationException("Render pipeline request unsupported.");
+                Debug.Log($"VISUAL DEVICE {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName}, 1280x720 mono fixed camera");
+                using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
+                using var passes = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
+                using var triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+                foreach (bool characterPreview in new[] { false, true })
+                {
+                    if (characterPreview)
+                    {
+                        // Isolate the character renderers for an editor-only visual cost comparison.
+                        // The normal scene view above is unchanged and may exclude both characters.
+                        const int previewLayer = 31;
+                        optional.gameObject.SetActive(true);
+                        var skins = actors.SelectMany(a => a.GetComponentsInChildren<SkinnedMeshRenderer>()).ToArray();
+                        var bounds = skins[0].bounds;
+                        foreach (var skin in skins)
+                        {
+                            skin.gameObject.layer = previewLayer;
+                            bounds.Encapsulate(skin.bounds);
+                        }
+                        camera.cullingMask = 1 << previewLayer;
+                        camera.clearFlags = CameraClearFlags.SolidColor;
+                        camera.backgroundColor = Color.gray;
+                        var direction = Vector3.Cross(actors[1].transform.position - actors[0].transform.position, Vector3.up).normalized;
+                        if (direction.sqrMagnitude < 0.1f) direction = Vector3.back;
+                        float distance = bounds.extents.magnitude / Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) + 1;
+                        probe.transform.position = bounds.center + direction * distance;
+                        probe.transform.LookAt(bounds.center);
+                    }
+                    foreach (bool enableSecond in new[] { false, true })
+                    {
+                        optional.gameObject.SetActive(enableSecond);
+                        for (int i = 0; i < 12; i++)
+                        {
+                            RenderPipeline.SubmitRenderRequest(camera, request);
+                            await Awaitable.NextFrameAsync();
+                        }
+                        long drawSum = 0, passSum = 0, triangleSum = 0;
+                        double cpuTotal = 0, cpuPeak = 0;
+                        const int samples = 60;
+                        for (int i = 0; i < samples; i++)
+                        {
+                            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                            RenderPipeline.SubmitRenderRequest(camera, request);
+                            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                            cpuTotal += ms;
+                            cpuPeak = Math.Max(cpuPeak, ms);
+                            await Awaitable.NextFrameAsync();
+                            if (draws.Valid) drawSum += draws.LastValue;
+                            if (passes.Valid) passSum += passes.LastValue;
+                            if (triangles.Valid) triangleSum += triangles.LastValue;
+                        }
+                        var frustum = GeometryUtility.CalculateFrustumPlanes(camera);
+                        int visible = actors.Count(a => a.gameObject.activeInHierarchy &&
+                            a.GetComponentsInChildren<Renderer>().Any(r => GeometryUtility.TestPlanesAABB(frustum, r.bounds)));
+                        Debug.Log($"VISUAL view={(characterPreview ? "character-preview" : "scene")} samples={samples} active={(enableSecond ? 2 : 1)} characterBoundsInFrustum={visible} submitMeanMs={cpuTotal/samples:F3} submitPeakMs={cpuPeak:F3} drawCalls={(draws.Valid ? (drawSum/(double)samples).ToString("F1") : "unavailable")} setPass={(passes.Valid ? (passSum/(double)samples).ToString("F1") : "unavailable")} triangles={(triangles.Valid ? (triangleSum/(double)samples).ToString("F1") : "unavailable")}");
+                    }
+                }
+                EditorApplication.Exit(0);
+            }
+            catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+            finally
+            {
+                if (target) { target.Release(); Object.Destroy(target); }
+                if (probe) Object.Destroy(probe);
+            }
         }
 
         static async void MeasureCpu()
