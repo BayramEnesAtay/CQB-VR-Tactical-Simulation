@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adb853201a5d4bf4495da48f4de68ea1, type: 3}
+  m_Name: RescueAmbienceProfile
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.RescueAmbienceProfile
+  outdoorClip: {fileID: 8300000, guid: 92b3ce62c487be4488376bd44c8c3fac, type: 3}
+  indoorClip: {fileID: 8300000, guid: 070409b455e8e4041bfad8e69609f5dd, type: 3}
+  outdoorVolume: 0.22
+  indoorVolume: 0.18
+  outdoorBleedWhenIndoors: 0.15
+  crossfadeSeconds: 0.85
+  pollInterval: 0.12
+  priority: 220

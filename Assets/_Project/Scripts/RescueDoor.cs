@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
@@ -10,6 +11,13 @@ public sealed class RescueDoor : MonoBehaviour
     public float seconds = 0.65f;
     public XRSimpleInteractable handle;
     public BoxCollider leaf;
+
+    public event Action<bool> SwingStarted;
+    public event Action<bool> SwingCompleted;
+    public event Action<bool> SwingBlocked;
+
+    public bool IsOpen => _isOpen;
+    public bool IsSwinging => _anim != null;
 
     readonly Collider[] _hits = new Collider[16];
     Quaternion _closed;
@@ -44,7 +52,9 @@ public sealed class RescueDoor : MonoBehaviour
     {
         float origin = _angle;
         float speed = Mathf.Abs(openAngle) / Mathf.Max(0.01f, seconds);
+        bool opening = !_isOpen;
         bool reversing = false;
+        bool moved = false;
         while (!Mathf.Approximately(_angle, target))
         {
             float next = Mathf.MoveTowards(_angle, target, Mathf.Min(4f, speed * Time.deltaTime));
@@ -54,15 +64,25 @@ public sealed class RescueDoor : MonoBehaviour
                 if (reversing) break;
                 reversing = true;
                 target = origin;
+                if (moved) SwingBlocked?.Invoke(opening);
                 yield return null;
                 continue;
+            }
+            if (!moved)
+            {
+                moved = true;
+                SwingStarted?.Invoke(opening);
             }
             _angle = next;
             transform.localRotation = nextLocal;
             yield return null;
         }
-        if (!reversing) _isOpen = !_isOpen;
         _anim = null;
+        if (!reversing && moved)
+        {
+            _isOpen = !_isOpen;
+            SwingCompleted?.Invoke(opening);
+        }
     }
 
     bool OverlapsPlayer(Quaternion nextLocal)

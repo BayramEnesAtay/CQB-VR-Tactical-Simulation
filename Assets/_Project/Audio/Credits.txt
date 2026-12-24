@@ -1,0 +1,255 @@
+================================================================================
+AUDIO ASSET CREDITS & PROVENANCE
+Project: CQB VR Tactical Simulation (Unity)
+================================================================================
+
+--------------------------------------------------------------------------------
+1. DoorLatch.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Doors/DoorLatch.ogg
+Original Pack Filename:   Audio/metalLatch.ogg
+Pack Name:                RPG Audio
+Author:                   Kenney Vleugels (Kenney — https://kenney.nl)
+Official Asset Page:      https://kenney.nl/assets/rpg-audio
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f7270672d617564696f
+License:                  Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "You may use these assets in personal and commercial projects.
+                           Credit (Kenney or www.kenney.nl) would be nice but is not mandatory."
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueDoor latch release/click in RescueEquipment.unity and dynamically refreshed houses.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 48000 Hz, 2 channels (stereo),
+                          0.261 s (12,544 samples), 10,208 bytes.
+
+--------------------------------------------------------------------------------
+2. DoorHinge.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Doors/DoorHinge.ogg
+Original Pack Filename:   Audio/creak1.ogg
+Pack Name:                RPG Audio
+Author:                   Kenney Vleugels (Kenney — https://kenney.nl)
+Official Asset Page:      https://kenney.nl/assets/rpg-audio
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f7270672d617564696f
+License:                  Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "You may use these assets in personal and commercial projects.
+                           Credit (Kenney or www.kenney.nl) would be nice but is not mandatory."
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueDoor wooden hinge swing/creak in RescueEquipment.unity and dynamically refreshed houses.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 48000 Hz, 2 channels (stereo),
+                          0.661 s (31,730 samples), 15,761 bytes.
+
+--------------------------------------------------------------------------------
+3. DoorClose.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Doors/DoorClose.ogg
+Original Pack Filename:   Audio/doorClose_4.ogg
+Pack Name:                RPG Audio
+Author:                   Kenney Vleugels (Kenney — https://kenney.nl)
+Official Asset Page:      https://kenney.nl/assets/rpg-audio
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f7270672d617564696f
+License:                  Creative Commons Zero (CC0 1.0 Universal / Public Domain)
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "You may use these assets in personal and commercial projects.
+                           Credit (Kenney or www.kenney.nl) would be nice but is not mandatory."
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueDoor wooden door close/shut in RescueEquipment.unity and dynamically refreshed houses.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 48000 Hz, 2 channels (stereo),
+                          0.603 s (28,962 samples), 16,902 bytes.
+
+
+================================================================================
+PHASE 8C.2 – FOOTSTEP AUDIO
+================================================================================
+
+--------------------------------------------------------------------------------
+4. FootstepIndoor_01.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Indoor/FootstepIndoor_01.ogg
+Original Pack Filename:   Audio/footstep_concrete_000.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (indoor hard concrete/interior floor) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.106 s (4,671 samples), 5,808 bytes.
+
+--------------------------------------------------------------------------------
+5. FootstepIndoor_02.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Indoor/FootstepIndoor_02.ogg
+Original Pack Filename:   Audio/footstep_concrete_001.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (indoor hard concrete/interior floor) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.108 s (4,747 samples), 6,308 bytes.
+
+--------------------------------------------------------------------------------
+6. FootstepIndoor_03.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Indoor/FootstepIndoor_03.ogg
+Original Pack Filename:   Audio/footstep_concrete_002.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (indoor hard concrete/interior floor) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.113 s (4,974 samples), 6,255 bytes.
+
+--------------------------------------------------------------------------------
+7. FootstepIndoor_04.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Indoor/FootstepIndoor_04.ogg
+Original Pack Filename:   Audio/footstep_concrete_003.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (indoor hard concrete/interior floor) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.110 s (4,873 samples), 5,805 bytes.
+
+--------------------------------------------------------------------------------
+8. FootstepOutdoor_01.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Outdoor/FootstepOutdoor_01.ogg
+Original Pack Filename:   Audio/footstep_grass_001.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (outdoor grass/terrain surface) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.674 s (29,706 samples), 8,313 bytes.
+
+--------------------------------------------------------------------------------
+9. FootstepOutdoor_02.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Outdoor/FootstepOutdoor_02.ogg
+Original Pack Filename:   Audio/footstep_grass_002.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (outdoor grass/terrain surface) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.692 s (30,537 samples), 8,278 bytes.
+
+--------------------------------------------------------------------------------
+10. FootstepOutdoor_03.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Outdoor/FootstepOutdoor_03.ogg
+Original Pack Filename:   Audio/footstep_grass_003.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (outdoor grass/terrain surface) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.669 s (29,517 samples), 8,129 bytes.
+
+--------------------------------------------------------------------------------
+11. FootstepOutdoor_04.ogg
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Footsteps/Outdoor/FootstepOutdoor_04.ogg
+Original Pack Filename:   Audio/footstep_grass_004.ogg
+Pack Name:                Impact Sounds (1.0)
+Author:                   Kenney Vleugels — https://kenney.nl
+Official Asset Page:      https://kenney.nl/assets/impact-sounds
+Download Endpoint:        https://kenney.nl/download-link/6173736574732f696d706163742d736f756e6473
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Pack License.txt Summary: "This content is free to use in personal, educational and commercial projects.
+                           Support us by crediting Kenney or www.kenney.nl (this is not mandatory)"
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Kenney credited here by courtesy.
+Usage:                    RescueFootstepAudio (outdoor grass/terrain surface) for player, hostage, and enemies in RescueEquipment.unity.
+Format / Specs:           Ogg Vorbis (original unmodified copy), 44100 Hz, 2 channels (stereo),
+                          0.590 s (26,029 samples), 7,800 bytes.
+
+
+
+================================================================================
+PHASE 8C.3 – ROOM AMBIENCE AUDIO
+================================================================================
+
+--------------------------------------------------------------------------------
+12. AmbienceOutdoor.wav
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Ambience/AmbienceOutdoor.wav
+Original Title / File:    R22-15-Noisy Dull Wind.wav
+Collection Name:          Red Library: Nature Wind
+Author / Source Archive:  USC Cinema / Sunset Editorial Collection (Red Library, via Internet Archive)
+Official Source Page:     https://archive.org/details/Red_Library_Nature_Wind
+Direct Source URL:        https://archive.org/download/Red_Library_Nature_Wind/R22-15-Noisy%20Dull%20Wind.wav
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); source archive credited here by courtesy.
+Edit Performed:           Decoded from 48000 Hz 24-bit mono WAV to 44100 Hz 16-bit mono PCM WAV;
+                          removed DC offset and applied 2nd-order 25 Hz Butterworth high-pass filter;
+                          trimmed steady segment 8.00 s – 23.50 s (15.50 s) into a seamless 14.000 s loop
+                          using a 1.50 s equal-power (sin/cos) splice crossfade;
+                          peak-normalized to -14.00 dBFS (measured RMS -28.37 dBFS).
+Usage:                    RescueRoomAmbience (outdoor open-air ambient loop) in RescueEquipment.unity.
+Format / Specs:           PCM WAV (16-bit signed), 44100 Hz, 1 channel (mono),
+                          14.000 s (617,400 samples), 1,234,844 bytes.
+
+--------------------------------------------------------------------------------
+13. AmbienceIndoor.wav
+--------------------------------------------------------------------------------
+Project Path:             Assets/_Project/Audio/Ambience/AmbienceIndoor.wav
+Original Title / File:    AMBIENCES/ROOM TONE/AMBRoom-Samsung Galaxy Smartphone, CU_Tone, Faint Fan Running_The Designer's Choice_GNRL2.wav
+Collection Name:          The Designer's Choice UCS Collection - AMBIENCES
+Author:                   Nicholas A. Judy
+Official Source Page:     https://archive.org/details/Designers-Choice-Collection-Ambiences
+Direct Source URL:        https://archive.org/download/Designers-Choice-Collection-Ambiences/AMBIENCES/ROOM%20TONE/AMBRoom-Samsung%20Galaxy%20Smartphone%2C%20CU_Tone%2C%20Faint%20Fan%20Running_The%20Designer%27s%20Choice_GNRL2.wav
+License:                  CC0 1.0 Universal / Public Domain
+                          https://creativecommons.org/publicdomain/zero/1.0/
+Attribution Requirement:  None legally required (CC0 1.0 Public Domain); Nicholas A. Judy credited here by courtesy.
+Edit Performed:           Downmixed from 44100 Hz 16-bit stereo WAV to 44100 Hz 16-bit mono PCM WAV;
+                          removed DC offset and applied 2nd-order 25 Hz Butterworth high-pass filter;
+                          trimmed steady segment 50.50 s – 66.00 s (15.50 s) into a seamless 14.000 s loop
+                          using a 1.50 s equal-power (sin/cos) splice crossfade;
+                          peak-normalized to -24.00 dBFS (measured RMS -38.44 dBFS) for natural quietness contrast vs outdoor ambience.
+Usage:                    RescueRoomAmbience (indoor enclosed room-tone ambient loop) in RescueEquipment.unity.
+Format / Specs:           PCM WAV (16-bit signed), 44100 Hz, 1 channel (mono),
+                          14.000 s (617,400 samples), 1,234,844 bytes.

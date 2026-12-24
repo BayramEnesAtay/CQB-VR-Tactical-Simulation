@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6bff1b66834c08b458fdb2057941c2ef, type: 3}
+  m_Name: RescueDoorAudioProfile
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.RescueDoorAudioProfile
+  latchClip: {fileID: 8300000, guid: f2b62c0d2f9f6a741be07b36be5694c0, type: 3}
+  hingeClip: {fileID: 8300000, guid: bad21a511d988bf4c889037e94b60ee5, type: 3}
+  closeClip: {fileID: 8300000, guid: ebacf9291bc67cd4c97683bf16fc3eac, type: 3}
+  latchVolume: 0.75
+  hingeVolume: 0.55
+  closeVolume: 0.85
+  minDistance: 0.8
+  maxDistance: 14
+  priority: 160

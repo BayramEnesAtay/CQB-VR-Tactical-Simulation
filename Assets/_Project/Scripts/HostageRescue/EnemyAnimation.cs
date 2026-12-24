@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Unity.Profiling;
 
@@ -8,6 +9,7 @@ namespace CQB.Rescue
         static readonly ProfilerMarker PoseMarker = new("CQB.Rescue.Enemy.Pose");
         static readonly int WalkRate = Animator.StringToHash("WalkRate");
         static readonly int Aim = Animator.StringToHash("Aim");
+        static readonly int Walk = Animator.StringToHash("Walk");
         Animator model;
         [SerializeField] Transform weaponVisual;
         [SerializeField, Min(0.01f)] float recoilSeconds = 0.12f;
@@ -23,6 +25,12 @@ namespace CQB.Rescue
         Vector3 aimPosition;
         bool hasAimPosition;
         float walkRate = 1f;
+        bool walking;
+        Vector3 lastWalkPosition;
+        bool hasLastWalkPosition;
+
+        public event Action<float> PlanarMoved;
+        public event Action MotionStopped;
 
         void Awake()
         {
@@ -49,6 +57,22 @@ namespace CQB.Rescue
             }
             model.CrossFadeInFixedTime(next, 0.18f);
             current = next;
+
+            bool nextWalking = next == Walk;
+            if (nextWalking && !walking)
+            {
+                walking = true;
+                lastWalkPosition = transform.position;
+                hasLastWalkPosition = true;
+                enabled = true;
+            }
+            else if (!nextWalking && walking)
+            {
+                walking = false;
+                hasLastWalkPosition = false;
+                MotionStopped?.Invoke();
+                enabled = turning || recoilRemaining > 0f || hasAimPosition;
+            }
         }
 
         public void ShowLocomotion(float speed, float interval)
@@ -72,13 +96,13 @@ namespace CQB.Rescue
             if (direction.sqrMagnitude < 0.01f) return;
             facing = Quaternion.LookRotation(direction);
             turning = Quaternion.Angle(transform.rotation, facing) > 0.5f;
-            enabled = turning || recoilRemaining > 0f || hasAimPosition;
+            enabled = turning || recoilRemaining > 0f || hasAimPosition || walking;
         }
 
         public void StopFacing()
         {
             turning = false;
-            enabled = recoilRemaining > 0f || hasAimPosition;
+            enabled = recoilRemaining > 0f || hasAimPosition || walking;
         }
 
         public void PlayShot()
@@ -100,7 +124,7 @@ namespace CQB.Rescue
                 hasAimPosition = false;
                 current = 0;
             }
-            enabled = turning;
+            enabled = turning || hasAimPosition || walking;
         }
 
         public void ResetPose()
@@ -108,9 +132,27 @@ namespace CQB.Rescue
             StopShot();
             StopFacing();
             current = 0;
+            if (walking)
+            {
+                walking = false;
+                hasLastWalkPosition = false;
+                MotionStopped?.Invoke();
+            }
+            enabled = false;
         }
 
-        // Enabled during a turn, the combat aiming pose, or weapon recoil.
+        void OnDisable()
+        {
+            if (walking)
+            {
+                walking = false;
+                hasLastWalkPosition = false;
+                current = 0;
+                MotionStopped?.Invoke();
+            }
+        }
+
+        // Enabled during a turn, the combat aiming pose, weapon recoil, or walking.
         void LateUpdate()
         {
             using var profiler = PoseMarker.Auto();
@@ -137,7 +179,27 @@ namespace CQB.Rescue
                 recoilRemaining = Mathf.Max(0f, recoilRemaining - Time.deltaTime);
                 weaponVisual.localRotation = weaponRest * Quaternion.Euler(-recoilAngle * recoilRemaining / recoilSeconds, 0f, 0f);
             }
-            enabled = turning || recoilRemaining > 0f || hasAimPosition;
+            if (walking)
+            {
+                Vector3 position = transform.position;
+                if (!hasLastWalkPosition)
+                {
+                    lastWalkPosition = position;
+                    hasLastWalkPosition = true;
+                }
+                else
+                {
+                    Vector3 delta = position - lastWalkPosition;
+                    delta.y = 0f;
+                    float dist = delta.magnitude;
+                    lastWalkPosition = position;
+                    if (dist > 1.5f)
+                        MotionStopped?.Invoke();
+                    else if (dist > 0.0001f)
+                        PlanarMoved?.Invoke(dist);
+                }
+            }
+            enabled = turning || recoilRemaining > 0f || hasAimPosition || walking;
         }
     }
 }

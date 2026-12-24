@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Animations.Rigging;
 using UnityEngine.InputSystem.XR;
@@ -47,13 +48,28 @@ public class VRAvatarController : MonoBehaviour
     private Vector3 previousPosition;
     private float phase;
     private float lastStartRate = 1f;
+    private bool wasMoving;
+
+    public event Action<float> PlanarMoved;
+    public event Action MotionStopped;
 
     private void OnEnable()
     {
         motionSource = null;
+        wasMoving = false;
         injuryState = characterController ? characterController.GetComponent<CQB.Rescue.Health>() : GetComponentInParent<CQB.Rescue.Health>();
         leftDriver = BindArm(leftArm);
         rightDriver = BindArm(rightArm);
+    }
+
+    private void OnDisable()
+    {
+        motionSource = null;
+        if (wasMoving)
+        {
+            wasMoving = false;
+            MotionStopped?.Invoke();
+        }
     }
 
     private static TrackedPoseDriver BindArm(TwoBoneIKConstraint arm)
@@ -168,12 +184,37 @@ public class VRAvatarController : MonoBehaviour
         Vector3 delta = position - previousPosition;
         previousPosition = position;
         delta.y = 0f;
-        if (dt > 0f) UpdateWalk(delta.magnitude / dt, dt);
+        float planarDistance = delta.magnitude;
+        if (dt > 0f)
+        {
+            if (planarDistance > 1.5f)
+            {
+                UpdateWalk(0f, dt);
+                if (wasMoving)
+                {
+                    wasMoving = false;
+                    MotionStopped?.Invoke();
+                }
+                return;
+            }
+
+            bool moving = UpdateWalk(planarDistance / dt, dt);
+            if (moving && planarDistance > 0.0001f)
+            {
+                wasMoving = true;
+                PlanarMoved?.Invoke(planarDistance);
+            }
+            else if (!moving && wasMoving)
+            {
+                wasMoving = false;
+                MotionStopped?.Invoke();
+            }
+        }
     }
 
-    private void UpdateWalk(float speed, float dt)
+    private bool UpdateWalk(float speed, float dt)
     {
-        if (!animator.isInitialized) return;
+        if (!animator.isInitialized) return false;
         int pose = (animator.IsInTransition(0)
             ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0)).fullPathHash;
         bool moving = speed > (pose == Walking || pose == Starting ? 0.04f : 0.1f);
@@ -195,5 +236,6 @@ public class VRAvatarController : MonoBehaviour
             animator.CrossFade(Walking, blendSeconds / StartLength, 0, LoopEntryPhase);
         else if (pose == Stopping && phase <= 0f)
             animator.CrossFadeInFixedTime(Idle, blendSeconds, 0);
+        return moving;
     }
 }

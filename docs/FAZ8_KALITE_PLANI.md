@@ -1,6 +1,6 @@
 # Faz 8 – Dinamik evlerde görsel kalite ve performans
 
-Başlangıç sürümü `e4250e4`. Dal `dev/hostage-rescue`. Sahne `Assets/_Project/Scenes/RescueEquipment.unity`. 8A ve 8B editörde tamamlandı. **Gravity için sıradaki iş 8C.1 kapı sesleri.** Quest 2 cihaz testlerini proje sahibi yapacak.
+Başlangıç sürümü `e4250e4`, 8C–8D taban commit'i `515b1ab5` (yerel 8C–8D değişiklikleri henüz commit/push edilmedi). Dal `dev/hostage-rescue`. Sahne `Assets/_Project/Scenes/RescueEquipment.unity`, Unity `6000.3.11f1`. 8A, 8B, 8C ve 8D editör doğrulamaları tamamlandı. **Fiziksel Quest 2 cihaz kabulü açık**; cihaz testlerini proje sahibi yapacak.
 
 ## Gravity ile devam
 
@@ -39,25 +39,26 @@ Neon içbükey oda merkezi ve sol el IK kodunu, Hydrogen tekrar üretim ve ış�
 
 ## 8C – Sesler
 
-**Durum:** Plan hazır, uygulama bekliyor. Önce kapı ve ayak sesleri. Oda ortamı bunların ardından gelir.
+**Durum:** 8C.1, 8C.2 ve 8C.3 Unity `6000.3.11f1` Editör / Play Mode'da tamamlandı ve doğrulandı. Tüm kaynak ve lisans kayıtları `Assets/_Project/Audio/Credits.txt` dosyasındadır. Fiziksel Quest 2 ses kabulü açık.
 
 ### 8C.1 – Kapı hareketi
 
-- Mevcut ses envanterinde silah ve arayüz klipleri var. Kapı, ayak sesi ve ortam için uygun klipleri seç. Kaynak, lisans, atıf ve kullanım bilgisini kaydet. Kısa efektlerde mono klipler ve paylaşılan referanslar kullan.
-- `RescueDoor.Swing` içinde hareketin gerçekten başladığı, tamamlandığı ve engelle geri döndüğü anları olay olarak aktar. Kapı kanadında konumsal ses kullan. Hareket engellenince kapanma sesi çalma. Tekrarlanan XR seçimleri üst üste ses başlatmasın.
-- `RescueHouseBuilder.CreateDoor` mevcut kapıyı kopyalıyor. Yeni kapıların da aynı ses ayarlarını alacağını doğrula. Mevcut 11 kapıyı, ardından yenilenmiş tek kapılı evi kontrol et.
+- **Varlıklar ve içe aktarma:** Kenney RPG Audio kaynaklı 3 CC0 1.0 klibi (`Assets/_Project/Audio/Doors/DoorLatch.ogg` = `metalLatch.ogg` 0,261 s, `DoorHinge.ogg` = `creak1.ogg` 0,661 s, `DoorClose.ogg` = `doorClose_4.ogg` 0,603 s). Mono (`forceToMono`), `DecompressOnLoad`, Vorbis 0.7, Android geçersiz kılma `22050 Hz`.
+- **Uygulama:** `RescueDoor` olayları (`SwingStarted`, `SwingCompleted`, `SwingBlocked`), `RescueDoorAudioProfile.asset` (öncelik `160`), `RescueDoorAudio` (olay tabanlı, `Update()` yok, kapı kanadı `leaf` üzerinde konumsal `AudioSource`, `spatialBlend=1.0`, `dopplerLevel=0`), `RescueDoorAudioSetup` (`Tools → CQB VR → Kapı seslerini hazırla`). `RescueEquipment.unity` içindeki 11 mevcut kapıya bağlandı ve `RescueHouseBuilder.CreateDoor` tarafından otomatik kopyalanıyor.
+- **Doğrulama (`ValidateRescueDoorAudio.Run`):** **PASS** — `11/11` kapı, paylaşılan klipler, mono, 3B; tekrarlanan XR seçim spam'i engellendi, engelle geri dönüşte `closeCount=0`, tam kapanmada `closeCount=1`, `activeDoorSourcesAtRest=0`, `speakerMode=Stereo`, `weaponsChecked=4`, Editör GC 15 boş kare ort. `568,5 B`, tepe `584 B`.
 
 ### 8C.2 – Ayak sesleri
 
-- Oyuncu için `VRAvatarController`, rehine için `HostageNavigation`, düşman için `EnemyNavigation` ve `EnemyAnimation` hareket durumlarını incele. Adımı animasyon fazı veya kat edilen yatay mesafeyle eşleştir. Baş hareketi, yerinde dönüş, çömelme ve bekleme tek başına ayak sesi üretmesin.
-- Zemini mevcut collider ve malzemeden ayırt et. İç zemin ve dış yol için en az iki farklı ses grubu hedefle. Kısa sesleri tekrar kullan. NPC devre dışı kaldığında ve sahne yenilendiğinde eski sesleri durdur.
-- `WeaponAudio` mevcut ses havuzunu yönetiyor. Silah ve adım seslerinin birbirini kesmediğini doğrula. `WeaponProjectileFlight` üzerinden gelen oyun içi algılama olaylarını ses oynatımından bağımsız tut.
+- **Varlıklar ve içe aktarma:** Kenney Impact Sounds kaynaklı 8 CC0 1.0 klibi (`Assets/_Project/Audio/Footsteps/Indoor/FootstepIndoor_01..04.ogg` = `footstep_concrete_000..003.ogg` ~0,11 s; `Outdoor/FootstepOutdoor_01..04.ogg` = `footstep_grass_001..004.ogg` ~0,59–0,69 s). Mono, `DecompressOnLoad`, Vorbis 0.7, Android `22050 Hz`.
+- **Uygulama:** `VRAvatarController`, `HostageNavigation` ve `EnemyAnimation` içine `1,5 m` ışınlanma korumalı `PlanarMoved` / `MotionStopped` olayları eklendi (`SampleMotion` / `UpdateArm` imzaları korundu, `UnityEngine.Random` kullanılmadı). `RescueFootstepAudioProfile.asset` (`strideMeters=0.68`, öncelik `180`), `RescueFootstepAudio` (olay tabanlı, statik `RaycastHit[4]` + `SurfaceCache`, xorshift32, 0 B kararlı durum GC), `RescueFootstepAudioSetup` (`Tools → CQB VR → Ayak seslerini hazırla`). `Hostage.prefab`, `ScenarioNpc.prefab` ve oyuncu `VRAvatarController` (sahnede toplam 4 aktör) bağlandı.
+- **Doğrulama (`ValidateRescueFootsteps.Run`):** **PASS** — `4/4` aktör, paylaşılan profil, 4 iç + 4 dış mono klip, öncelik sırası `weapon < door < footstep`; bekleme/baş hareketi/dönüş/çömelme `0` adım, `outdoorSteps=2`, `indoorSteps=2`, `enemySteps=1`, `weaponCoexist=True`, `perceptionIsolated=True`.
 
 ### 8C.3 – Oda ortamı ve kabul
 
-- Oda poligonlarından mevcut odayı belirle. İç ve dış ortam arasında yumuşak geçiş yap. Aynı anda en fazla iki ortam kaynağıyla başla. Her odaya sürekli çalışan ayrı bir kaynak ekleme.
-- Editör testi tek ve çift NPC, kapalı/açık kapı, engellenen kapı, takip/bekle, tahliye, aynı/yeni senaryo ve sahne yenilemesini kapsamalı. Ses kaynağı sayısı ve aynı anda çalan ses sayısını kaydet. Kararlı durumda yeni tahsis ve tekrar eden abonelikleri kontrol et.
-- Quest 2 kontrolünde proje sahibi ses yönü, uzaklık, anlaşılabilirlik, gecikme ve ses kesilmesini doğrular. Editör ölçümlerini cihaz kabulünden ayrı raporla.
+- **Varlıklar ve içe aktarma:** 2 adet kesintisiz 14,0 s mono CC0 1.0 döngü (1,5 s eşit güç geçişi, müzik/konuşma yok): `Assets/_Project/Audio/Ambience/AmbienceOutdoor.wav` (*Red Library: Nature Wind*, `R22-15-Noisy Dull Wind.wav`, tepe `-14 dBFS`) ve `AmbienceIndoor.wav` (*The Designer's Choice UCS Collection - AMBIENCES*, Nicholas A. Judy, oda tonu, tepe `-24 dBFS`). Mono, `CompressedInMemory`, Vorbis 0.65, Android `22050 Hz`.
+- **Uygulama:** `RescueAmbienceProfile.asset` (öncelik `220` → `silah 128 < kapı 160 < ayak 180 < ortam 220`), `RescueRoomAmbience` (en fazla 2 ortam kaynağı `OutdoorAmbience` / `IndoorAmbience`, `FloorPlanGenerator` kaynaklı önbelleklenmiş iç oda poligonları, `SceneTargetProvider` oyuncu konumu, `0,12 s` yoklama, `0,85 s` geçiş, sessiz kaynağı duraklatır), `RescueAmbienceSetup` (`Tools → CQB VR → Oda ortam seslerini hazırla`), yenileme ve geri almada `RescueHouseBuilder` yeniden bağlaması.
+- **Doğrulama:** `RescueAmbienceSetup.Run` **PASS** (`2` mono klip, `2` ortam kaynağı, `10` iç oda önbelleklendi). `ValidateRescueAudioAcceptance.Run` **PASS** (`singleNpc=True`, `doubleNpc=True`, `twoNpcSeed=1`, `doors=OK`, `blockedDoor=OK`, `hostageFlow=OK`, `ambienceCrossfade=OK` — `room-0002` iç `blend=1.0` `activeAmbient=2`, dış `blend=0.0` `activeAmbient=1`, `sameAndNewReload=OK`, `duplicateSubs=0`, `totalAudioSources=76`, `activeNonAmbientAtRest=0`, Editör GC 15 boş kare ort. `591,2 B`, tepe `640 B`).
+- **Quest 2 kabulü (açık):** Proje sahibi cihazda ses yönü, uzaklık, anlaşılabilirlik, gecikme ve ses kesilmesini doğrular. Editör ölçümleri cihaz kabulünden ayrı raporlanır.
 
 ## 8D – Oynanış ve performans
 
@@ -65,6 +66,29 @@ Neon içbükey oda merkezi ve sol el IK kodunu, Hydrogen tekrar üretim ve ış�
 2. `CQB.Editor.AuditRescueRendering.RunVisual` ile grafik cihazı açıkken sabit kamera karşılaştırması yap. `-nographics` yalnızca grafik gerektirmeyen kontrollerde kullanılır. `ProfileRescueNpc` ile tek ve iki NPC maliyetini karşılaştır. Başlangıç hedefi iki NPC için AI/NavMesh toplamı 2 ms altında ve kararlı AI işinde 0 B GC.
 3. Proje sahibi Quest 2'de aynı senaryo numarasıyla 60 saniyelik rotayı tek ve iki NPC için tekrarlar. Hedef 72 Hz ve 13,89 ms kare bütçesi. CPU/GPU sürelerini, düşen kareleri, bellek kullanımını ve ses maliyetini kaydet. Kapı geçişi, takip, bekle, yürüyerek tahliye, VR görev raporu ve iki yeniden oynama düğmesini doğrula.
 4. Sonuçları sahne, cihaz, senaryo numarası ve commit ile birlikte devir rehberine işle. Cihaz sonuçları gelene kadar Faz 8 kabulü açık kalır.
+
+### 8D editör doğrulama ve ölçüm sonuçları
+
+Unity `6000.3.11f1` Editör / Play Mode koşuları (`515b1ab5` tabanı, yerel 8C–8D değişiklikleri, `Assets/_Project/Scenes/RescueEquipment.unity`):
+
+- **Regresyon testleri (tümü PASS):**
+  - `ValidateHouseRefresh.Run`: 10 oda / 11 kapı yenileme + geri alma + 1 oda / 1 kapı alternatif plan; aydınlatma, kapı sesleri ve oda ortamı doğrulandı.
+  - `ValidateHouseLighting.Run`: `saved and reopened maps=1 probes=65 size=512`, geçici `LightTest_*` temizlendi.
+  - `ValidateNpcGrip.Run`: `Aim` `0,036/0,030 m`, `Walk` `0,036/0,017 m`, `Idle` `0,036/0,544 m`.
+  - `ValidateRescueCombat.Run`: `RESCUE COMBAT PASS`.
+  - `ValidateRescueDoors.Run`: `11/11` açılış, `11/11` doğrudan rota, `NPC retry: True`, iki NPC ayrı işaret noktalarına ulaştı.
+  - `ValidateScenarioLayout.Run`, `ValidateMission.Run`, `ValidateAvatarCrouch.Run` (`ValidateAvatarWalk.Run` dahil): **PASS**.
+- **Görsel render ölçümü (`AuditRescueRendering.RunVisual`, 60 örnek — PASS):**
+  - `scene` (1 ve 2 NPC): `drawCalls=71`, `setPass=12`, `triangles=106.260`, `submitMeanMs=1,349 / 1,221`
+  - `interior-combat` (1 NPC): `drawCalls=73`, `setPass=20`, `triangles=258.871`, `submitMeanMs=0,710`
+  - `interior-combat` (2 NPC): `drawCalls=75`, `setPass=21`, `triangles=305.533`, `submitMeanMs=0,621`
+  - `character-preview` (1 / 2 NPC): `drawCalls=2 / 4`, `setPass=2`, `triangles=46.662 / 93.324`
+- **NPC AI profili (`ProfileRescueNpc.Run` — PASS):** Tüm 1 NPC ve 2 NPC fazlarında (`idle`, `walk`, `blocked`, `synthetic-cue`) **`GCBytes=0`**:
+  - `n=2 idle`: yönetilen tepe `0,0215 ms`, motor ort. `0,037 ms` / tepe `0,226 ms`
+  - `n=2 walk`: yönetilen tepe `0,0822 ms`, eşli tepe `0,0822 ms`, motor ort. `0,053 ms` / tepe `0,250 ms` (`< 2 ms` hedefinin altında)
+  - `n=2 blocked`: yönetilen tepe `0,0594 ms`, motor ort. `0,039 ms` / tepe `0,204 ms`
+  - `n=2 synthetic-cue`: yönetilen tepe `0,0237 ms`, motor ort. `0,039 ms` / tepe `0,194 ms`
+- **Fiziksel Quest 2 cihaz kabulü:** **AÇIK** — proje sahibi tarafından gerçek cihazda test edilecek (72 Hz / 13,89 ms kare bütçesi, 1 ve 2 NPC ile 60 sn rota, ses yönü/uzaklığı/kesilme, XR etkileşimleri, görev raporu ve iki yeniden oynama düğmesi). Yukarıdaki değerler editör ölçümleridir; cihaz sonucu değildir.
 
 ## Faz 8 sonrası
 

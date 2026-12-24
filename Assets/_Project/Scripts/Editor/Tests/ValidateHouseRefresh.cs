@@ -29,6 +29,8 @@ namespace CQB.Editor
             var source = original.sceneJson;
             var surface = Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>();
             var originalNav = surface.navMeshData;
+            var originalDoorProfile = Object.FindObjectsByType<Rescue.RescueDoorAudio>(FindObjectsSortMode.None).First().profile;
+            if (originalDoorProfile == null) throw new Exception("Original RescueDoorAudioProfile missing");
             var draft = JsonUtility.FromJson<FloorPlanScene>(source.text);
             var invalid = JsonUtility.FromJson<FloorPlanScene>(source.text);
             invalid.openings.First(o => o.kind == "door").width = 0.5f;
@@ -53,11 +55,16 @@ namespace CQB.Editor
             foreach (var d in Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None))
                 if (!d.handle || !d.leaf || !d.leaf.GetComponent<UnityEngine.AI.NavMeshObstacle>())
                     throw new Exception("Door bindings missing " + d.name);
+            CheckDoorAudio(11, originalDoorProfile);
+            CheckRoomAmbience(generated, 5);
             Debug.Log("HOUSE PASS door bindings, saved corrections and bounded layout");
             var asset = AssetDatabase.GetAssetPath(surface.navMeshData);
             Undo.PerformUndo();
             if (Object.FindFirstObjectByType<FloorPlanGenerator>().sceneJson != source || surface.navMeshData != originalNav)
                 throw new Exception("Undo failed");
+            var restoredAmbience = Object.FindFirstObjectByType<Rescue.RescueRoomAmbience>(FindObjectsInactive.Include);
+            if (!restoredAmbience || restoredAmbience.floorPlan != original)
+                throw new Exception("Undo failed to restore RescueRoomAmbience.floorPlan");
             if (asset.StartsWith("Assets/_Project/HostageRescue/GeneratedHouseNav")) AssetDatabase.DeleteAsset(asset);
             Debug.Log("HOUSE PASS undo");
             RescueHouseBuilder.Apply(source, draft, "entrance");
@@ -69,7 +76,71 @@ namespace CQB.Editor
                 throw new Exception("Undo retained generated lights");
             if (asset.StartsWith("Assets/_Project/HostageRescue/GeneratedHouseNav")) AssetDatabase.DeleteAsset(asset);
             Debug.Log("LIGHTING PASS repeat and undo");
-            RunAlternatePlanAndRollback();
+            RunAlternatePlanAndRollback(originalDoorProfile);
+        }
+
+        static void CheckDoorAudio(int expectedDoors, Rescue.RescueDoorAudioProfile expectedProfile)
+        {
+            var doors = Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None);
+            if (doors.Length != expectedDoors)
+                throw new Exception($"Expected {expectedDoors} RescueDoor instances for audio check, found {doors.Length}");
+
+            Rescue.RescueDoorAudioProfile sharedProfile = expectedProfile;
+            foreach (var door in doors)
+            {
+                var audio = door.GetComponent<Rescue.RescueDoorAudio>();
+                if (!audio)
+                    throw new Exception("Missing RescueDoorAudio on " + door.name);
+                if (audio.door != door)
+                    throw new Exception("RescueDoorAudio.door mismatch on " + door.name);
+                if (!door.leaf || !audio.source || audio.source.transform != door.leaf.transform)
+                    throw new Exception("RescueDoorAudio.source must be on door.leaf.transform for " + door.name);
+                if (!Mathf.Approximately(audio.source.spatialBlend, 1f) ||
+                    audio.source.playOnAwake ||
+                    audio.source.loop ||
+                    !Mathf.Approximately(audio.source.dopplerLevel, 0f))
+                    throw new Exception("Invalid door AudioSource configuration on " + door.name);
+                if (!audio.profile)
+                    throw new Exception("Missing RescueDoorAudioProfile on " + door.name);
+                if (sharedProfile == null)
+                    sharedProfile = audio.profile;
+                else if (!ReferenceEquals(audio.profile, sharedProfile))
+                    throw new Exception("RescueDoorAudioProfile reference mismatch on " + door.name);
+
+                var profile = audio.profile;
+                if (!profile.latchClip || profile.latchClip.channels != 1 ||
+                    !profile.hingeClip || profile.hingeClip.channels != 1 ||
+                    !profile.closeClip || profile.closeClip.channels != 1)
+                    throw new Exception("Door audio clips must be non-null and mono on " + door.name);
+            }
+
+            string profileName = sharedProfile != null ? sharedProfile.name : "null";
+            Debug.Log($"DOOR AUDIO REFRESH PASS {expectedDoors}/{expectedDoors} doors, shared profile={profileName}");
+        }
+
+        static void CheckRoomAmbience(FloorPlanGenerator expectedGenerator, int minRooms)
+        {
+            var ambiences = Object.FindObjectsByType<Rescue.RescueRoomAmbience>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None);
+            if (ambiences.Length != 1)
+                throw new Exception($"Expected 1 RescueRoomAmbience instance, found {ambiences.Length}");
+
+            var ambience = ambiences[0];
+            if (ambience.floorPlan != expectedGenerator)
+                throw new Exception("RescueRoomAmbience.floorPlan does not match expected FloorPlanGenerator");
+            if (!ambience.outdoorSource || !ambience.indoorSource)
+                throw new Exception("RescueRoomAmbience outdoorSource or indoorSource is null");
+            if (!ambience.profile || !ambience.profile.outdoorClip || !ambience.profile.indoorClip)
+                throw new Exception("RescueRoomAmbience profile or ambient clips are null");
+            if (ambience.profile.outdoorClip.channels != 1 || ambience.profile.indoorClip.channels != 1)
+                throw new Exception("RescueRoomAmbience outdoorClip and indoorClip must both be mono (channels == 1)");
+
+            ambience.RefreshRoomCache();
+            if (ambience.CachedIndoorRoomCount < minRooms)
+                throw new Exception($"Expected at least {minRooms} cached indoor rooms, found {ambience.CachedIndoorRoomCount}");
+
+            Debug.Log($"AMBIENCE REFRESH PASS rooms={ambience.CachedIndoorRoomCount}");
         }
 
         static Vector3[] CheckLighting(FloorPlanGenerator generator)
@@ -89,7 +160,7 @@ namespace CQB.Editor
             return lights.Select(l => l.transform.localPosition).Concat(probes).ToArray();
         }
 
-        static void RunAlternatePlanAndRollback()
+        static void RunAlternatePlanAndRollback(Rescue.RescueDoorAudioProfile originalDoorProfile)
         {
             var original = Object.FindFirstObjectByType<FloorPlanGenerator>();
             var surface = Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>();
@@ -121,6 +192,8 @@ namespace CQB.Editor
                 Debug.Log("HOUSE PASS staged rollback");
                 RescueHouseBuilder.Apply(source, plan, "door-front");
                 CheckLighting(Object.FindFirstObjectByType<FloorPlanGenerator>());
+                CheckDoorAudio(1, originalDoorProfile);
+                CheckRoomAmbience(Object.FindFirstObjectByType<FloorPlanGenerator>(), 1);
                 var asset = AssetDatabase.GetAssetPath(surface.navMeshData);
                 if (Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None).Length != 1 ||
                     Object.FindFirstObjectByType<FloorPlanGenerator>().sceneJson != source)

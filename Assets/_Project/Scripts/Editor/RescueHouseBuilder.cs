@@ -115,6 +115,13 @@ namespace CQB.Editor
                 surface.navMeshData = data;
                 surface.AddData();
                 Replace(old.gameObject, stage);
+                var ambience = roots.Where(o => o != null).SelectMany(o => o.GetComponentsInChildren<RescueRoomAmbience>(true)).FirstOrDefault();
+                if (ambience != null)
+                {
+                    Undo.RecordObject(ambience, "Ortam");
+                    ambience.floorPlan = generator;
+                    EditorUtility.SetDirty(ambience);
+                }
                 Replace(furniture, furnishings);
                 Replace(oldDoors, doorRoot);
                 Replace(oldPoints, pointRoot);

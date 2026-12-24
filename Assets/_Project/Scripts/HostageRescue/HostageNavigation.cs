@@ -32,6 +32,12 @@ namespace CQB.Rescue
         private bool isFollowing;
         private float repathTimer;
         private float doorRecheckTimer;
+        private Vector3 lastStepPosition;
+        private bool hasLastStepPosition;
+        private bool wasStepping;
+
+        public event Action<float> PlanarMoved;
+        public event Action MotionStopped;
 
         private void Awake()
         {
@@ -50,6 +56,8 @@ namespace CQB.Rescue
 
         private void OnEnable()
         {
+            hasLastStepPosition = false;
+            wasStepping = false;
             ConfigureComponents();
 
             if (decision != null)
@@ -68,6 +76,11 @@ namespace CQB.Rescue
         {
             if (decision != null)
                 decision.Changed -= HandleDecisionChanged;
+
+            if (wasStepping)
+                MotionStopped?.Invoke();
+            wasStepping = false;
+            hasLastStepPosition = false;
 
             isFollowing = false;
             StopAgent();
@@ -225,9 +238,6 @@ namespace CQB.Rescue
 
         private void UpdateAnimator(float deltaTime)
         {
-            if (animator == null)
-                return;
-
             float speed = 0f;
             if (agent != null && agent.enabled && agent.isOnNavMesh)
             {
@@ -237,8 +247,48 @@ namespace CQB.Rescue
                     speed = Mathf.Sqrt(planarSqr);
             }
 
-            animator.SetFloat(SpeedHash, speed, speedDampTime, deltaTime);
-            animator.SetFloat(WalkRateHash, Mathf.Clamp(speed / 1.35f, 0.25f, 1.35f), speedDampTime, deltaTime);
+            if (animator != null)
+            {
+                animator.SetFloat(SpeedHash, speed, speedDampTime, deltaTime);
+                animator.SetFloat(WalkRateHash, Mathf.Clamp(speed / 1.35f, 0.25f, 1.35f), speedDampTime, deltaTime);
+            }
+
+            Vector3 currentPosition = transform.position;
+            float dist = 0f;
+            if (!hasLastStepPosition)
+            {
+                lastStepPosition = currentPosition;
+                hasLastStepPosition = true;
+            }
+            else
+            {
+                Vector3 delta = currentPosition - lastStepPosition;
+                delta.y = 0f;
+                dist = delta.magnitude;
+                lastStepPosition = currentPosition;
+            }
+
+            bool canStep = isFollowing && (posture == null || posture.CanMove) && agent != null && agent.enabled && agent.isOnNavMesh && speed > 0.08f;
+            if (dist > 1.5f)
+            {
+                if (wasStepping)
+                {
+                    wasStepping = false;
+                    MotionStopped?.Invoke();
+                }
+                return;
+            }
+
+            if (canStep && dist > 0.0001f)
+            {
+                wasStepping = true;
+                PlanarMoved?.Invoke(dist);
+            }
+            else if (!canStep && wasStepping)
+            {
+                wasStepping = false;
+                MotionStopped?.Invoke();
+            }
         }
     }
 }
