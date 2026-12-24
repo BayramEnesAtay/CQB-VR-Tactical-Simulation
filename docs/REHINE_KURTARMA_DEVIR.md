@@ -181,6 +181,8 @@ ValidateRescueCombat, ValidateRescueNpc, ValidateRescueDoors (11/11), ValidateEn
 
 ## Faz 7 — Senaryo çeşitliliği
 
+[Güncel durum, 7C devriye testi ve açık kabul adımları](FAZ7_DURUM_VE_DEVIR.md)
+
 RescueEquipment açılışında **000000** önceki tek NPC düzenini korur. Ekipman istasyonundaki ScenarioLayout bileşeninin Initial Seed alanına 1–999999 arasında bir numara girilebilir. Raporun **Aynı Senaryoyu Tekrarla** seçeneği son numarayı, **Yeni Senaryo** ise farklı bir yerleşimi yükler. Görev puanı ve yaralanmalar sıfırlanır. Tekrar garantisi aynı sahne, aynı sıralı nokta listesi ve aynı geçerlilik koşulları için geçerlidir. Hareket ve oyuncu kararları kayıtlı oynatılmaz.
 
 Hierarchy içindeki **Scenario Points** altında H1–H5 rehine, N1–N7 NPC başlangıcı ve P1–P7 devriye hedefi olarak kullanılır. Inspector içindeki Routes dizisi her başlangıcı kendi devriye hedefiyle eşleştirir. Başlangıç adları rapor kimliği olarak kullanıldığı için benzersiz olmalıdır. Sahnedeki noktaları düzenlemek için mevcut Transform değerlerini değiştirin. RescueLayoutSetup.Build yalnızca ilk kurulum içindir.

@@ -61,6 +61,55 @@ namespace CQB.Editor
             return Object.FindFirstObjectByType<ScenarioLayout>();
         }
 
+        static async Awaitable VerifyPatrol(ScenarioLayout layout, bool dual)
+        {
+            int seed = Enumerable.Range(1, 100).First(i => (layout.Preview(i).Optional != null) == dual);
+            var expected = layout.Preview(seed);
+            string scenePath = layout.gameObject.scene.path;
+            ScenarioLayout.RequestReload(scenePath, seed);
+            var operation = EditorSceneManager.LoadSceneAsyncInPlayMode(scenePath,
+                new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
+            while (!operation.isDone) await Awaitable.NextFrameAsync();
+            await Awaitable.NextFrameAsync();
+            layout = Object.FindFirstObjectByType<ScenarioLayout>();
+            Require(layout.Ready && layout.Current.SamePoints(expected) && layout.optional.gameObject.activeSelf == dual, $"Scene binding seed={seed} dual={dual}");
+            var mission = layout.GetComponent<MissionController>();
+            var hostage = mission.zone.hostage;
+            Require(hostage == Object.FindFirstObjectByType<HostageDecision>() &&
+                Vector3.Distance(hostage.transform.position, layout.hostageStarts.Single(t => t.name == expected.Hostage).position) < 0.35f,
+                "Zone tracks selected hostage");
+            var actors = dual ? new[] { layout.primary, layout.optional } : new[] { layout.primary };
+            var homes = new Vector3[actors.Length];
+            for (int i = 0; i < actors.Length; i++)
+            {
+                var actor = actors[i];
+                actor.GetComponent<EnemyPerception>().SetTargetProvider(null);
+                var route = layout.routes.Single(r => r.start.name == (i == 0 ? expected.Primary : expected.Optional));
+                homes[i] = route.start.position;
+                Require(actor.marker == route.patrol && actor.GetComponent<NavMeshAgent>().isOnNavMesh &&
+                    Vector3.Distance(actor.transform.position, homes[i]) < 0.35f, "Agent begins on selected route " + route.start.name);
+            }
+            foreach (bool returning in new[] { false, true })
+            {
+                foreach (var actor in actors) actor.State.SchedulePatrol(Time.time);
+                double deadline = EditorApplication.timeSinceStartup + 16;
+                for (int i = 0; i < actors.Length; i++)
+                {
+                    var actor = actors[i];
+                    var destination = returning ? homes[i] : actor.marker.position;
+                    while (Vector3.Distance(actor.transform.position, destination) > 0.35f || actor.CurrentAction == EnemyAction.Patrol)
+                    {
+                        if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException($"Seed {seed} actor {i} returning={returning} at {actor.transform.position} expected {destination}");
+                        await Awaitable.NextFrameAsync();
+                    }
+                    actor.State.SchedulePatrol(Time.time + 60f);
+                }
+                Require(true, $"Patrol leg completed actors={actors.Length} return={returning}");
+            }
+            var fresh = await Reload(layout, false);
+            Require(fresh.Current.SamePoints(expected) && fresh.Current.Seed == seed, "Patrol configuration survives replay");
+        }
+
         static async void Check()
         {
             try
@@ -112,6 +161,9 @@ namespace CQB.Editor
                 layout = await Reload(layout, false);
                 Require(saved.Seed == layout.Current.Seed && saved.SamePoints(layout.Current) &&
                     layout.GetComponent<MissionController>().Report.Entries.Count == 0, "Exact replay with empty report");
+                await VerifyPatrol(layout, false);
+                await VerifyPatrol(Object.FindFirstObjectByType<ScenarioLayout>(), true);
+                layout = Object.FindFirstObjectByType<ScenarioLayout>();
                 var firstPoint = layout.hostageStarts[0];
                 var originalPosition = firstPoint.position;
                 firstPoint.position = Vector3.up * 1000f;
