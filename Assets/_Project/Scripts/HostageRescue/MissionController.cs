@@ -23,6 +23,8 @@ namespace CQB.Rescue
         public float Elapsed => State == MissionState.Running ? Time.time - started : elapsed;
         public event Action<MissionState> Finished;
 
+        void Awake() => gameObject.AddComponent<MissionReportPanel>();
+
         void OnEnable()
         {
             hostage = zone.hostage.GetComponent<Health>();

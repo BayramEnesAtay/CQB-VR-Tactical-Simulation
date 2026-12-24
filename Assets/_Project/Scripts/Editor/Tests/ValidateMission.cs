@@ -44,6 +44,10 @@ namespace CQB.Editor
                 foreach (var expected in new[] { MissionState.Success, MissionState.HostageLost, MissionState.PlayerLost })
                 {
                     var mission = Object.FindFirstObjectByType<MissionController>();
+                    var panel = mission.GetComponent<MissionReportPanel>();
+                    Require(panel && !panel.Visible && mission.Report.Entries.Count == 0, "Clean mission before report");
+                    panel.Restart();
+                    Require(!panel.Restarting, "Restart blocked before finish");
                     int results = 0;
                     mission.Finished += _ => results++;
                     var pistol = Object.FindFirstObjectByType<SilahScript>();
@@ -105,8 +109,18 @@ namespace CQB.Editor
                     float stopped = mission.Elapsed;
                     await Awaitable.NextFrameAsync();
                     Require(stopped == mission.Elapsed && results == 1 && report.Entries.Count == count, "Frozen result and timer");
-                    var reload = EditorSceneManager.LoadSceneAsyncInPlayMode(Path, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
-                    while (!reload.isDone) await Awaitable.NextFrameAsync();
+                    Require(panel.Visible && panel.RestartButton.interactable && panel.GetComponentInChildren<Canvas>().renderMode == RenderMode.WorldSpace, "World-space report and restart available");
+                    Require(panel.GetComponentInChildren<UnityEngine.UI.Text>().transform.parent.GetComponentsInChildren<UnityEngine.UI.Text>().Length >= 7, "Report text rows");
+                    panel.RestartButton.onClick.Invoke();
+                    panel.RestartButton.onClick.Invoke();
+                    Require(panel.Restarting && !panel.RestartButton.interactable, "Double restart guarded");
+                    double deadline = EditorApplication.timeSinceStartup + 30;
+                    while (mission || !Object.FindFirstObjectByType<MissionController>())
+                    {
+                        if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("Restart failed");
+                        await Awaitable.NextFrameAsync();
+                    }
+                    await Awaitable.NextFrameAsync();
                 }
                 var fixture = new GameObject("Critical expiry").AddComponent<Health>();
                 var settings = new SerializedObject(fixture);

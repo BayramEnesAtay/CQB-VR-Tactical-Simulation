@@ -39,7 +39,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 4B. Davranış ve animasyon | Editörde tamamlandı | Devriye, gözlem, araştırma, korunma ve hareket yakalama pozları |
 | 4C. Oyun içi çatışma ve hasar | Editörde tamamlandı | NPC oyun silahı, ortak hasar sözleşmesi, oyuncu/rehine/NPC sağlığı ve etkisizleşme |
 | 4D. Kalite ve kabul | Editör doğrulaması tamamlandı | NPC dokuları, silah mesh'i ve masaüstü render ölçümü doğrulandı. APK üretimi ertelendi, fiziksel Quest 2 kabulü açık |
-| 5. Görev yönetimi | 5A–5C editörde doğrulandı | Görev akışı, bölgesel yaralanma, olay kaydı ve puanlama hazır. VR raporu ve geniş regresyon bekliyor |
+| 5. Görev yönetimi | 5A–5D editörde doğrulandı | Görev akışı, yaralanma, puanlama, VR raporu ve yeniden başlatma hazır. 5E geniş regresyon bekliyor |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
@@ -157,4 +157,10 @@ Görev başlarken MissionController.Report açılır. Başlangıç, atış, kabu
 
 Başarılı tahliye 600, yaralanmamış rehine 300, yaralanmamış oyuncu 100 puan getirir. Başarısız görev sıfır puandır. Değerler ekipman istasyonundaki MissionController bileşeninden ayarlanabilir. İsabet oranı oyuncunun NPC yaralanmasına neden olan atışlarının toplam oyuncu atışlarına oranıdır. Atış yoksa sıfır döner. Süre ve isabet oranı bilgilendirme amaçlıdır.
 
-ValidateMission ve ValidateRescueCombat Play Mode koşuları geçti. İki oyuncu atışından bir isabet %50 olarak doğrulandı. VR sonuç paneli ve yeniden başlatma 5D kapsamındadır.
+ValidateMission ve ValidateRescueCombat Play Mode koşuları geçti. İki oyuncu atışından bir isabet %50 olarak doğrulandı.
+
+## Faz 5D — VR sonuç paneli ve yeniden başlatma
+
+MissionController.Finished sonrasında MissionReportPanel, XR kameranın önüne dünya koordinatlarında bir kez yerleşir. Sonuç, puan, dakika ve saniye, atış, isabet, oyuncu ve rehine yaralanmaları ve tahliye durumu görüntülenir. Atış yoksa panel bunu açıkça belirtir.
+
+Yeniden Başlat düğmesi aynı sahneyi asenkron olarak yükler. Yükleme sırasında ikinci seçim engellenir. ValidateMission, başarı ve iki kayıp durumunda paneli ve düğme olayını Play Mode’da doğruladı. Yerel kayıt Logs/phase5-report.log dosyasındadır. Quest 2 üzerinde kontrolcü ışını, yazı okunabilirliği ve dar alanlarda panel görünürlüğü ayrıca kontrol edilecek.
