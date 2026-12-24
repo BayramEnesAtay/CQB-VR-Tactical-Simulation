@@ -269,7 +269,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 43cfd562660855345b64823f335573a2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.Health
-  maximum: 100
+  criticalSeconds: 30
+  legMobility: 0.55
+  armMobility: 0.45
+  armBoundary: 0.28
 --- !u!1001 &849351598096100939
 PrefabInstance:
   m_ObjectHideFlags: 0

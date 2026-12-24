@@ -8,19 +8,18 @@ namespace CQB.Rescue
     public sealed class WeaponDamageSource : MonoBehaviour
     {
         [SerializeField] private Health owner;
-        [SerializeField, Min(0.01f)] private float damage = 25f;
         [SerializeField] private ShotSourceKind sourceKind;
 
+        [SerializeField, Min(0.1f)] float injuredGripResponse = 7f;
+        public float InjuredGripResponse => injuredGripResponse;
         public Health Owner => owner;
-        public float Damage => damage;
         public ShotSourceKind SourceKind => sourceKind;
         public bool CanLaunch => isActiveAndEnabled && owner && owner.isActiveAndEnabled && owner.IsAlive &&
-            owner.gameObject.scene == gameObject.scene && float.IsFinite(damage) && damage > 0f;
+            owner.gameObject.scene == gameObject.scene;
 
-        public void Configure(Health health, float amount, ShotSourceKind kind = ShotSourceKind.Player)
+        public void Configure(Health health, ShotSourceKind kind = ShotSourceKind.Player)
         {
             owner = health;
-            damage = amount;
             sourceKind = kind;
         }
     }

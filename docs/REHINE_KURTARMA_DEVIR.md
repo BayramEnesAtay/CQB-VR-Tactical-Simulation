@@ -39,7 +39,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 4B. Davranış ve animasyon | Editörde tamamlandı | Devriye, gözlem, araştırma, korunma ve hareket yakalama pozları |
 | 4C. Oyun içi çatışma ve hasar | Editörde tamamlandı | NPC oyun silahı, ortak hasar sözleşmesi, oyuncu/rehine/NPC sağlığı ve etkisizleşme |
 | 4D. Kalite ve kabul | Editör doğrulaması tamamlandı | NPC dokuları, silah mesh'i ve masaüstü render ölçümü doğrulandı. APK üretimi ertelendi, fiziksel Quest 2 kabulü açık |
-| 5. Görev yönetimi | Bekliyor | Başarı, başarısızlık, süre, rehinenin sağlığı, olay kaydı ve görev raporu |
+| 5. Görev yönetimi | 5A ve 5B uygulandı | Başlatma, süre, tahliye ve kayıp sonuçları. Olay kaydı, puanlama, VR raporu ve geniş regresyon bekliyor |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
@@ -104,7 +104,7 @@ Faz 4A'da `SceneTargetProvider` XR Origin ve takip edilen kameraya açık refera
 
 Faz 4B'de `EnemyDecision` saf öncelik seçicisi, `EnemyScenarioActor` eylem yaşam döngüsü, `EnemyNavigation` hareket ve `EnemyAnimation` görsel pozları yönetir. `ScenarioNpc.prefab` otomatik davranışları etkin başlatır ve Inspector'da devriye beklemesi, ses hafızası, korunma süresi, araştırma deneme sınırı ve öncelikler ayarlanabilir. NPC başlangıç ve işaret noktası arasında hareket eder; hedef görünürken durup bakar, görünürlük kaybolduğunda geçerli son konumu bir defa araştırır. Ses olayı Duck, Crouch, Recover hareket yakalama kliplerini çalıştırır ve geçerli ses konumunu araştırabilir. NavMeshAgent hızı `WalkRate` animasyon parametresini sürer. Görsel dönüş yalnızca gerektiğinde kare güncellemesi kullanır. Manuel testler `SetAutonomousEnabled(false)` ile aynı hareket/tepki arayüzlerini doğrular.
 
-Faz 4C'de `EnemyCombat` eklendi. `Engage` kararı görünür, canlı ve hasar alabilen hedefe nişan alır ve mevcut mermi havuzunu kullanır. `Health`, `WeaponDamageSource`, `DamageInfo` ve `ShotEvent` NPC, rehine ve oyuncu sağlığını ayrı işler. NPC, kendi ve varsayılan müttefik atış seslerini eleyebilir. Oyun başlangıç ayarları 100 sağlık, NPC için 15, oyuncunun AK74'ü için 30 ve M1911 için 25 hasar değeridir. Bunlar Inspector'dan ayarlanabilir. Sağlığı tükenen oyuncu yeni mermi ateşleyemez; NPC terminal animasyonla durur; rehine `Incapacitated` olduğunda takip ve tahliye edilemez. `Deactivate()` manuel kontrolü eski `Inactive` animasyonuyla kullanılabilir. `RescueCombatSetup.Build` prefab ve sahne bağlantılarının tekrar oluşturulmasını sağlar.
+Faz 4C'de `EnemyCombat` eklendi. `Engage` kararı görünür, canlı ve hasar alabilen hedefe nişan alır ve mevcut mermi havuzunu kullanır. `Health`, `WeaponDamageSource`, `DamageInfo` ve `ShotEvent` NPC, rehine ve oyuncu sağlığını ayrı işler. NPC, kendi ve varsayılan müttefik atış seslerini eleyebilir. Faz 5A–5B ile puan tabanlı can sistemi kaldırıldı. Güncel yaralanma kuralları aşağıdadır. Sağlığı tükenen oyuncu yeni mermi ateşleyemez; NPC terminal animasyonla durur; rehine `Incapacitated` olduğunda takip ve tahliye edilemez. `Deactivate()` manuel kontrolü eski `Inactive` animasyonuyla kullanılabilir. `RescueCombatSetup.Build` prefab ve sahne bağlantılarının tekrar oluşturulmasını sağlar.
 
 ## Test durumu
 
@@ -140,3 +140,13 @@ Model ağırlıkları `Floorplan-App/runtime/weights/`, geçici test çıktılar
 - Yeni sahnedeki doğrudan GUID referansları incelendi. 42 yeni varlık referansı önerilen kapsam içindedir. Dört eksik UI sprite GUID'i orijinal atış poligonundan da geliyor (aynı sekiz sprite referansı). Bunların hangi kontrolcü göstergelerinde kullanıldığını ileride inceleyin. Bu eksikler yeni mobilya, dış çevre veya silah mesh'leriyle ilgili değildir.
 - Unity çalışırken bazı ortak Tirgames materyallerindeki eski `_MainTex` ve `_Color` alanları yeniden serileştirilmiş. Bu değişiklikler mevcut poligonla ortak olduğu için önerilen yeni dosya commit'inden hariç tutulmalı. Önceden mevcut olan kullanıcı sahnesi ve ayar değişiklikleri de ayrı inceleme gerektirir.
 - İlk ortak geliştirme commit'i `2baaa44`. Güncel sahneyle devam etmek için dalın son commit'ini çekin.
+
+## Faz 5A–5B — Görev ve yaralanma durumu
+
+Ekipman istasyonundaki **GÖREVE BAŞLA** düğmesi XR seçiminde süreyi başlatır. Canlı ve takip eden rehinenin tahliyesi başarıdır. Oyuncu veya rehine kaybı başarısızlıktır. Görev sonucu LateUpdate içinde bir kez belirlenir. Aynı karede oyuncu kaybı tahliyeye önceliklidir. Tahliye anında rehine korunur. Görev öncesinde sahne etkileşimleri çalışmaya devam eder.
+
+- Oyun mermisinin çarpma noktası mevcut collider üzerinde yaklaşık bir vücut bölgesine dönüştürülür. Kapsül tabanlı bu yöntem hareketli el ve dirsekleri ayrı ayrı izlemez.
+- Yaralı tarafta avatar kolunun IK ağırlığı azalır, elde tutulan kurtarma silahının hareketi yavaşlar. Silah bırakılınca önceki takip ayarları geri yüklenir. Fiziksel başlık takibi korunur.
+- Tek bacak yaralanmasında sanal hareket hızı başlangıcın %55’ine, iki bacakta yaklaşık %30’una iner. Tekrarlanan uzuv yaralanmaları bir can havuzunu tüketmez.
+- Göğüs ve karın isabeti kritik durum başlatır. Varsayılan 30 saniyelik oyun süresi içinde ikinci gövde isabeti veya sürenin dolması ölüm durumuna geçiş yapar. Baş isabeti doğrudan terminaldir. Bu kurallar oynanış varsayımlarıdır ve tıbbi öngörü sağlamaz.
+- Test girişleri **CQB.Editor.ValidateMission.Run** ve **CQB.Editor.ValidateRescueCombat.Run**. Fiziksel XR düğme erişimi, kol tutuşu ve hareket konforu cihaz kabulünde kontrol edilecek.

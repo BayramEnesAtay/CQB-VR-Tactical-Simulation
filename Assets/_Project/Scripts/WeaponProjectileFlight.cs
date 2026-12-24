@@ -24,7 +24,6 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
         public Transform Weapon;
         public Transform Owner;
         public ShotEvent Shot;
-        public float Damage;
         public Vector3 Origin;
         public Vector3 PreviousPosition;
         public Vector3 Position;
@@ -85,7 +84,6 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
             Weapon = weapon,
             Owner = owner,
             Shot = shot,
-            Damage = damageSource ? damageSource.Damage : 0f,
             Origin = origin,
             PreviousPosition = origin,
             Position = origin,
@@ -115,18 +113,18 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
             Vector3 direction = distance > 0f ? travel / distance : Vector3.zero;
             float segment = Mathf.Min(distance, projectile.RemainingDistance);
             if (segment > 0f && WeaponShotResolver.FindImpact(physics, projectile.Weapon, projectile.Position, direction,
-                    segment, out var impact, projectile.Owner, projectile.Damage > 0f ? projectile.Shot.Scene : null))
+                    segment, out var impact, projectile.Owner, projectile.Shot.Id != 0 ? projectile.Shot.Scene : null))
             {
                 Release(index, projectile.Visual);
                 var body = impact.rigidbody;
                 if (body != null && !body.isKinematic)
                     body.AddForceAtPosition(direction * ImpactImpulse, impact.point, ForceMode.Impulse);
                 Report(projectile, WeaponShotResolver.ResolveTargetImpact(impact, direction));
-                if (projectile.Damage > 0f && impact.collider)
+                if (projectile.Shot.Id != 0 && impact.collider)
                 {
                     var target = impact.collider.GetComponentInParent<IDamageable>();
                     if (target is Component receiver && receiver && receiver.gameObject.scene == projectile.Shot.Scene)
-                        target.ApplyDamage(new DamageInfo(projectile.Shot, receiver.transform, impact.point, projectile.Damage));
+                        target.ApplyDamage(new DamageInfo(projectile.Shot, receiver.transform, impact.point));
                 }
             }
             else if (segment >= projectile.RemainingDistance || projectile.RemainingTime <= 0f)

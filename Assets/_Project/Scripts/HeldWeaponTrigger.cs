@@ -4,12 +4,17 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 public sealed class HeldWeaponTrigger : System.IDisposable
 {
     private readonly XRGrabInteractable grab;
+    private readonly CQB.Rescue.WeaponDamageSource source;
+    private bool modified, positionSmooth, rotationSmooth;
+    private float positionRate, rotationRate, positionTightness, rotationTightness;
     private bool activated;
     private XRNode? hand;
     public HeldWeaponTrigger(XRGrabInteractable grab)
     {
         this.grab = grab;
         if (grab == null) return;
+        source = grab.GetComponent<CQB.Rescue.WeaponDamageSource>();
+        if (source && source.Owner) source.Owner.Damaged += OnInjured;
         grab.activated.AddListener(OnActivated); grab.deactivated.AddListener(OnDeactivated);
         grab.selectEntered.AddListener(OnSelected); grab.selectExited.AddListener(OnReleased);
         UpdateHand();
@@ -29,12 +34,44 @@ public sealed class HeldWeaponTrigger : System.IDisposable
     }
     private void UpdateHand()
     {
+        RestoreGrip();
         hand = null;
         if (grab == null || grab.interactorsSelecting.Count == 0) return;
         string name = grab.interactorsSelecting[0].handedness.ToString();
         if (name == "Left") hand = XRNode.LeftHand;
         else if (name == "Right") hand = XRNode.RightHand;
+        ApplyGrip();
     }
+    private void OnInjured(CQB.Rescue.DamageInfo info) => ApplyGrip();
+
+    private void ApplyGrip()
+    {
+        if (!grab || !hand.HasValue || !source || !source.Owner || modified ||
+            source.Owner.ArmControl(hand == XRNode.LeftHand) >= 1f) return;
+        positionSmooth = grab.smoothPosition;
+        rotationSmooth = grab.smoothRotation;
+        positionRate = grab.smoothPositionAmount;
+        rotationRate = grab.smoothRotationAmount;
+        positionTightness = grab.tightenPosition;
+        rotationTightness = grab.tightenRotation;
+        modified = true;
+        grab.smoothPosition = grab.smoothRotation = true;
+        grab.smoothPositionAmount = grab.smoothRotationAmount = source.InjuredGripResponse;
+        grab.tightenPosition = grab.tightenRotation = 0f;
+    }
+
+    private void RestoreGrip()
+    {
+        if (!modified || !grab) return;
+        grab.smoothPosition = positionSmooth;
+        grab.smoothRotation = rotationSmooth;
+        grab.smoothPositionAmount = positionRate;
+        grab.smoothRotationAmount = rotationRate;
+        grab.tightenPosition = positionTightness;
+        grab.tightenRotation = rotationTightness;
+        modified = false;
+    }
+
     private void OnActivated(ActivateEventArgs args) => activated = true;
     private void OnDeactivated(DeactivateEventArgs args) => activated = false;
     private void OnSelected(SelectEnterEventArgs args) { activated = false; UpdateHand(); }
@@ -43,6 +80,8 @@ public sealed class HeldWeaponTrigger : System.IDisposable
     {
         if (grab == null) return;
         grab.activated.RemoveListener(OnActivated); grab.deactivated.RemoveListener(OnDeactivated);
+        RestoreGrip();
+        if (source && source.Owner) source.Owner.Damaged -= OnInjured;
         grab.selectEntered.RemoveListener(OnSelected); grab.selectExited.RemoveListener(OnReleased);
     }
 }

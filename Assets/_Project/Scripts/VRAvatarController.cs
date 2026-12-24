@@ -51,6 +51,7 @@ public class VRAvatarController : MonoBehaviour
     private void OnEnable()
     {
         motionSource = null;
+        injuryState = characterController ? characterController.GetComponent<CQB.Rescue.Health>() : GetComponentInParent<CQB.Rescue.Health>();
         leftDriver = BindArm(leftArm);
         rightDriver = BindArm(rightArm);
     }
@@ -68,8 +69,11 @@ public class VRAvatarController : MonoBehaviour
         var action = driver && driver.isActiveAndEnabled ? driver.trackingStateInput.action : null;
         bool tracked = action != null && action.enabled &&
             (action.ReadValue<int>() & (int)InputTrackingState.Position) != 0;
-        arm.weight = Mathf.MoveTowards(arm.weight, tracked ? 1f : 0f, dt / trackingBlendSeconds);
+        float control = injuryState ? injuryState.ArmControl(arm == leftArm) : 1f;
+        arm.weight = Mathf.MoveTowards(arm.weight, tracked ? control : 0f, dt / trackingBlendSeconds);
     }
+
+    private CQB.Rescue.Health injuryState;
 
     private void Start()
     {

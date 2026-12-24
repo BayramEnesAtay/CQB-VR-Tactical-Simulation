@@ -35,7 +35,7 @@ namespace CQB.Editor
             try
             {
                 var health = GetOrAdd<Health>(npc);
-                GetOrAdd<WeaponDamageSource>(npc).Configure(health, 15f, ShotSourceKind.Enemy);
+                GetOrAdd<WeaponDamageSource>(npc).Configure(health, ShotSourceKind.Enemy);
                 var combat = GetOrAdd<EnemyCombat>(npc);
                 var animator = npc.GetComponentInChildren<Animator>();
                 var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
@@ -116,8 +116,8 @@ namespace CQB.Editor
             var rifles = Object.FindObjectsByType<AutomaticFire>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             var pistols = Object.FindObjectsByType<SilahScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             if (rifles.Length != 1 || pistols.Length != 2) throw new InvalidOperationException("Unexpected rescue weapon count.");
-            foreach (var rifle in rifles) GetOrAdd<WeaponDamageSource>(rifle.gameObject).Configure(playerHealth, 30f);
-            foreach (var pistol in pistols) GetOrAdd<WeaponDamageSource>(pistol.gameObject).Configure(playerHealth, 25f);
+            foreach (var rifle in rifles) GetOrAdd<WeaponDamageSource>(rifle.gameObject).Configure(playerHealth);
+            foreach (var pistol in pistols) GetOrAdd<WeaponDamageSource>(pistol.gameObject).Configure(playerHealth);
             foreach (var actor in Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (!actor.GetComponent<EnemyCombat>() || !actor.GetComponent<Health>())
                     throw new InvalidOperationException("NPC instance did not inherit combat components.");

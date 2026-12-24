@@ -87,8 +87,8 @@ namespace CQB.Editor
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     await Until(() => actor.CurrentAction == EnemyAction.Engage, "NPC selects engagement for visible live target");
                     await Until(() => animator.GetCurrentAnimatorStateInfo(0).IsName("Aim"), "Humanoid aim animation plays");
-                    await Until(() => target.Current < target.Maximum, "Autonomous NPC damages XR character controller");
-                    Require(target.Current == target.Maximum - actor.GetComponent<WeaponDamageSource>().Damage, "One shot applies configured damage once");
+                    await Until(() => target.InjuryCount > 0, "Autonomous NPC damages XR character controller");
+                    Require(target.InjuryCount == 1, "One shot records one injury");
                     Require(validShotIds && lastId != 0, "NPC shot carries unique ID and scene");
                     Require(firstVisualAngle < 18f, "Visual rifle is aligned with the simulated shot");
                     Require(!actor.State.ReactionPending, "NPC ignores own shot sound");
@@ -97,16 +97,16 @@ namespace CQB.Editor
                     Physics.SyncTransforms();
                     await Until(() => actor.CurrentAction != EnemyAction.Engage, "Occlusion interrupts engagement");
                     int blockedShots = shots;
-                    float blockedHealth = target.Current;
+                    int blockedInjuries = target.InjuryCount;
                     await WaitForPhysics(1.15f);
-                    Require(shots == blockedShots && target.Current == blockedHealth, "Occluded target receives no further shots");
+                    Require(shots == blockedShots && target.InjuryCount == blockedInjuries, "Occluded target receives no further shots");
                     Object.Destroy(wall);
                     await Until(() => actor.CurrentAction == EnemyAction.Engage, "Engagement resumes when view clears");
 
                     optional.gameObject.SetActive(true);
                     optional.SetAutonomousEnabled(false);
                     optional.GetComponent<EnemyPerception>().SetTargetProvider(null);
-                    Require(optional.GetComponent<Health>().Current == optional.GetComponent<Health>().Maximum && optional.CurrentAction != EnemyAction.Engage,
+                    Require(optional.GetComponent<Health>().InjuryCount == 0 && optional.CurrentAction != EnemyAction.Engage,
                         "Second NPC has independent combat state and health");
 
                     target.Protect();
@@ -118,7 +118,7 @@ namespace CQB.Editor
                     await ProfileCombat(actor, optional);
 
                     var muzzle = new GameObject("Player test muzzle").transform;
-                    muzzle.SetPositionAndRotation(actor.transform.position + Vector3.back * 2f + Vector3.up * 0.8f, Quaternion.LookRotation(Vector3.forward));
+                    muzzle.SetPositionAndRotation(actor.GetComponent<CapsuleCollider>().bounds.center + Vector3.back * 2f, Quaternion.LookRotation(Vector3.forward));
                     await FireUntilDepleted(pistols[0], muzzle, actor.GetComponent<Health>());
                     await Until(() => actor.CurrentAction == EnemyAction.Inactive && animator.GetCurrentAnimatorStateInfo(0).IsName("Defeated"), "Health depletion stops actor and plays final animation");
                     int terminalShots = shots;
@@ -140,13 +140,14 @@ namespace CQB.Editor
                 hostage.ToggleFollow();
                 Require(hostage.State == HostageState.Following, "Hostage follows while alive");
                 var hostageMuzzle = new GameObject("Hostage test muzzle").transform;
-                hostageMuzzle.SetPositionAndRotation(hostage.transform.position + Vector3.back * 2f + Vector3.up * 0.8f, Quaternion.LookRotation(Vector3.forward));
+                Physics.SyncTransforms();
+                hostageMuzzle.SetPositionAndRotation(hostage.GetComponent<CapsuleCollider>().bounds.center - hostage.transform.forward * 2f, Quaternion.LookRotation(hostage.transform.forward));
                 await FireUntilDepleted(pistols[0], hostageMuzzle, hostage.GetComponent<Health>());
                 hostage.ToggleFollow();
                 Require(hostage.State == HostageState.Incapacitated && !hostage.TryRescue(), "Incapacitated hostage cannot follow or complete rescue");
 
                 var terminalPlayerShot = new ShotEvent(lastId + 1, player.gameObject.scene, optional.transform, player.position);
-                Require(playerHealth.ApplyDamage(new DamageInfo(terminalPlayerShot, player, player.position, playerHealth.Maximum)), "Player health accepts game damage");
+                Require(playerHealth.ApplyDamage(new DamageInfo(terminalPlayerShot, player, player.position, InjuryZone.Head)), "Player health accepts game damage");
                 Require(!playerHealth.IsAlive && !provider.TryGetTarget(player.gameObject.scene, out _, out _) &&
                     !WeaponProjectileFlight.Launch(pistols[0], hostageMuzzle, 10f, 60f, null), "Depleted player cannot be targeted or fire");
 
@@ -187,7 +188,7 @@ namespace CQB.Editor
             target.Damaged += _ => hits++;
             Fire(pistol, muzzle);
             await WaitForPhysics(0.2f);
-            Require(hits == 0 && target.Current == target.Maximum, "Solid obstacle stops game damage");
+            Require(hits == 0 && target.InjuryCount == 0, "Solid obstacle stops game damage");
             wall.SetActive(false);
 
             var other = SceneManager.CreateScene("Rescue damage isolation");
@@ -195,8 +196,8 @@ namespace CQB.Editor
             SceneManager.MoveGameObjectToScene(foreign.gameObject, other);
             Fire(pistol, muzzle);
             await WaitForPhysics(0.25f);
-            Require(hits == 1 && target.Current == target.Maximum - pistol.GetComponent<WeaponDamageSource>().Damage, "Multiple colliders receive one damage event and foreign scene blocker is ignored");
-            Require(foreign.Current == foreign.Maximum, "No cross-scene game damage");
+            Require(hits == 1 && target.InjuryCount == 1, "Multiple colliders receive one damage event and foreign scene blocker is ignored");
+            Require(foreign.InjuryCount == 0, "No cross-scene game damage");
             await SceneManager.UnloadSceneAsync(other);
             Object.Destroy(target.gameObject);
             Object.Destroy(wall);
@@ -318,7 +319,7 @@ namespace CQB.Editor
                 Fire(weapon, muzzle);
                 await WaitForPhysics(0.16f);
             }
-            Require(!target.IsAlive, "Game projectile damage reaches zero health");
+            Require(!target.IsAlive && target.InjuryCount == 2 && (target.LastZone == InjuryZone.Abdomen || target.LastZone == InjuryZone.Chest), $"Two torso impacts trigger terminal state ({target.name}, hits={target.InjuryCount}, last={target.LastZone})");
         }
 
         static void Fire(Component weapon, Transform muzzle)

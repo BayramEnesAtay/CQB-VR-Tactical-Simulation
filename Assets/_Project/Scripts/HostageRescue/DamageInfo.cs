@@ -24,14 +24,14 @@ namespace CQB.Rescue
         public readonly ShotEvent Shot;
         public readonly Transform Target;
         public readonly Vector3 Position;
-        public readonly float Amount;
+        public readonly InjuryZone Zone;
 
-        public DamageInfo(ShotEvent shot, Transform target, Vector3 position, float amount)
+        public DamageInfo(ShotEvent shot, Transform target, Vector3 position, InjuryZone zone = InjuryZone.Automatic)
         {
             Shot = shot;
             Target = target;
             Position = position;
-            Amount = amount;
+            Zone = zone;
         }
     }
 

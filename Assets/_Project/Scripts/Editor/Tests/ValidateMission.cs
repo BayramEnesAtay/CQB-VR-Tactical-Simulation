@@ -1,0 +1,101 @@
+using System;
+using CQB.Rescue;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement;
+using Object = UnityEngine.Object;
+
+namespace CQB.Editor
+{
+    public static class ValidateMission
+    {
+        const string Key = "CQB.MissionTest";
+        const string Path = "Assets/_Project/Scenes/RescueEquipment.unity";
+
+        public static void Run()
+        {
+            EditorSceneManager.OpenScene(Path);
+            SessionState.SetBool(Key, true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        static void Register()
+        {
+            EditorApplication.playModeStateChanged += change =>
+            {
+                if (change != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Key, false)) return;
+                SessionState.EraseBool(Key);
+                EditorApplication.delayCall += Check;
+            };
+        }
+
+        static void Require(bool success, string message)
+        {
+            if (!success) throw new InvalidOperationException(message);
+            Debug.Log("MISSION PASS " + message);
+        }
+
+        static async void Check()
+        {
+            try
+            {
+                foreach (var expected in new[] { MissionState.Success, MissionState.HostageLost, MissionState.PlayerLost })
+                {
+                    var mission = Object.FindFirstObjectByType<MissionController>();
+                    int results = 0;
+                    mission.Finished += _ => results++;
+                    Require(mission.State == MissionState.Ready && mission.Elapsed == 0 && mission.Begin() && !mission.Begin(), "Single start");
+                    var player = mission.player;
+                    var body = player.GetComponent<CharacterController>();
+                    var move = player.GetComponentInChildren<ContinuousMoveProvider>();
+                    float speed = move.moveSpeed;
+                    var hostage = mission.zone.hostage;
+                    var health = hostage.GetComponent<Health>();
+                    void Hit(Health receiver, Vector3 point, InjuryZone zone = InjuryZone.Automatic)
+                    {
+                        var shot = new ShotEvent(1, receiver.gameObject.scene, null, point);
+                        Require(receiver.ApplyDamage(new DamageInfo(shot, receiver.transform, point, zone)), "Impact accepted");
+                    }
+                    Hit(player, body.bounds.center + player.transform.right * body.radius * 0.9f);
+                    Require(player.ArmControl(false) < 1 && player.ArmControl(true) == 1, "Independent right arm impairment");
+                    Hit(player, body.bounds.center - Vector3.up * body.height * 0.25f);
+                    Require(move.moveSpeed < speed && player.State == VitalState.Stable, "Leg affects locomotion without terminal injury");
+                    Hit(health, hostage.transform.position, InjuryZone.Abdomen);
+                    Require(health.State == VitalState.Critical && health.IsAlive, "Critical hostage still alive");
+                    hostage.ToggleFollow();
+                    if (expected == MissionState.HostageLost)
+                        Hit(health, hostage.transform.position, InjuryZone.Chest);
+                    else
+                    {
+                        mission.zone.SendMessage("OnTriggerEnter", hostage.GetComponent<Collider>());
+                        Require(hostage.State == HostageState.Rescued, "Live evacuation");
+                        if (expected == MissionState.PlayerLost) Hit(player, player.transform.position, InjuryZone.Head);
+                    }
+                    await Awaitable.NextFrameAsync();
+                    await Awaitable.NextFrameAsync();
+                    Require(mission.State == expected && results == 1, expected.ToString());
+                    float stopped = mission.Elapsed;
+                    await Awaitable.NextFrameAsync();
+                    Require(stopped == mission.Elapsed && results == 1, "Frozen result and timer");
+                    var reload = EditorSceneManager.LoadSceneAsyncInPlayMode(Path, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
+                    while (!reload.isDone) await Awaitable.NextFrameAsync();
+                }
+                var fixture = new GameObject("Critical expiry").AddComponent<Health>();
+                var settings = new SerializedObject(fixture);
+                settings.FindProperty("criticalSeconds").floatValue = 0.15f;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                var impact = new ShotEvent(2, fixture.gameObject.scene, null, Vector3.zero);
+                fixture.ApplyDamage(new DamageInfo(impact, fixture.transform, Vector3.zero, InjuryZone.Chest));
+                await Awaitable.WaitForSecondsAsync(0.3f);
+                Require(!fixture.IsAlive, "Critical state expires");
+                Debug.Log("MISSION PASS complete");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+        }
+    }
+}
+
+
