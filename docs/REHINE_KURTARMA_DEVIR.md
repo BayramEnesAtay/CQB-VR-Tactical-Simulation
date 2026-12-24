@@ -39,11 +39,18 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 4B. Davranış ve animasyon | Editörde tamamlandı | Devriye, gözlem, araştırma, korunma ve hareket yakalama pozları |
 | 4C. Oyun içi çatışma ve hasar | Editörde tamamlandı | NPC oyun silahı, ortak hasar sözleşmesi, oyuncu/rehine/NPC sağlığı ve etkisizleşme |
 | 4D. Kalite ve kabul | Editör doğrulaması tamamlandı | NPC dokuları, silah mesh'i ve masaüstü render ölçümü doğrulandı. APK üretimi ertelendi, fiziksel Quest 2 kabulü açık |
-| 5. Görev yönetimi | 5A–5D editörde doğrulandı | Görev akışı, yaralanma, puanlama, VR raporu ve yeniden başlatma hazır. 5E geniş regresyon bekliyor |
+| 5. Görev yönetimi | 5A–5E editörde doğrulandı | Görev sonuçları, yaralanma, rapor ve yeniden başlatma regresyonları geçti. Fiziksel XR kabulü açık |
+| 6. Düşman AI (eski numara) | Faz 4'e taşındı | Güncel kapsam ve kabul durumu için 4A–4D satırlarına bakın. |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
 | 10. Mobilya algılama | Gelecek araştırması | Ayrı offline mobilya tespit modeli, JSON ve prefab eşleştirmesi |
+
+### Faz 6 neden görünmüyordu?
+
+[İlk devir tablosunda](https://github.com/BayramEnesAtay/CQB-VR-Tactical-Simulation/blob/2baaa4476b60f8f8d34d3622fba8e7522936bfb7/docs/REHINE_KURTARMA_DEVIR.md#L36-L39) navigasyon 4, görev yönetimi 5, düşman AI 6 ve senaryo çeşitliliği 7 idi. [e2b96bf değişikliğinde](https://github.com/BayramEnesAtay/CQB-VR-Tactical-Simulation/commit/e2b96bf54b51eb00eb0884d13aa6ba5e8c0da3a8) navigasyon rehine aşamasına 3.1 olarak bağlandı. Düşman AI 4'e alındı. Görev yönetimi ve senaryo çeşitliliği eski numaralarını korudu. Yukarıdaki 6 satırı tarihsel eşleştirmedir.
+
+Faz 7 için mevcut tek rehineyi farklı başlangıç noktalarına bağlarken RescueZone.hostage ve MissionController'ın aynı rehineyi izlediğini doğrulayın. Birden fazla rehine eşzamanlı etkin olacaksa önce kaç kişinin tahliye edilmesi gerektiğini tanımlayın. Senaryo hedefinde geçen teslim olma davranışı da ayrıca kapsam kararı bekliyor. İlk tabloda buna ayrı bir faz verilmemiştir.
 
 Faz 4'e devam edecek geliştirici [Faz 4 devam planını](FAZ4_DEVAM_PLANI.md) ve güncel [Faz 4 uygulama raporunu](FAZ4_UYGULAMA_RAPORU.md) okuyup 4D cihaz kabulünden devam etmeli. İlk plan [Faz 4 düşman AI planı](FAZ4_DUSMAN_AI_PLANI.md) dosyasında. 4A, 4B ve 4C test girişlerini yeniden çalıştırmak için `ValidateEnemyPerception`, `ValidateEnemyBehavior` ve `ValidateRescueCombat` sınıfları kullanılabilir.
 
@@ -164,3 +171,10 @@ ValidateMission ve ValidateRescueCombat Play Mode koşuları geçti. İki oyuncu
 MissionController.Finished sonrasında MissionReportPanel, XR kameranın önüne dünya koordinatlarında bir kez yerleşir. Sonuç, puan, dakika ve saniye, atış, isabet, oyuncu ve rehine yaralanmaları ve tahliye durumu görüntülenir. Atış yoksa panel bunu açıkça belirtir.
 
 Yeniden Başlat düğmesi aynı sahneyi asenkron olarak yükler. Yükleme sırasında ikinci seçim engellenir. ValidateMission, başarı ve iki kayıp durumunda paneli ve düğme olayını Play Mode’da doğruladı. Yerel kayıt Logs/phase5-report.log dosyasındadır. Quest 2 üzerinde kontrolcü ışını, yazı okunabilirliği ve dar alanlarda panel görünürlüğü ayrıca kontrol edilecek.
+
+
+## Faz 5E — Editör regresyonu
+
+RescueEquipment sahnesinde ValidateMission başarı, rehine kaybı ve oyuncu kaybını, sonuçların sabit kalmasını, raporu ve çift yeniden başlatma korumasını doğruladı. ValidateOptionalNpc tek ve iki aktif NPC ile fizik tetikleyicisinden gelen tahliyede birer sonuç ve varsayılan ayarlarla 1.000 puan kaydetti. Yeniden yüklemede tek NPC, boş kayıt, sıfır puan ve kapalı rapor doğrulandı. Bu tahliye testi rehineyi NavMesh üzerinde bölgeye taşır. Başlangıçtan tahliyeye kadar fiziksel XR yürüyüşü ayrıca denenmelidir.
+
+ValidateRescueCombat, ValidateRescueNpc, ValidateRescueDoors (11/11), ValidateEnemyBehavior, ValidateEnemyPerception, ValidateAvatarCrouch (yürüyüş dahil) ve ValidateProjectileFlight geçti. İki NPC çatışma örneğinde 54 AI karar döngüsü, 0,3669 ms yönetilen AI kare tepe süresi, 0 B ölçülen AI GC tahsisi ve NPC başına dört atış kaydedildi. Poligon havuzu dört görsel nesnede sabit kaldı. Yerel kanıtlar Logs/5E-Validate*.log ve Logs/5E-EvacuationReport.log dosyalarındadır. Fiziksel Quest 2 kabulü açık.

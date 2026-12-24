@@ -46,6 +46,9 @@ namespace CQB.Editor
                 await EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
                 await Task.Delay(800);
                 Require(Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsSortMode.None).Length == 1, "Default restored on reload");
+                var fresh = Object.FindFirstObjectByType<MissionController>();
+                Require(fresh && fresh.State == MissionState.Ready && fresh.Report.Entries.Count == 0 &&
+                    fresh.Report.Score == 0 && !fresh.GetComponent<MissionReportPanel>().Visible, "Clean report after two NPCs");
                 Debug.Log("OPTIONAL NPC PASS: both configurations and default reload");
                 EditorApplication.Exit(0);
             }
@@ -76,6 +79,10 @@ namespace CQB.Editor
                 await Task.Delay(30);
             }
             var zone = Object.FindFirstObjectByType<RescueZone>();
+            var mission = Object.FindFirstObjectByType<MissionController>();
+            Require(mission && mission.zone == zone && mission.Begin(), "Start mission in selected configuration");
+            int results = 0;
+            mission.Finished += _ => results++;
             Require(zone.hostage.State == HostageState.Waiting, "Hostage waiting");
             zone.hostage.ToggleFollow();
             int events = 0;
@@ -83,6 +90,14 @@ namespace CQB.Editor
             Require(zone.hostage.GetComponentInChildren<NavMeshAgent>().Warp(zone.GetComponent<BoxCollider>().bounds.center), "Hostage warp");
             await Task.Delay(800);
             Require(zone.hostage.State == HostageState.Rescued && events == 1, "Single rescue event");
+            var report = mission.Report;
+            Require(results == 1 && mission.State == MissionState.Success && report.Result == mission.State &&
+                mission.GetComponent<MissionReportPanel>().Visible, "Single live evacuation report");
+            Require(report.Shots == 0 && report.Hits == 0 && report.Accuracy == 0f &&
+                report.PlayerInjuries == 0 && report.HostageInjuries == 0 &&
+                report.Score == mission.scoring.evacuation + mission.scoring.unharmedPlayer + mission.scoring.unharmedHostage,
+                "Uninjured evacuation earns both bonuses without firing");
+            Debug.Log($"5E EVACUATION PASS active={active.Length} score={report.Score} results={results}");
             if (enableSecond)
             {
                 optional.gameObject.SetActive(false);
