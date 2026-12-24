@@ -25,6 +25,7 @@ namespace CQB.Editor
             Debug.Log("HOUSE PASS permissions and wall geometry");
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/RescueEquipment.unity");
             var original = Object.FindFirstObjectByType<FloorPlanGenerator>();
+            int originalLights = original.GetComponentsInChildren<Light>().Length;
             var source = original.sceneJson;
             var surface = Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>();
             var originalNav = surface.navMeshData;
@@ -44,6 +45,7 @@ namespace CQB.Editor
                 throw new Exception("Invalid scene");
             Debug.Log("HOUSE PASS generated " + layout.hostageStarts.Length + " points");
             var generated = Object.FindFirstObjectByType<FloorPlanGenerator>();
+            var firstLighting = CheckLighting(generated);
             if (generated == original || generated.rescueSourceHash != Hash128.Compute(source.text).ToString() ||
                 generated.lastLoadedScene.openings.Any(o => o.kind == "door" && o.width < 0.8f))
                 throw new Exception("Generated plan was not retained");
@@ -58,7 +60,33 @@ namespace CQB.Editor
                 throw new Exception("Undo failed");
             if (asset.StartsWith("Assets/_Project/HostageRescue/GeneratedHouseNav")) AssetDatabase.DeleteAsset(asset);
             Debug.Log("HOUSE PASS undo");
+            RescueHouseBuilder.Apply(source, draft, "entrance");
+            var repeated = Object.FindFirstObjectByType<FloorPlanGenerator>();
+            if (!firstLighting.SequenceEqual(CheckLighting(repeated))) throw new Exception("Non-deterministic lighting");
+            asset = AssetDatabase.GetAssetPath(surface.navMeshData);
+            Undo.PerformUndo();
+            if (Object.FindFirstObjectByType<FloorPlanGenerator>().GetComponentsInChildren<Light>().Length != originalLights)
+                throw new Exception("Undo retained generated lights");
+            if (asset.StartsWith("Assets/_Project/HostageRescue/GeneratedHouseNav")) AssetDatabase.DeleteAsset(asset);
+            Debug.Log("LIGHTING PASS repeat and undo");
             RunAlternatePlanAndRollback();
+        }
+
+        static Vector3[] CheckLighting(FloorPlanGenerator generator)
+        {
+            var lights = generator.GetComponentsInChildren<Light>(true);
+            var groups = generator.GetComponentsInChildren<LightProbeGroup>(true);
+            if (lights.Length == 0 || groups.Length != 1 || lights.Any(l => l.lightmapBakeType != LightmapBakeType.Baked ||
+                l.shadows != LightShadows.None) || lights.Select(l => l.transform.localPosition).Distinct().Count() != lights.Length)
+                throw new Exception("Invalid room lights");
+            var probes = groups[0].probePositions;
+            if (probes.Length < 4 || probes.Length > 96 || probes.Distinct().Count() != probes.Length)
+                throw new Exception("Invalid light probes");
+            foreach (var filter in generator.GetComponentsInChildren<MeshFilter>())
+                if (!filter.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1))
+                    throw new Exception("Missing lightmap UV " + filter.name);
+            Debug.Log($"LIGHTING PASS {lights.Length} lights, {probes.Length} probes");
+            return lights.Select(l => l.transform.localPosition).Concat(probes).ToArray();
         }
 
         static void RunAlternatePlanAndRollback()
@@ -92,6 +120,7 @@ namespace CQB.Editor
                     throw new Exception("Staged rollback failed");
                 Debug.Log("HOUSE PASS staged rollback");
                 RescueHouseBuilder.Apply(source, plan, "door-front");
+                CheckLighting(Object.FindFirstObjectByType<FloorPlanGenerator>());
                 var asset = AssetDatabase.GetAssetPath(surface.navMeshData);
                 if (Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None).Length != 1 ||
                     Object.FindFirstObjectByType<FloorPlanGenerator>().sceneJson != source)

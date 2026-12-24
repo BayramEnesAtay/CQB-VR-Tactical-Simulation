@@ -529,8 +529,30 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1852576806548013000, guid: cba292cf27587e042ac9ea8aa6b9479b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8919162576896286966}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cba292cf27587e042ac9ea8aa6b9479b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 335050012210300121}
   m_SourcePrefab: {fileID: 100100000, guid: cba292cf27587e042ac9ea8aa6b9479b, type: 3}
+--- !u!1 &335050012210300120 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: cba292cf27587e042ac9ea8aa6b9479b, type: 3}
+  m_PrefabInstance: {fileID: 6221087910646396523}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &335050012210300121
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 335050012210300120}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83826c2044ce4da9a81eda194c14a9f7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.NpcSupportHand
+  visual: {fileID: 8919162576896286966}
+  contact: {x: -0.01, y: -0.04, z: -0.24}
 --- !u!4 &5755620889154931107 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1852576806548013000, guid: cba292cf27587e042ac9ea8aa6b9479b, type: 3}

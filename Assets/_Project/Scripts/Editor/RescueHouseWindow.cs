@@ -82,7 +82,7 @@ namespace CQB.Editor
                 {
                     AutoRepair();
                     RescueHouseBuilder.Apply(source, draft, entrance);
-                    status = "Ev yenilendi. Sahneyi kaydetmeden önce kontrol et.";
+                    status = "Ev ve ışıklar hazır. Sahneyi kaydettiğinde aydınlatma hesaplanacak.";
                 });
         }
 

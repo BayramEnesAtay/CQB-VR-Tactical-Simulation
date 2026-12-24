@@ -42,7 +42,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 5. Görev yönetimi | 5A–5E editörde doğrulandı | Görev sonuçları, yaralanma, rapor ve yeniden başlatma regresyonları geçti. Fiziksel XR kabulü açık |
 | 6. Düşman AI (eski numara) | Faz 4'e taşındı | Güncel kapsam ve kabul durumu için 4A–4D satırlarına bakın. |
 | 7. Senaryo çeşitliliği | Editör doğrulaması | Tek rehine, bir veya iki düşman, numarayla tekrarlanabilir yerleşimler ve VR raporundan yeniden seçim. [Krokiye göre ev yenileme](DINAMIK_KROKI_PLANI.md) ve [tahliye sonuçları](FAZ7_DURUM_VE_DEVIR.md) |
-| 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
+| 8. Son kalite | 8A ve 8B editörde tamamlandı | Otomatik oda aydınlatması, NPC el hizası ve yeni krokilerde mobilya çeşitliliği hazır. [Faz 8 testleri ve devam planı](FAZ8_KALITE_PLANI.md). Sırada 8C ses ve cihaz kabulü |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
 | 10. Mobilya algılama | Gelecek araştırması | Ayrı offline mobilya tespit modeli, JSON ve prefab eşleştirmesi |
 

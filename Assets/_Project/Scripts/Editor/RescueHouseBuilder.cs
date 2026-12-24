@@ -20,7 +20,7 @@ namespace CQB.Editor
         internal static void Apply(TextAsset source, FloorPlanScene plan, string entranceId)
         {
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            if (scene.path != ScenePath || EditorApplication.isPlayingOrWillChangePlaymode)
+            if (scene.path != ScenePath || EditorApplication.isPlayingOrWillChangePlaymode || Lightmapping.isRunning)
                 throw new InvalidOperationException("Edit Mode'da RescueEquipment sahnesini aç.");
             RescuePlanRepair.Validate(plan);
             var roots = scene.GetRootGameObjects();
@@ -105,6 +105,7 @@ namespace CQB.Editor
                 var route = routes.FirstOrDefault(r => locations.Any(p => Separate(p, r)));
                 if (route == null) throw new InvalidOperationException("Rehine ve NPC için ayrı, geçerli noktalar bulunamadı.");
                 var hostage = locations.First(p => Separate(p, route));
+                RescueHouseLighting.Configure(generator);
                 instance.Remove();
                 doorRoot.SetActive(true);
                 asset = AssetDatabase.GenerateUniqueAssetPath("Assets/_Project/HostageRescue/GeneratedHouseNav.asset");
@@ -126,6 +127,7 @@ namespace CQB.Editor
                 Move(layout.primary.marker, route.patrol.position);
                 Move(layout.optional.transform, route.start.position);
                 Move(layout.optional.marker, route.patrol.position);
+                RescueHouseLighting.Queue(generator);
                 EditorSceneManager.MarkSceneDirty(scene);
                 Undo.CollapseUndoOperations(group);
             }
@@ -328,7 +330,8 @@ namespace CQB.Editor
         {
             var root = NewRoot("Yeni mobilyalar");
             root.transform.position = Offset;
-            foreach (var item in old.transform.Cast<Transform>().OrderByDescending(t => t.GetComponentsInChildren<Renderer>().Sum(r => r.bounds.size.x * r.bounds.size.z)))
+            foreach (var item in old.transform.Cast<Transform>().Where(t => t.name != GeneratedFurniture)
+                .OrderByDescending(t => t.GetComponentsInChildren<Renderer>().Sum(r => r.bounds.size.x * r.bounds.size.z)))
             {
                 var colliders = item.GetComponentsInChildren<Collider>();
                 var renderers = item.GetComponentsInChildren<Renderer>();
@@ -384,7 +387,105 @@ namespace CQB.Editor
                 }
                 Physics.SyncTransforms();
             }
+            AddRoomFurniture(root.transform, stage, rooms, doors, paths);
             return root;
+        }
+
+        const string GeneratedFurniture = "Plan Furniture";
+        const int ExtraItemLimit = 6;
+
+        static void AddRoomFurniture(Transform root, Transform stage, Room[] rooms, Opening[] doors, List<Vector3[]> paths)
+        {
+            var group = new GameObject(GeneratedFurniture).transform;
+            group.SetParent(root, false);
+            int count = 0;
+            var used = new HashSet<string>();
+            var ordered = rooms.OrderByDescending(r => r.area).ThenBy(r => r.id, StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < ordered.Length && count < ExtraItemLimit; i++)
+            {
+                var room = ordered[i];
+                foreach (var name in RoomFurniture.Select(room.className, room.displayName, room.area, i))
+                {
+                    if (count >= ExtraItemLimit || used.Contains(name)) continue;
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/InteriorKit/" + name + ".prefab");
+                    if (!prefab) continue;
+                    var item = (GameObject)PrefabUtility.InstantiatePrefab(prefab, group);
+                    item.SetActive(false);
+                    if (!PlaceRoomItem(item, room, stage, doors, paths))
+                    {
+                        Object.DestroyImmediate(item);
+                        continue;
+                    }
+                    item.SetActive(true);
+                    Physics.SyncTransforms();
+                    used.Add(name);
+                    count++;
+                }
+            }
+            Debug.Log($"ROOM FURNITURE {count}: {string.Join(", ", used)}");
+        }
+
+        static bool PlaceRoomItem(GameObject item, Room room, Transform stage, Opening[] doors, List<Vector3[]> paths)
+        {
+            var renderer = item.GetComponentInChildren<MeshRenderer>(true);
+            if (!renderer || !renderer.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) return false;
+            float size;
+            switch (item.name)
+            {
+                case "Bedroom": size = 2.55f; break;
+                case "Fridge": size = 1.75f; break;
+                case "Basin": size = 1.05f; break;
+                case "Stove": size = 1.15f; break;
+                case "Toilet": size = 0.85f; break;
+                case "TV": size = 1.1f; break;
+                case "Rug": size = 1.35f; break;
+                case "Bookshelf": size = 0.85f; break;
+                default: return false;
+            }
+            var mesh = filter.sharedMesh;
+            var dimensions = mesh.bounds.size;
+            var scale = size / Mathf.Max(dimensions.x, dimensions.y, dimensions.z);
+            item.transform.localScale = Vector3.one * scale;
+            item.transform.rotation = stage.rotation;
+            var half = dimensions * (scale * 0.5f);
+            bool rug = item.name == "Rug";
+            bool wallItem = item.name == "TV" || item.name == "Bookshelf";
+            var center = stage.TransformPoint(room.center.ToVector3());
+            var offset = renderer.transform.TransformPoint(mesh.bounds.center) - item.transform.position;
+            var worldHalf = new Vector3(Mathf.Abs(stage.right.x) * half.x + Mathf.Abs(stage.forward.x) * half.z,
+                half.y, Mathf.Abs(stage.right.z) * half.x + Mathf.Abs(stage.forward.z) * half.z);
+            for (int i = 0; i < 192; i++)
+            {
+                var point = center + Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward * (0.4f * (i / 16));
+                point.y = wallItem ? 1.35f : half.y + 0.015f;
+                if (wallItem)
+                {
+                    var direction = stage.TransformDirection(Quaternion.Euler(0, i * 90f, 0) * Vector3.forward);
+                    if (!Physics.Raycast(point, direction, out var hit, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                        !hit.collider.transform.IsChildOf(stage)) continue;
+                    item.transform.rotation = Quaternion.LookRotation(-direction);
+                    point = hit.point - direction * (half.z + 0.035f);
+                    offset = renderer.transform.TransformPoint(mesh.bounds.center) - item.transform.position;
+                }
+                var local = stage.InverseTransformPoint(point);
+                if (!RescuePlanRepair.Contains(room, local) ||
+                    !RescuePlanRepair.Contains(room, local + new Vector3(half.x, 0, half.z)) ||
+                    !RescuePlanRepair.Contains(room, local + new Vector3(-half.x, 0, half.z)) ||
+                    !RescuePlanRepair.Contains(room, local + new Vector3(half.x, 0, -half.z)) ||
+                    !RescuePlanRepair.Contains(room, local - new Vector3(half.x, 0, half.z))) continue;
+                if (!rug && (BlocksPath(point, worldHalf, paths) || doors.Any(d =>
+                    Vector3.Distance(stage.TransformPoint(d.center.ToVector3()), point) < 1.45f + Mathf.Max(half.x, half.z)))) continue;
+                if (Physics.CheckBox(point, half, item.transform.rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                item.transform.position = point - offset;
+                if (!rug && !item.GetComponentInChildren<Collider>(true))
+                {
+                    var collider = renderer.gameObject.AddComponent<BoxCollider>();
+                    collider.center = mesh.bounds.center;
+                    collider.size = mesh.bounds.size;
+                }
+                return true;
+            }
+            return false;
         }
     }
 }
