@@ -1,6 +1,6 @@
 # Rehine kurtarma — Faz 7 durum ve devir notu
 
-**Kaldığımız yer:** Faz 7C editör kabulü geçti. 7D rapor seçenekleri çalışıyor. Sıradaki iş 7E kapsamında uçtan uca tahliye ve XR etkileşimlerini doğrulamak. Fiziksel Quest 2 kabulü açık. APK üretimi ertelendi.
+**Kaldığımız yer:** Faz 7E yürüyerek tahliye editör testi geçti. [Dinamik kroki ve ev yenileme](DINAMIK_KROKI_PLANI.md) aynı sahnede çalışıyor. Sıradaki aşama Faz 8. Fiziksel Quest 2 kabulü açık. APK üretimi ertelendi.
 
 Dal `dev/hostage-rescue` · Sahne `Assets/_Project/Scenes/RescueEquipment.unity` · Unity 6000.3.11f1
 
@@ -35,7 +35,7 @@ Görev, isteğe bağlı NPC, davranış, 11 kapı ve çatışma regresyonları d
 
 ## Sonraki çalışma sırası
 
-- [ ] **7E:** Farklı odalardan rehineyi baştan sona yürüyerek tahliye edin. Kapalı kapı, kapının yeniden açılması ve takip/bekle komutlarını kontrol edin.
+- [x] **7E:** H1–H5 noktalarında kapalı kapı, açılma, takip/bekle ve yürüyerek tahliye doğrulandı. Testte oyuncu konumu simüle edildi ve NPC'ler devre dışıydı.
 - [ ] **7D cihaz kontrolü:** XR kontrolcüyle iki rapor düğmesini deneyin. Dar odalarda okunabilirliği ve panelin duvar arkasında kalıp kalmadığını kontrol edin.
 - [ ] **Quest 2:** APK üretimine yeniden karar verildiğinde tek ve iki NPC ile 72 Hz, 13,89 ms kare bütçesi, CPU/GPU, AI/NavMesh ve GC ölçümlerini kaydedin.
 - [ ] **Faz 8:** İç mekân ayrıntıları, ses, aydınlatma ve cihaz ölçümlerine dayalı iyileştirmeler.

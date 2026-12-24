@@ -11,6 +11,11 @@ public class FloorPlanGeneratorEditor : Editor
         DrawDefaultInspector();
 
         FloorPlanGenerator generator = (FloorPlanGenerator)target;
+        if (generator.gameObject.scene.path == "Assets/_Project/Scenes/RescueEquipment.unity")
+        {
+            if (GUILayout.Button("Evi Yenile", GUILayout.Height(34))) CQB.Editor.RescueHouseWindow.Open();
+            return;
+        }
 
         EditorGUILayout.Space(15);
         EditorGUILayout.LabelField("2D Kat Planı -> 3D İnşaat Araçları", EditorStyles.boldLabel);

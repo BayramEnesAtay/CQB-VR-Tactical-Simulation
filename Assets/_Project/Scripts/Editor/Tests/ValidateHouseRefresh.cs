@@ -1,0 +1,115 @@
+using System;
+using System.Linq;
+using FloorPlan3D;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace CQB.Editor
+{
+    public static class ValidateHouseRefresh
+    {
+        public static void Run()
+        {
+            var wall = new Wall { id = "w", kind = "wall", length = 4f, thickness = 0.2f, height = 2.8f, center = new Vec2() };
+            var plan = new FloorPlanScene { walls = new[] { wall }, openings = Array.Empty<Opening>() };
+            CheckRejected(() => RescuePlanRepair.AddDoor(plan, wall, false));
+            RescuePlanRepair.AddDoor(plan, wall, true);
+            var door = plan.openings.Single();
+            RescuePlanRepair.Widen(plan, door, 1f, false);
+            CheckRejected(() => RescuePlanRepair.Widen(plan, door, 1.11f, false));
+            if (door.width != 1f || Mathf.Abs(plan.walls.Sum(w => w.length) - 3f) > 0.001f)
+                throw new Exception("Wrong wall split");
+            RescuePlanRepair.Widen(plan, door, 1.11f, true);
+            Debug.Log("HOUSE PASS permissions and wall geometry");
+            EditorSceneManager.OpenScene("Assets/_Project/Scenes/RescueEquipment.unity");
+            var original = Object.FindFirstObjectByType<FloorPlanGenerator>();
+            var source = original.sceneJson;
+            var surface = Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>();
+            var originalNav = surface.navMeshData;
+            var draft = JsonUtility.FromJson<FloorPlanScene>(source.text);
+            var invalid = JsonUtility.FromJson<FloorPlanScene>(source.text);
+            invalid.openings.First(o => o.kind == "door").width = 0.5f;
+            CheckRejected(() => RescueHouseBuilder.Apply(source, invalid, "entrance"));
+            if (surface.navMeshData != originalNav || Object.FindFirstObjectByType<FloorPlanGenerator>() != original)
+                throw new Exception("Invalid input changed the active scene");
+            Debug.Log("HOUSE PASS rejected narrow door preserves scene");
+            foreach (var opening in draft.openings.Where(o => o.kind == "door" && o.width < 0.8f))
+                RescuePlanRepair.Widen(draft, opening, 0.8f, false);
+            Debug.Log("HOUSE PASS automatic repair");
+            RescueHouseBuilder.Apply(source, draft, "entrance");
+            var layout = Object.FindFirstObjectByType<Rescue.ScenarioLayout>();
+            if (layout.hostageStarts.Length < 3 || Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None).Length != 11)
+                throw new Exception("Invalid scene");
+            Debug.Log("HOUSE PASS generated " + layout.hostageStarts.Length + " points");
+            var generated = Object.FindFirstObjectByType<FloorPlanGenerator>();
+            if (generated == original || generated.rescueSourceHash != Hash128.Compute(source.text).ToString() ||
+                generated.lastLoadedScene.openings.Any(o => o.kind == "door" && o.width < 0.8f))
+                throw new Exception("Generated plan was not retained");
+            if (layout.routes.Length > 7 || layout.hostageStarts.Length > 5) throw new Exception("Unbounded runtime layout");
+            foreach (var d in Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None))
+                if (!d.handle || !d.leaf || !d.leaf.GetComponent<UnityEngine.AI.NavMeshObstacle>())
+                    throw new Exception("Door bindings missing " + d.name);
+            Debug.Log("HOUSE PASS door bindings, saved corrections and bounded layout");
+            var asset = AssetDatabase.GetAssetPath(surface.navMeshData);
+            Undo.PerformUndo();
+            if (Object.FindFirstObjectByType<FloorPlanGenerator>().sceneJson != source || surface.navMeshData != originalNav)
+                throw new Exception("Undo failed");
+            if (asset.StartsWith("Assets/_Project/HostageRescue/GeneratedHouseNav")) AssetDatabase.DeleteAsset(asset);
+            Debug.Log("HOUSE PASS undo");
+            RunAlternatePlanAndRollback();
+        }
+
+        static void RunAlternatePlanAndRollback()
+        {
+            var original = Object.FindFirstObjectByType<FloorPlanGenerator>();
+            var surface = Object.FindFirstObjectByType<Unity.AI.Navigation.NavMeshSurface>();
+            var oldNav = surface.navMeshData;
+            var oldDoors = Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None).Length;
+            Vec2 Point(float x, float z) => new Vec2 { x = x, z = z };
+            Wall Segment(string id, float x, float z, float length, float rotation) =>
+                new Wall { id = id, kind = "wall", center = Point(x, z), length = length, rotationY = rotation,
+                    thickness = 0.2f, height = 2.8f };
+            var plan = new FloorPlanScene
+            {
+                settings = new SceneSettings { wallHeight = 2.8f },
+                bounds = new Bounds2 { min = Point(-7, -5), max = Point(7, 5), size = Point(14, 10) },
+                walls = new[] { Segment("front", 0, -5, 14, 0), Segment("back", 0, 5, 14, 0),
+                    Segment("left", -7, 0, 10, 90), Segment("right", 7, 0, 10, 90) },
+                openings = Array.Empty<Opening>(),
+                rooms = new[] { new Room { id = "room", area = 132, center = Point(0, 0),
+                    polygon = new[] { Point(-6.9f, -4.9f), Point(6.9f, -4.9f), Point(6.9f, 4.9f), Point(-6.9f, 4.9f) } } }
+            };
+            RescuePlanRepair.AddDoor(plan, plan.walls[0], true);
+            var source = new TextAsset(JsonUtility.ToJson(plan));
+            try
+            {
+                var invalid = JsonUtility.FromJson<FloorPlanScene>(source.text);
+                invalid.rooms[0].center = Point(30, 30);
+                CheckRejected(() => RescueHouseBuilder.Apply(source, invalid, "door-front"));
+                if (!original || surface.navMeshData != oldNav || Object.FindObjectsByType<FloorPlanGenerator>(FindObjectsSortMode.None).Length != 1)
+                    throw new Exception("Staged rollback failed");
+                Debug.Log("HOUSE PASS staged rollback");
+                RescueHouseBuilder.Apply(source, plan, "door-front");
+                var asset = AssetDatabase.GetAssetPath(surface.navMeshData);
+                if (Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None).Length != 1 ||
+                    Object.FindFirstObjectByType<FloorPlanGenerator>().sceneJson != source)
+                    throw new Exception("Alternate plan failed");
+                Undo.PerformUndo();
+                if (surface.navMeshData != oldNav || Object.FindObjectsByType<RescueDoor>(FindObjectsSortMode.None).Length != oldDoors)
+                    throw new Exception("Alternate undo failed");
+                if (asset.StartsWith("Assets/_Project/HostageRescue/GeneratedHouseNav")) AssetDatabase.DeleteAsset(asset);
+                Debug.Log("HOUSE PASS alternate room and undo");
+            }
+            finally { Object.DestroyImmediate(source); }
+        }
+
+        static void CheckRejected(Action action)
+        {
+            try { action(); }
+            catch (InvalidOperationException) { return; }
+            throw new Exception("Missing approval");
+        }
+    }
+}

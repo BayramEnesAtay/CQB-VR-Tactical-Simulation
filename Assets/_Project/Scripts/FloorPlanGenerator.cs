@@ -67,6 +67,7 @@ public class FloorPlanGenerator : MonoBehaviour
     // Önbelleklenen son sahne verisi
     [HideInInspector]
     public FloorPlanScene lastLoadedScene;
+    [HideInInspector] public string rescueSourceHash;
 
     // Yalnızca bu bileşen tarafından üretilen (birleşik veya UV kopyası) mesh'ler
     [SerializeField, HideInInspector]
@@ -127,6 +128,7 @@ public class FloorPlanGenerator : MonoBehaviour
         ClearScene();
 
         lastLoadedScene = data;
+        rescueSourceHash = null;
         int wallLayer = LayerMask.NameToLayer(wallLayerName);
         if (wallLayer == -1) wallLayer = 0;
 
