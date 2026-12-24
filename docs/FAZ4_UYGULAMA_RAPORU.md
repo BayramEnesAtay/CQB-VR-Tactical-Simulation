@@ -1,6 +1,6 @@
 # Faz 4 – Uygulama ve doğrulama raporu
 
-> Güncel durum: 4A ve 4B sonradan `46e9d0b` ile, 4C aşağıdaki 7. bölümde tamamlandı. Bu belgenin 1–6. bölümleri ilk NPC prototipinin tarihsel kayıtlarıdır. Quest 2 cihaz kabulü hâlâ açıktır.
+> Güncel durum: 4A–4C ve 4D editör doğrulaması tamamlandı. Güncel uygulama ve ölçümler 7–8. bölümlerdedir. 1–6. bölümler ilk NPC prototipinin tarihsel kaydıdır. Quest 2 cihaz kabulü açıktır.
 
 ## 1. Çalışmanın kapsamı ve mevcut durum
 
@@ -210,4 +210,25 @@ APK oluşturulmadı. Kullanıcı fiziksel cihaz testini daha sonra kendi ortamı
 Yeni çatışma testinde 7 eşzamanlı görsel nesneyle ısınan kurtarma havuzu tekrar kullanımda büyümedi. İki NPC, işitme yarıçapları içinde ayrı hedeflerle dört/dört oyun atışı gerçekleştirdi. 54 AI karar örneğinde yönetilen kapsamın kare tepe süresi 0,5162 ms, AI/animasyon motor kapsamı tepe örneği 0,7106 ms ve ölçülen AI GC tahsisi 0 B idi. Yalıtılmış çatışma testinde ajan hareketi kapalıdır; yürüyüş/NavMesh profilinin kanıtı ayrıca `ProfileRescueNpc` koşusundadır.
 
 Ölçüm kayıtları yerel `Logs/phase4-final-ValidateRescueCombat.log`, `Logs/phase4-regression-ValidateRescueDoors.log`, `Logs/phase4-regression-ValidateProjectileFlight.log` ve `Logs/phase4-regression-ProfileRescueNpc.log` dosyalarıdır.
+
+## 8. Faz 4D editör sonuçları
+
+- `Dusman_TPose` geçerli Humanoid rig ve 41.532 üçgen ile korundu. `Bot_TPose` mevcut import ayarlarıyla 55.320 üçgen ve iki renderer içeriyor, geçerli Humanoid avatarı bulunmuyor.
+- NPC'nin mevcut FBX dosyasındaki renk ve normal dokuları ortak URP materyaline bağlandı. Android için renk 2K, normal 1K ve her iki doku ASTC 6×6 olarak yapılandırıldı. Tüfeğin dört parçası tek mesh'e birleştirildi ve 5.130 üçgen korundu.
+- Nişan sırasında görsel rig'in yatay hizası düzeltildi. Kontrollü ilk atışta silah modeli ile mermi yönü arasındaki ölçülen açı 48,5°'den 0,8°'ye indi. Namluya kadar olan yol engellendiğinde NPC atış üretmez.
+- Son `ValidateRescueCombat` koşusu geçti. İki yakın NPC dörder atış yaptı. 54 karar örneğinin yönetilen AI kare tepe süresi 0,6093 ms, sahne AI/animasyon motor kapsamı tepe süresi 0,9822 ms ve ölçülen AI GC tahsisi 0 B idi.
+
+Intel Iris Xe, Direct3D 11, 1280×720 mono sabit kamera. Her görünüm 60 kare örneği içerir.
+
+| Görünüm | Draw call önce → sonra | Son üçgen sayısı |
+| --- | ---: | ---: |
+| Başlangıç görünümü, NPC'ler kadraj dışında | 68 → 68 | 106.214 |
+| İç mekân, tek NPC etkin | 79 → 73 | 258.871 |
+| İç mekân, iki NPC etkin | 84 → 75 | 305.533 |
+| İzole tek silahlı NPC | 5 → 2 | 46.662 |
+| İzole iki silahlı NPC | 10 → 4 | 93.324 |
+
+İç mekân koşularında bir NPC çatışma durumundaydı ve her koşuda iki oyun içi atış kaydedildi. İki NPC'nin aynı anda ateşlemesi ayrı Play Mode testinde doğrulandı. Yerel ölçüm kayıtları `Logs/phase4-final-AuditRescueRendering.log`, `Logs/phase4-accepted-AuditRescueRendering.log` ve `Logs/phase4-accepted-ValidateRescueCombat.log` dosyalarındadır.
+
+**Açık kabul** — APK üretimi ertelendi. Fiziksel Quest 2'de tek ve iki NPC ile XR oynanışı, 72 Hz hedefi, 13,89 ms kare bütçesi, CPU/GPU ve AI/NavMesh maliyeti doğrulanacak. `RescueQuestBuild.Run` komutu cihaz testine hazırlık için eklendi. `CQB.Rescue.Enemy.*` işaretçileri cihaz profili için kullanılabilir.
 

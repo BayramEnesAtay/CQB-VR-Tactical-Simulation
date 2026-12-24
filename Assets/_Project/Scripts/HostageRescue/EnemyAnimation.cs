@@ -1,9 +1,11 @@
 using UnityEngine;
+using Unity.Profiling;
 
 namespace CQB.Rescue
 {
     public sealed class EnemyAnimation : MonoBehaviour
     {
+        static readonly ProfilerMarker PoseMarker = new("CQB.Rescue.Enemy.Pose");
         static readonly int WalkRate = Animator.StringToHash("WalkRate");
         static readonly int Aim = Animator.StringToHash("Aim");
         Animator model;
@@ -17,6 +19,9 @@ namespace CQB.Rescue
         bool turning;
         bool aimCullingOverride;
         AnimatorCullingMode previousCullingMode;
+        Quaternion previousModelRotation;
+        Vector3 aimPosition;
+        bool hasAimPosition;
         float walkRate = 1f;
 
         void Awake()
@@ -38,6 +43,7 @@ namespace CQB.Rescue
             if (next == Aim && !aimCullingOverride)
             {
                 previousCullingMode = model.cullingMode;
+                previousModelRotation = model.transform.localRotation;
                 model.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 aimCullingOverride = true;
             }
@@ -56,18 +62,23 @@ namespace CQB.Rescue
 
         public void Face(Vector3 point)
         {
+            if (aimCullingOverride)
+            {
+                aimPosition = point;
+                hasAimPosition = true;
+            }
             Vector3 direction = point - transform.position;
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f) return;
             facing = Quaternion.LookRotation(direction);
             turning = Quaternion.Angle(transform.rotation, facing) > 0.5f;
-            enabled = turning || recoilRemaining > 0f;
+            enabled = turning || recoilRemaining > 0f || hasAimPosition;
         }
 
         public void StopFacing()
         {
             turning = false;
-            enabled = recoilRemaining > 0f;
+            enabled = recoilRemaining > 0f || hasAimPosition;
         }
 
         public void PlayShot()
@@ -84,7 +95,9 @@ namespace CQB.Rescue
             if (aimCullingOverride && model)
             {
                 model.cullingMode = previousCullingMode;
+                model.transform.localRotation = previousModelRotation;
                 aimCullingOverride = false;
+                hasAimPosition = false;
                 current = 0;
             }
             enabled = turning;
@@ -97,20 +110,34 @@ namespace CQB.Rescue
             current = 0;
         }
 
-        // Enabled only during a turn or the short weapon recoil animation.
+        // Enabled during a turn, the combat aiming pose, or weapon recoil.
         void LateUpdate()
         {
+            using var profiler = PoseMarker.Auto();
             if (turning)
             {
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, 120f * Time.deltaTime);
                 turning = Quaternion.Angle(transform.rotation, facing) > 0.5f;
+            }
+            if (hasAimPosition && weaponVisual && model)
+            {
+                // The retargeted aiming clip has a lateral rifle heading. Correct the visual
+                // rig yaw as a whole so the weapon and both animated hands stay aligned.
+                Vector3 barrel = Vector3.ProjectOnPlane(-weaponVisual.forward, Vector3.up);
+                Vector3 desired = Vector3.ProjectOnPlane(aimPosition - weaponVisual.position, Vector3.up);
+                if (barrel.sqrMagnitude > 0.01f && desired.sqrMagnitude > 0.01f)
+                {
+                    float yaw = Vector3.SignedAngle(barrel, desired, Vector3.up);
+                    if (Mathf.Abs(yaw) > 0.1f)
+                        model.transform.rotation = Quaternion.AngleAxis(yaw, Vector3.up) * model.transform.rotation;
+                }
             }
             if (recoilRemaining > 0f && weaponVisual)
             {
                 recoilRemaining = Mathf.Max(0f, recoilRemaining - Time.deltaTime);
                 weaponVisual.localRotation = weaponRest * Quaternion.Euler(-recoilAngle * recoilRemaining / recoilSeconds, 0f, 0f);
             }
-            enabled = turning || recoilRemaining > 0f;
+            enabled = turning || recoilRemaining > 0f || hasAimPosition;
         }
     }
 }

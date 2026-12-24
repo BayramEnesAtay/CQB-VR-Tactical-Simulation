@@ -1,4 +1,5 @@
 using System;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -6,6 +7,8 @@ namespace CQB.Rescue
 {
     public sealed class EnemyPerception : MonoBehaviour
     {
+        static readonly ProfilerMarker VisionMarker = new("CQB.Rescue.Enemy.Vision");
+        static readonly ProfilerMarker HearingMarker = new("CQB.Rescue.Enemy.Hearing");
         [SerializeField, Min(0)] float hearingRadius = 8f;
         [SerializeField] bool reactToAlliedShots;
         [SerializeField] SceneTargetProvider targetProvider;
@@ -42,6 +45,7 @@ namespace CQB.Rescue
 
         void OnSound(Scene scene, Vector3 position)
         {
+            using var profiler = HearingMarker.Auto();
 #if UNITY_EDITOR
             using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Perception);
 #endif
@@ -61,6 +65,7 @@ namespace CQB.Rescue
 
         public void SampleVision(EnemyBlackboard state, float now)
         {
+            using var profiler = VisionMarker.Auto();
 #if UNITY_EDITOR
             using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Vision);
 #endif

@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using Unity.Profiling;
@@ -53,12 +55,17 @@ namespace CQB.Editor
         {
             RenderTexture target = null;
             GameObject probe = null;
+            int gameplayShots = 0;
+            void CountShot(ShotEvent shot) => gameplayShots++;
+            WeaponProjectileFlight.GameplayShotLaunched += CountShot;
             try
             {
                 if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                     throw new InvalidOperationException("Graphics device required for visual audit.");
                 await Task.Delay(1500);
                 var actors = Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                ReportCharacterCandidates();
+                Report("Armed NPC", actors.First(a => a.gameObject.activeSelf).GetComponentsInChildren<Renderer>(true));
                 var optional = actors.Single(a => !a.gameObject.activeSelf);
                 foreach (var actor in actors) actor.SetAutonomousEnabled(false);
                 var source = Object.FindFirstObjectByType<Camera>();
@@ -79,20 +86,46 @@ namespace CQB.Editor
                 using var draws = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
                 using var passes = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
                 using var triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
-                foreach (bool characterPreview in new[] { false, true })
+                var primary = actors.Single(a => a != optional);
+                foreach (string view in new[] { "scene", "interior-combat", "character-preview" })
                 {
-                    if (characterPreview)
+                    if (view == "interior-combat")
                     {
-                        // Isolate the character renderers for an editor-only visual cost comparison.
-                        // The normal scene view above is unchanged and may exclude both characters.
+                        Vector3 focus = primary.transform.position + Vector3.up * 1.35f;
+                        probe.transform.position = InteriorCameraPosition(primary);
+                        probe.transform.LookAt(focus);
+                        var targetRoot = new GameObject("Render audit combat target");
+                        targetRoot.transform.position = probe.transform.position;
+                        targetRoot.AddComponent<Health>().Protect();
+                        var aim = new GameObject("Aim point").transform;
+                        aim.SetParent(targetRoot.transform, false);
+                        var provider = targetRoot.AddComponent<SceneTargetProvider>();
+                        provider.Configure(targetRoot.transform, aim);
+                        foreach (var actor in actors)
+                        {
+                            Vector3 direction = Vector3.ProjectOnPlane(probe.transform.position - actor.transform.position, Vector3.up);
+                            if (direction.sqrMagnitude > 0.01f) actor.transform.rotation = Quaternion.LookRotation(direction);
+                            actor.GetComponent<EnemyPerception>().SetTargetProvider(provider);
+                            actor.SetAutonomousEnabled(true);
+                        }
+                    }
+                    if (view == "character-preview")
+                    {
+                        // Include the weapon renderers and stop gameplay while isolating both models.
                         const int previewLayer = 31;
                         optional.gameObject.SetActive(true);
-                        var skins = actors.SelectMany(a => a.GetComponentsInChildren<SkinnedMeshRenderer>()).ToArray();
-                        var bounds = skins[0].bounds;
-                        foreach (var skin in skins)
+                        foreach (var actor in actors)
                         {
-                            skin.gameObject.layer = previewLayer;
-                            bounds.Encapsulate(skin.bounds);
+                            actor.enabled = false;
+                            actor.GetComponentInChildren<Animator>().cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                            actor.GetComponent<EnemyAnimation>().Show("Aim");
+                        }
+                        var renderers = actors.SelectMany(a => a.GetComponentsInChildren<Renderer>()).ToArray();
+                        var bounds = renderers[0].bounds;
+                        foreach (var renderer in renderers)
+                        {
+                            renderer.gameObject.layer = previewLayer;
+                            bounds.Encapsulate(renderer.bounds);
                         }
                         camera.cullingMask = 1 << previewLayer;
                         camera.clearFlags = CameraClearFlags.SolidColor;
@@ -105,7 +138,18 @@ namespace CQB.Editor
                     }
                     foreach (bool enableSecond in new[] { false, true })
                     {
+                        int shotsBefore = gameplayShots;
                         optional.gameObject.SetActive(enableSecond);
+                        if (view == "interior-combat") await Task.Delay(1300);
+                        if (view == "character-preview")
+                        {
+                            foreach (var actor in actors.Where(a => a.gameObject.activeInHierarchy))
+                            {
+                                var poses = actor.GetComponent<EnemyAnimation>();
+                                poses.ResetPose();
+                                poses.Show("Aim");
+                            }
+                        }
                         for (int i = 0; i < 12; i++)
                         {
                             RenderPipeline.SubmitRenderRequest(camera, request);
@@ -129,7 +173,10 @@ namespace CQB.Editor
                         var frustum = GeometryUtility.CalculateFrustumPlanes(camera);
                         int visible = actors.Count(a => a.gameObject.activeInHierarchy &&
                             a.GetComponentsInChildren<Renderer>().Any(r => GeometryUtility.TestPlanesAABB(frustum, r.bounds)));
-                        Debug.Log($"VISUAL view={(characterPreview ? "character-preview" : "scene")} samples={samples} active={(enableSecond ? 2 : 1)} characterBoundsInFrustum={visible} submitMeanMs={cpuTotal/samples:F3} submitPeakMs={cpuPeak:F3} drawCalls={(draws.Valid ? (drawSum/(double)samples).ToString("F1") : "unavailable")} setPass={(passes.Valid ? (passSum/(double)samples).ToString("F1") : "unavailable")} triangles={(triangles.Valid ? (triangleSum/(double)samples).ToString("F1") : "unavailable")}");
+                        int engaging = actors.Count(a => a.gameObject.activeInHierarchy && a.CurrentAction == EnemyAction.Engage);
+                        Debug.Log($"VISUAL view={view} samples={samples} active={(enableSecond ? 2 : 1)} characterBoundsInFrustum={visible} engaging={engaging} shots={gameplayShots - shotsBefore} submitMeanMs={cpuTotal/samples:F3} submitPeakMs={cpuPeak:F3} drawCalls={(draws.Valid ? (drawSum/(double)samples).ToString("F1") : "unavailable")} setPass={(passes.Valid ? (passSum/(double)samples).ToString("F1") : "unavailable")} triangles={(triangles.Valid ? (triangleSum/(double)samples).ToString("F1") : "unavailable")}");
+                        RenderPipeline.SubmitRenderRequest(camera, request);
+                        SavePreview(target, $"Logs/rescue-combat-{view}-{(enableSecond ? 2 : 1)}.png");
                     }
                 }
                 EditorApplication.Exit(0);
@@ -137,8 +184,44 @@ namespace CQB.Editor
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
             finally
             {
+                WeaponProjectileFlight.GameplayShotLaunched -= CountShot;
                 if (target) { target.Release(); Object.Destroy(target); }
                 if (probe) Object.Destroy(probe);
+            }
+        }
+
+        static Vector3 InteriorCameraPosition(EnemyScenarioActor actor)
+        {
+            Vector3 eye = actor.transform.position + Vector3.up * 1.6f;
+            Vector3 markerDirection = Vector3.ProjectOnPlane(actor.marker.position - actor.transform.position, Vector3.up).normalized;
+            var directions = new[] { markerDirection, Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+            foreach (float distance in new[] { 2.8f, 2f, 1.4f })
+            foreach (var direction in directions)
+            {
+                if (!NavMesh.SamplePosition(actor.transform.position + direction * distance, out var floor, 0.4f, NavMesh.AllAreas)) continue;
+                Vector3 candidate = floor.position + Vector3.up * 1.55f;
+                if (Physics.CheckSphere(candidate, 0.12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Linecast(candidate, eye, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                    hit.collider.transform.IsChildOf(actor.transform)) return candidate;
+            }
+            return actor.marker.position + Vector3.up * 1.55f;
+        }
+
+        static void SavePreview(RenderTexture target, string path)
+        {
+            var previous = RenderTexture.active;
+            var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(path, image.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                Object.Destroy(image);
             }
         }
 
@@ -182,6 +265,7 @@ namespace CQB.Editor
         public static void Run()
         {
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/RescueEquipment.unity");
+            ReportCharacterCandidates();
             foreach (var actor in Object.FindObjectsByType<EnemyScenarioActor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 Report(actor.name, actor.GetComponentsInChildren<Renderer>(true));
             var hostage = Object.FindFirstObjectByType<HostageDecision>();
@@ -195,6 +279,18 @@ namespace CQB.Editor
             {
                 var animator = actor.GetComponentInChildren<Animator>(true);
                 Debug.Log($"RENDER ANIM {actor.name}: culling={animator.cullingMode}, human={animator.isHuman}, rootMotion={animator.applyRootMotion}");
+            }
+        }
+
+        static void ReportCharacterCandidates()
+        {
+            foreach (string name in new[] { "Dusman_TPose", "Bot_TPose" })
+            {
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Characters/Mixamo/{name}.fbx");
+                if (!model) continue;
+                Report("Candidate " + name, model.GetComponentsInChildren<Renderer>(true));
+                var animator = model.GetComponentInChildren<Animator>(true);
+                Debug.Log($"RENDER CANDIDATE {name} validHumanoid={(animator && animator.avatar && animator.avatar.isValid && animator.avatar.isHuman)}");
             }
         }
 

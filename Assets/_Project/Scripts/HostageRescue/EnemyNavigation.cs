@@ -1,11 +1,14 @@
 using UnityEngine;
 using UnityEngine.AI;
+using Unity.Profiling;
 
 namespace CQB.Rescue
 {
     [RequireComponent(typeof(NavMeshAgent))]
     public sealed class EnemyNavigation : MonoBehaviour
     {
+        static readonly ProfilerMarker RequestMarker = new("CQB.Rescue.Enemy.NavRequest");
+        static readonly ProfilerMarker PollMarker = new("CQB.Rescue.Enemy.NavPoll");
         NavMeshAgent Agent { get; set; }
         void Awake() => Agent = GetComponent<NavMeshAgent>();
         public bool Moving => Agent.isOnNavMesh && Agent.velocity.sqrMagnitude > 0.01f;
@@ -19,6 +22,7 @@ namespace CQB.Rescue
         }
         public bool Begin(Vector3 destination)
         {
+            using var profiler = RequestMarker.Auto();
 #if UNITY_EDITOR
             using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.NavRequest);
 #endif
@@ -26,6 +30,7 @@ namespace CQB.Rescue
         }
         public EnemyResult Poll(Vector3 destination)
         {
+            using var profiler = PollMarker.Auto();
 #if UNITY_EDITOR
             using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.NavPoll);
 #endif

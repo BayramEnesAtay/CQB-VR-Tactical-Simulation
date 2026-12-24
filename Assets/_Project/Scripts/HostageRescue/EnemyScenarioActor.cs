@@ -1,10 +1,12 @@
 using UnityEngine;
+using Unity.Profiling;
 
 namespace CQB.Rescue
 {
     [RequireComponent(typeof(EnemyNavigation), typeof(EnemyPerception), typeof(EnemyAnimation))]
     public sealed class EnemyScenarioActor : MonoBehaviour
     {
+        static readonly ProfilerMarker TickMarker = new("CQB.Rescue.Enemy.Tick");
         public Transform marker;
         [SerializeField, Min(0.05f)] float tickInterval = 0.15f;
         [SerializeField, Min(0.1f)] float reactionSeconds = 1f;
@@ -97,6 +99,7 @@ namespace CQB.Rescue
         }
         void Tick()
         {
+            using var profiler = TickMarker.Auto();
 #if UNITY_EDITOR
             using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Tick);
 #endif

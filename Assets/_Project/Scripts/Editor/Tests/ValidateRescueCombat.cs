@@ -65,6 +65,7 @@ namespace CQB.Editor
                 int shots = 0;
                 ulong lastId = 0;
                 bool validShotIds = true;
+                float firstVisualAngle = float.PositiveInfinity;
                 void OnShot(ShotEvent shot)
                 {
                     if (shot.Source != source) return;
@@ -72,7 +73,11 @@ namespace CQB.Editor
                     lastId = shot.Id;
                     shots++;
                     if (shots == 1)
-                        Debug.Log($"COMBAT FIRST SHOT origin={shot.Origin} target={actor.State.Target.LastPosition} controller={target.GetComponent<CharacterController>().bounds}");
+                    {
+                        var rifleVisual = actor.GetComponentsInChildren<Transform>().First(t => t.name == "NPC Rifle");
+                        firstVisualAngle = Vector3.Angle(-rifleVisual.forward, actor.State.Target.LastPosition - shot.Origin);
+                        Debug.Log($"COMBAT FIRST SHOT origin={shot.Origin} target={actor.State.Target.LastPosition} controller={target.GetComponent<CharacterController>().bounds} visualAngle={firstVisualAngle:F1}");
+                    }
                 }
 
                 WeaponProjectileFlight.GameplayShotLaunched += OnShot;
@@ -85,6 +90,7 @@ namespace CQB.Editor
                     await Until(() => target.Current < target.Maximum, "Autonomous NPC damages XR character controller");
                     Require(target.Current == target.Maximum - actor.GetComponent<WeaponDamageSource>().Damage, "One shot applies configured damage once");
                     Require(validShotIds && lastId != 0, "NPC shot carries unique ID and scene");
+                    Require(firstVisualAngle < 18f, "Visual rifle is aligned with the simulated shot");
                     Require(!actor.State.ReactionPending, "NPC ignores own shot sound");
 
                     var wall = Cube("Combat sight blocker", TestOrigin + new Vector3(0, 1f, 22f), new Vector3(3f, 3f, 0.2f));
