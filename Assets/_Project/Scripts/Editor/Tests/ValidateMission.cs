@@ -46,7 +46,26 @@ namespace CQB.Editor
                     var mission = Object.FindFirstObjectByType<MissionController>();
                     int results = 0;
                     mission.Finished += _ => results++;
+                    var pistol = Object.FindFirstObjectByType<SilahScript>();
+                    var muzzle = new GameObject("Mission test emitter").transform;
+                    muzzle.position = new Vector3(1000, 100, 1000);
+                    void Fire() => Require(WeaponProjectileFlight.Launch(pistol, muzzle, 8f, 60f, null), "Scene firearm launch");
+                    Fire();
+                    Require(mission.Report.Entries.Count == 0, "Pre-start shot excluded");
                     Require(mission.State == MissionState.Ready && mission.Elapsed == 0 && mission.Begin() && !mission.Begin(), "Single start");
+                    if (expected == MissionState.Success)
+                    {
+                        await Awaitable.WaitForSecondsAsync(0.25f);
+                        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        cube.transform.position = muzzle.position + Vector3.forward * 3f;
+                        cube.AddComponent<Health>();
+                        Physics.SyncTransforms();
+                        Fire();
+                        muzzle.rotation = Quaternion.LookRotation(Vector3.right);
+                        Fire();
+                        await Awaitable.WaitForSecondsAsync(0.3f);
+                        Require(mission.Report.Shots == 2 && mission.Report.Hits == 1 && mission.Report.Accuracy == 0.5f, "Live shot and miss attribution");
+                    }
                     var player = mission.player;
                     var body = player.GetComponent<CharacterController>();
                     var move = player.GetComponentInChildren<ContinuousMoveProvider>();
@@ -76,9 +95,16 @@ namespace CQB.Editor
                     await Awaitable.NextFrameAsync();
                     await Awaitable.NextFrameAsync();
                     Require(mission.State == expected && results == 1, expected.ToString());
+                    var report = mission.Report;
+                    Require(report.Result == expected && report.Score == (expected == MissionState.Success ? mission.scoring.evacuation : 0), "Outcome score");
+                    Require(report.PlayerInjuries == (expected == MissionState.PlayerLost ? 3 : 2) && report.HostageInjuries == (expected == MissionState.HostageLost ? 2 : 1), "Participant injury totals");
+                    int count = report.Entries.Count;
+                    Require(report.Entries[0].Kind == MissionEventKind.Started && report.Entries[count - 1].Kind == MissionEventKind.Finished && report.Duration == mission.Elapsed, "Event boundaries");
+                    if (expected == MissionState.Success) Fire();
+                    else Require(report.Accuracy == 0f, "Zero-shot accuracy");
                     float stopped = mission.Elapsed;
                     await Awaitable.NextFrameAsync();
-                    Require(stopped == mission.Elapsed && results == 1, "Frozen result and timer");
+                    Require(stopped == mission.Elapsed && results == 1 && report.Entries.Count == count, "Frozen result and timer");
                     var reload = EditorSceneManager.LoadSceneAsyncInPlayMode(Path, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Single));
                     while (!reload.isDone) await Awaitable.NextFrameAsync();
                 }

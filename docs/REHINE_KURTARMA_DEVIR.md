@@ -39,7 +39,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 4B. Davranış ve animasyon | Editörde tamamlandı | Devriye, gözlem, araştırma, korunma ve hareket yakalama pozları |
 | 4C. Oyun içi çatışma ve hasar | Editörde tamamlandı | NPC oyun silahı, ortak hasar sözleşmesi, oyuncu/rehine/NPC sağlığı ve etkisizleşme |
 | 4D. Kalite ve kabul | Editör doğrulaması tamamlandı | NPC dokuları, silah mesh'i ve masaüstü render ölçümü doğrulandı. APK üretimi ertelendi, fiziksel Quest 2 kabulü açık |
-| 5. Görev yönetimi | 5A ve 5B uygulandı | Başlatma, süre, tahliye ve kayıp sonuçları. Olay kaydı, puanlama, VR raporu ve geniş regresyon bekliyor |
+| 5. Görev yönetimi | 5A–5C editörde doğrulandı | Görev akışı, bölgesel yaralanma, olay kaydı ve puanlama hazır. VR raporu ve geniş regresyon bekliyor |
 | 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
@@ -150,3 +150,11 @@ Ekipman istasyonundaki **GÖREVE BAŞLA** düğmesi XR seçiminde süreyi başla
 - Tek bacak yaralanmasında sanal hareket hızı başlangıcın %55’ine, iki bacakta yaklaşık %30’una iner. Tekrarlanan uzuv yaralanmaları bir can havuzunu tüketmez.
 - Göğüs ve karın isabeti kritik durum başlatır. Varsayılan 30 saniyelik oyun süresi içinde ikinci gövde isabeti veya sürenin dolması ölüm durumuna geçiş yapar. Baş isabeti doğrudan terminaldir. Bu kurallar oynanış varsayımlarıdır ve tıbbi öngörü sağlamaz.
 - Test girişleri **CQB.Editor.ValidateMission.Run** ve **CQB.Editor.ValidateRescueCombat.Run**. Fiziksel XR düğme erişimi, kol tutuşu ve hareket konforu cihaz kabulünde kontrol edilecek.
+
+## Faz 5C — Olay kaydı ve puanlama
+
+Görev başlarken MissionController.Report açılır. Başlangıç, atış, kabul edilmiş yaralanma, tahliye ve bitiş olayları sahneye ait bellekte zaman damgasıyla tutulur. Görev bittiğinde rapor son hâlini alır ve Finished olayı yayınlanır. Sahne yenilenince kayıt sıfırlanır. Görevden önceki yaralanmalar koruma bonuslarını etkiler. Görev öncesi atışlar atış istatistiğine girmez.
+
+Başarılı tahliye 600, yaralanmamış rehine 300, yaralanmamış oyuncu 100 puan getirir. Başarısız görev sıfır puandır. Değerler ekipman istasyonundaki MissionController bileşeninden ayarlanabilir. İsabet oranı oyuncunun NPC yaralanmasına neden olan atışlarının toplam oyuncu atışlarına oranıdır. Atış yoksa sıfır döner. Süre ve isabet oranı bilgilendirme amaçlıdır.
+
+ValidateMission ve ValidateRescueCombat Play Mode koşuları geçti. İki oyuncu atışından bir isabet %50 olarak doğrulandı. VR sonuç paneli ve yeniden başlatma 5D kapsamındadır.

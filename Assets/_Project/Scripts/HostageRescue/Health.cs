@@ -26,6 +26,7 @@ namespace CQB.Rescue
         public bool IsAlive => State != VitalState.Deceased;
         public int InjuryCount { get; private set; }
         public InjuryZone LastZone { get; private set; }
+        internal static event Action<DamageInfo> InjuryRecorded;
         public event Action<DamageInfo> Damaged;
         public event Action Depleted;
 
@@ -99,7 +100,9 @@ namespace CQB.Rescue
                 CancelInvoke(nameof(Expire));
                 State = VitalState.Deceased;
             }
-            Damaged?.Invoke(new DamageInfo(damage.Shot, transform, damage.Position, zone));
+            var accepted = new DamageInfo(damage.Shot, transform, damage.Position, zone);
+            InjuryRecorded?.Invoke(accepted);
+            Damaged?.Invoke(accepted);
             if (terminal) Depleted?.Invoke();
             return true;
         }
