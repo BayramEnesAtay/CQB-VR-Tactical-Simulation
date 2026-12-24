@@ -50,6 +50,15 @@ namespace CQB.Rescue
             health = GetComponent<Health>();
             home = transform.position;
         }
+        internal bool PlaceAtStartPosition(Vector3 point, Transform patrol)
+        {
+            var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+            if (!agent.isOnNavMesh || !agent.Warp(point)) return false;
+            home = transform.position;
+            marker = patrol;
+            return true;
+        }
+
         void OnEnable()
         {
             perception.SoundHeard += OnSoundHeard;

@@ -14,6 +14,7 @@ namespace CQB.Rescue
         Canvas canvas;
         Font font;
         public Button RestartButton { get; private set; }
+        public Button NewScenarioButton { get; private set; }
         public bool Visible => canvas && canvas.gameObject.activeInHierarchy;
         public bool Restarting { get; private set; }
 
@@ -80,7 +81,7 @@ namespace CQB.Rescue
             var background = root.gameObject.AddComponent<Image>();
             background.color = new Color32(13, 26, 37, 255);
             var accent = report.Result == MissionState.Success ? new Color32(99, 230, 186, 255) : new Color32(255, 159, 119, 255);
-            Caption(root, "GÖREV RAPORU", 252, 26, new Color32(190, 206, 215, 255));
+            Caption(root, $"GÖREV RAPORU     /     SENARYO {report.Layout.Seed:000000}", 252, 26, new Color32(190, 206, 215, 255));
             Caption(root, mission.label.text, 190, 45, accent);
             int seconds = Mathf.FloorToInt(report.Duration);
             Caption(root, $"{report.Score} PUAN     /     {seconds / 60:00}:{seconds % 60:00}", 110, 40, Color.white);
@@ -88,23 +89,34 @@ namespace CQB.Rescue
             Caption(root, accuracy, 30, 31, Color.white);
             Caption(root, $"Oyuncu yaralanmaları: {report.PlayerInjuries}     Rehine yaralanmaları: {report.HostageInjuries}", -36, 26, Color.white);
             Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -103, 28, accent);
-            var control = Rect(root, "Restart", 0, -213, 520, 96);
+            var control = Rect(root, "Restart", -210, -213, 396, 96);
             var image = control.gameObject.AddComponent<Image>();
             image.color = new Color32(128, 219, 241, 255);
             RestartButton = control.gameObject.AddComponent<Button>();
             RestartButton.targetGraphic = image;
             RestartButton.onClick.AddListener(Restart);
-            Caption(control, "YENİDEN BAŞLAT", 0, 33, Color.black);
+            Caption(control, "AYNI SENARYOYU TEKRARLA", 0, 23, Color.black);
+            var next = Rect(root, "New Scenario", 210, -213, 396, 96);
+            var nextImage = next.gameObject.AddComponent<Image>();
+            nextImage.color = new Color32(99, 230, 186, 255);
+            NewScenarioButton = next.gameObject.AddComponent<Button>();
+            NewScenarioButton.targetGraphic = nextImage;
+            NewScenarioButton.onClick.AddListener(() => Reload(true));
+            Caption(next, "YENİ SENARYO", 0, 26, Color.black);
         }
 
-        public void Restart()
+        public void Restart() => Reload(false);
+
+        void Reload(bool different)
         {
             if (!Visible || Restarting || mission.State <= MissionState.Running) return;
             Restarting = true;
-            RestartButton.interactable = false;
+            RestartButton.interactable = NewScenarioButton.interactable = false;
             try
             {
                 var scene = gameObject.scene;
+                var layout = mission.GetComponent<ScenarioLayout>();
+                if (layout) ScenarioLayout.RequestReload(scene.path, different ? layout.NextSeed() : layout.Current.Seed);
                 var options = new LoadSceneParameters(LoadSceneMode.Single);
 #if UNITY_EDITOR
                 var operation = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(scene.path, options);
@@ -116,7 +128,8 @@ namespace CQB.Rescue
             catch (System.Exception error)
             {
                 Restarting = false;
-                RestartButton.interactable = true;
+                ScenarioLayout.RequestReload(null, 0);
+                RestartButton.interactable = NewScenarioButton.interactable = true;
                 Debug.LogException(error, this);
             }
         }

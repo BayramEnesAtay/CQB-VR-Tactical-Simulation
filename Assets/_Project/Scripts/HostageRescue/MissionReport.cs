@@ -43,6 +43,7 @@ namespace CQB.Rescue
     {
         readonly List<MissionEntry> entries = new(256);
         public IReadOnlyList<MissionEntry> Entries { get; }
+        public ScenarioLayout.Selection Layout { get; internal set; }
         public int Shots { get; private set; }
         public int Hits { get; private set; }
         public int PlayerInjuries { get; private set; }

@@ -41,7 +41,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 4D. Kalite ve kabul | Editör doğrulaması tamamlandı | NPC dokuları, silah mesh'i ve masaüstü render ölçümü doğrulandı. APK üretimi ertelendi, fiziksel Quest 2 kabulü açık |
 | 5. Görev yönetimi | 5A–5E editörde doğrulandı | Görev sonuçları, yaralanma, rapor ve yeniden başlatma regresyonları geçti. Fiziksel XR kabulü açık |
 | 6. Düşman AI (eski numara) | Faz 4'e taşındı | Güncel kapsam ve kabul durumu için 4A–4D satırlarına bakın. |
-| 7. Senaryo çeşitliliği | Bekliyor | Birden fazla karakter, yapılandırılabilir spawn noktaları, tekrar edilebilir rastgele seçimler |
+| 7. Senaryo çeşitliliği | Editör prototipi | Tek rehine, bir veya iki düşman, numarayla tekrarlanabilir yerleşimler ve VR raporundan yeniden seçim |
 | 8. Son kalite | Bekliyor | İç mekân detayları, sesler, aydınlatma, performans profili ve Quest 2 testleri |
 | 9. Multiplayer | Gelecek | İki Quest 2, oyuncu kimliği ve yetkili görev durumu, senkronize karakter ve etkileşimler |
 | 10. Mobilya algılama | Gelecek araştırması | Ayrı offline mobilya tespit modeli, JSON ve prefab eşleştirmesi |
@@ -50,7 +50,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 
 [İlk devir tablosunda](https://github.com/BayramEnesAtay/CQB-VR-Tactical-Simulation/blob/2baaa4476b60f8f8d34d3622fba8e7522936bfb7/docs/REHINE_KURTARMA_DEVIR.md#L36-L39) navigasyon 4, görev yönetimi 5, düşman AI 6 ve senaryo çeşitliliği 7 idi. [e2b96bf değişikliğinde](https://github.com/BayramEnesAtay/CQB-VR-Tactical-Simulation/commit/e2b96bf54b51eb00eb0884d13aa6ba5e8c0da3a8) navigasyon rehine aşamasına 3.1 olarak bağlandı. Düşman AI 4'e alındı. Görev yönetimi ve senaryo çeşitliliği eski numaralarını korudu. Yukarıdaki 6 satırı tarihsel eşleştirmedir.
 
-Faz 7 için mevcut tek rehineyi farklı başlangıç noktalarına bağlarken RescueZone.hostage ve MissionController'ın aynı rehineyi izlediğini doğrulayın. Birden fazla rehine eşzamanlı etkin olacaksa önce kaç kişinin tahliye edilmesi gerektiğini tanımlayın. Senaryo hedefinde geçen teslim olma davranışı da ayrıca kapsam kararı bekliyor. İlk tabloda buna ayrı bir faz verilmemiştir.
+Faz 7 mevcut rehine örneğini taşır. RescueZone.hostage ve MissionController aynı rehineyi izler. Birden fazla rehine eşzamanlı etkin olacaksa önce kaç kişinin tahliye edilmesi gerektiğini tanımlayın. Senaryo hedefinde geçen teslim olma davranışı da ayrıca kapsam kararı bekliyor. İlk tabloda buna ayrı bir faz verilmemiştir.
 
 Faz 4'e devam edecek geliştirici [Faz 4 devam planını](FAZ4_DEVAM_PLANI.md) ve güncel [Faz 4 uygulama raporunu](FAZ4_UYGULAMA_RAPORU.md) okuyup 4D cihaz kabulünden devam etmeli. İlk plan [Faz 4 düşman AI planı](FAZ4_DUSMAN_AI_PLANI.md) dosyasında. 4A, 4B ve 4C test girişlerini yeniden çalıştırmak için `ValidateEnemyPerception`, `ValidateEnemyBehavior` ve `ValidateRescueCombat` sınıfları kullanılabilir.
 
@@ -178,3 +178,15 @@ Yeniden Başlat düğmesi aynı sahneyi asenkron olarak yükler. Yükleme sıras
 RescueEquipment sahnesinde ValidateMission başarı, rehine kaybı ve oyuncu kaybını, sonuçların sabit kalmasını, raporu ve çift yeniden başlatma korumasını doğruladı. ValidateOptionalNpc tek ve iki aktif NPC ile fizik tetikleyicisinden gelen tahliyede birer sonuç ve varsayılan ayarlarla 1.000 puan kaydetti. Yeniden yüklemede tek NPC, boş kayıt, sıfır puan ve kapalı rapor doğrulandı. Bu tahliye testi rehineyi NavMesh üzerinde bölgeye taşır. Başlangıçtan tahliyeye kadar fiziksel XR yürüyüşü ayrıca denenmelidir.
 
 ValidateRescueCombat, ValidateRescueNpc, ValidateRescueDoors (11/11), ValidateEnemyBehavior, ValidateEnemyPerception, ValidateAvatarCrouch (yürüyüş dahil) ve ValidateProjectileFlight geçti. İki NPC çatışma örneğinde 54 AI karar döngüsü, 0,3669 ms yönetilen AI kare tepe süresi, 0 B ölçülen AI GC tahsisi ve NPC başına dört atış kaydedildi. Poligon havuzu dört görsel nesnede sabit kaldı. Yerel kanıtlar Logs/5E-Validate*.log ve Logs/5E-EvacuationReport.log dosyalarındadır. Fiziksel Quest 2 kabulü açık.
+
+## Faz 7 — Senaryo çeşitliliği
+
+RescueEquipment açılışında **000000** önceki tek NPC düzenini korur. Ekipman istasyonundaki ScenarioLayout bileşeninin Initial Seed alanına 1–999999 arasında bir numara girilebilir. Raporun **Aynı Senaryoyu Tekrarla** seçeneği son numarayı, **Yeni Senaryo** ise farklı bir yerleşimi yükler. Görev puanı ve yaralanmalar sıfırlanır. Tekrar garantisi aynı sahne, aynı sıralı nokta listesi ve aynı geçerlilik koşulları için geçerlidir. Hareket ve oyuncu kararları kayıtlı oynatılmaz.
+
+Hierarchy içindeki **Scenario Points** altında H1–H5 rehine, N1–N7 NPC başlangıcı ve P1–P7 devriye hedefi olarak kullanılır. Inspector içindeki Routes dizisi her başlangıcı kendi devriye hedefiyle eşleştirir. Başlangıç adları rapor kimliği olarak kullanıldığı için benzersiz olmalıdır. Sahnedeki noktaları düzenlemek için mevcut Transform değerlerini değiştirin. RescueLayoutSetup.Build yalnızca ilk kurulum içindir.
+
+Sahne yüklenirken NavMesh yakınlığı, devriye yolunun tam olması, kapsül boşluğu, kapı menteşelerine uzaklık ve karakterlerin başlangıç/hedef ayrımı denetlenir. Uygun kombinasyon kalmazsa varsayılan düzen kullanılır. Kapıların o anki konumu yüzünden rehinenin dışarıya kesintisiz yolu olması şart koşulmaz. Oda değişikliklerinde kapıların açılmasıyla tahliye yolunun yeniden kurulabildiğini ayrıca sınayın.
+
+ValidateScenarioLayout.Run için 100 numara iki kez seçildi. 83 farklı düzen, 17 tek ve 83 çift NPC seçimi görüldü. Seçilen rotalar NavMesh üzerinde ve kapılardan uzaktaydı. Unity rastgele sayı dizisi korundu. Sahne yenilemesiyle yeni düzen, aynı düzenin tekrarı, canlı tahliye, temiz görev kaydı ve geçersiz başlangıçların elenmesi geçti. 100 numara seçim ve yol doğrulamasını kapsar. Tam görev akışı örnek yerleşimlerle çalıştırıldı. Yerel kanıt Logs/7-final.log dosyasındadır. Quest 2 cihaz kabulü açık.
+
+Yerleşim entegrasyonundan sonra ValidateMission, ValidateOptionalNpc, ValidateEnemyBehavior, ValidateRescueDoors (11/11) ve ValidateRescueCombat geçti. İki NPC çatışma testinde dört/dört atış ve karar döngülerinde 0 B GC ölçüldü. Bu ölçüm sahne açılışındaki yerleşim oluşturma maliyetini kapsamaz.
