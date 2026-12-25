@@ -17,7 +17,9 @@ namespace CQB.Editor
     {
         public const string ConfigAssetPath = "Assets/_Project/HostageRescue/RescueMultiplayerConfig.asset";
         public const string CoopPlayerPrefabPath = "Assets/_Project/HostageRescue/CoopPlayer.prefab";
+        public const string WorldSyncPrefabPath = "Assets/_Project/HostageRescue/RescueWorldSync.prefab";
         public const string RescueScenePath = "Assets/_Project/Scenes/RescueEquipment.unity";
+        const string KeypadAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         const string DefaultNetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
         const string HeadMaterialPath = "Assets/_Project/Materials/Swat_Head.mat";
         const string BodyMaterialPath = "Assets/_Project/Materials/Swat_Body.mat";
@@ -31,7 +33,9 @@ namespace CQB.Editor
         {
             RescueMultiplayerConfig config = CreateOrUpdateConfig();
             GameObject coopPlayerPrefab = CreateOrUpdateCoopPlayerPrefab(config);
+            GameObject worldSyncPrefab = CreateOrUpdateWorldSyncPrefab();
             NetworkPrefabsList prefabsList = EnsureNetworkPrefabRegistered(coopPlayerPrefab);
+            EnsureNetworkPrefabRegistered(worldSyncPrefab);
 
             Scene scene = EditorSceneManager.OpenScene(RescueScenePath, OpenSceneMode.Single);
             if (!scene.IsValid())
@@ -69,6 +73,7 @@ namespace CQB.Editor
 
             sessionManager.config = config;
             sessionManager.networkManager = networkManager;
+            sessionManager.worldSyncPrefab = worldSyncPrefab;
 
             BuildOrReplaceLobbyPanel(scene, sessionManager);
 
@@ -85,7 +90,7 @@ namespace CQB.Editor
                 throw new InvalidOperationException($"Failed to save scene: {RescueScenePath}");
             }
 
-            Debug.Log("MULTIPLAYER SETUP PASS: NGO 2.14.0, maxPlayers=4, tickRate=30, CoopPlayer registered");
+            Debug.Log("MULTIPLAYER SETUP PASS: NGO 2.14.0, maxPlayers=4, tickRate=30, CoopPlayer+WorldSync registered");
         }
 
         static RescueMultiplayerConfig CreateOrUpdateConfig()
@@ -163,6 +168,31 @@ namespace CQB.Editor
                 if (savedPrefab == null)
                 {
                     throw new InvalidOperationException($"Failed to save prefab: {CoopPlayerPrefabPath}");
+                }
+
+                return savedPrefab;
+            }
+            finally
+            {
+                Object.DestroyImmediate(tempRoot);
+            }
+        }
+
+        static GameObject CreateOrUpdateWorldSyncPrefab()
+        {
+            EnsureParentDirectory(WorldSyncPrefabPath);
+
+            GameObject tempRoot = new GameObject("RescueWorldSync");
+            try
+            {
+                tempRoot.AddComponent<NetworkObject>();
+                tempRoot.AddComponent<RescueWorldSync>();
+                tempRoot.AddComponent<RescueCombatSync>();
+
+                GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, WorldSyncPrefabPath);
+                if (savedPrefab == null)
+                {
+                    throw new InvalidOperationException($"Failed to save prefab: {WorldSyncPrefabPath}");
                 }
 
                 return savedPrefab;
@@ -252,12 +282,12 @@ namespace CQB.Editor
                 // Place neatly to the side of Mission Start (local x=+0.95) and away from weapons
                 // on the equipment table (local x in [-0.7, +0.55]), facing +Z toward the player.
                 panelGo.transform.SetPositionAndRotation(
-                    stationTransform.TransformPoint(new Vector3(1.78f, 1.35f, 0.40f)),
+                    stationTransform.TransformPoint(new Vector3(1.82f, 1.35f, 0.40f)),
                     stationTransform.rotation);
             }
             else
             {
-                panelGo.transform.SetPositionAndRotation(new Vector3(-7.87f, 1.35f, -17.25f), Quaternion.identity);
+                panelGo.transform.SetPositionAndRotation(new Vector3(-7.83f, 1.35f, -17.25f), Quaternion.identity);
             }
 
             Material panelMat = AssetDatabase.LoadAssetAtPath<Material>(PanelMaterialPath);
@@ -267,7 +297,7 @@ namespace CQB.Editor
             board.name = "PanelBoard";
             board.transform.SetParent(panelGo.transform, false);
             board.transform.localPosition = Vector3.zero;
-            board.transform.localScale = new Vector3(0.78f, 0.56f, 0.04f);
+            board.transform.localScale = new Vector3(0.86f, 1.04f, 0.04f);
             Collider boardCol = board.GetComponent<Collider>();
             if (boardCol != null) Object.DestroyImmediate(boardCol);
             if (panelMat != null && board.TryGetComponent(out MeshRenderer boardRenderer))
@@ -275,23 +305,92 @@ namespace CQB.Editor
                 boardRenderer.sharedMaterial = panelMat;
             }
 
-            CreatePanelLabel(panelGo.transform, "TitleLabel", "CO-OP LOBİ", new Vector3(0f, 0.21f, 0.03f), 48, 0.0045f, Color.white);
-            TextMesh statusLabel = CreatePanelLabel(panelGo.transform, "StatusLabel", "DURUM: Tek Oyunculu", new Vector3(0f, 0.12f, 0.03f), 42, 0.0038f, Color.white);
-            TextMesh codeLabel = CreatePanelLabel(panelGo.transform, "CodeLabel", "KOD: ------", new Vector3(0f, 0.04f, 0.03f), 48, 0.0042f, new Color(0.55f, 0.92f, 1f));
-            TextMesh playersLabel = CreatePanelLabel(panelGo.transform, "PlayersLabel", "OYUNCULAR: 0/4", new Vector3(0f, -0.04f, 0.03f), 42, 0.0038f, Color.white);
+            CreatePanelLabel(panelGo.transform, "TitleLabel", "CO-OP LOBİ", new Vector3(0f, 0.46f, 0.03f), 48, 0.0044f, Color.white);
+            TextMesh statusLabel = CreatePanelLabel(panelGo.transform, "StatusLabel", "DURUM: Tek Oyunculu", new Vector3(0f, 0.395f, 0.03f), 42, 0.0036f, Color.white);
+            TextMesh codeLabel = CreatePanelLabel(panelGo.transform, "CodeLabel", "KOD: ------", new Vector3(0f, 0.335f, 0.03f), 46, 0.0040f, new Color(0.55f, 0.92f, 1f));
+            TextMesh playersLabel = CreatePanelLabel(panelGo.transform, "PlayersLabel", "OYUNCULAR: 0/4", new Vector3(0f, 0.275f, 0.03f), 42, 0.0036f, Color.white);
+            TextMesh inputCodeLabel = CreatePanelLabel(panelGo.transform, "InputCodeLabel", "GİRİŞ: ______", new Vector3(0f, 0.21f, 0.03f), 46, 0.0040f, new Color(1f, 0.92f, 0.45f));
 
+            Vector3 actionButtonScale = new Vector3(0.24f, 0.088f, 0.04f);
             XRSimpleInteractable hostButton = CreateLobbyButton(
                 panelGo.transform,
                 "HostButton",
                 "ODA KUR",
-                new Vector3(-0.18f, -0.17f, 0.03f),
+                new Vector3(-0.27f, 0.115f, 0.03f),
+                actionButtonScale,
+                44,
+                0.0034f,
+                buttonMat);
+
+            XRSimpleInteractable joinButton = CreateLobbyButton(
+                panelGo.transform,
+                "JoinButton",
+                "KATIL",
+                new Vector3(0f, 0.115f, 0.03f),
+                actionButtonScale,
+                44,
+                0.0034f,
                 buttonMat);
 
             XRSimpleInteractable leaveButton = CreateLobbyButton(
                 panelGo.transform,
                 "LeaveButton",
                 "AYRIL",
-                new Vector3(0.18f, -0.17f, 0.03f),
+                new Vector3(0.27f, 0.115f, 0.03f),
+                actionButtonScale,
+                44,
+                0.0034f,
+                buttonMat);
+
+            const int columns = 6;
+            const float keySpacingX = 0.078f;
+            const float keySpacingY = 0.066f;
+            const float keypadTopY = 0.005f;
+            Vector3 keyScale = new Vector3(0.068f, 0.056f, 0.04f);
+
+            int keyCount = KeypadAlphabet.Length;
+            XRSimpleInteractable[] keyButtons = new XRSimpleInteractable[keyCount];
+            string[] keyChars = new string[keyCount];
+
+            for (int i = 0; i < keyCount; i++)
+            {
+                int col = i % columns;
+                int row = i / columns;
+                float x = (col - 2.5f) * keySpacingX;
+                float y = keypadTopY - (row * keySpacingY);
+                string token = KeypadAlphabet[i].ToString();
+
+                keyChars[i] = token;
+                keyButtons[i] = CreateLobbyButton(
+                    panelGo.transform,
+                    $"KeyButton_{token}",
+                    token,
+                    new Vector3(x, y, 0.03f),
+                    keyScale,
+                    48,
+                    0.0034f,
+                    buttonMat);
+            }
+
+            Vector3 utilityButtonScale = new Vector3(0.24f, 0.076f, 0.04f);
+            XRSimpleInteractable backspaceButton = CreateLobbyButton(
+                panelGo.transform,
+                "BackspaceButton",
+                "SİL",
+                new Vector3(-0.145f, -0.43f, 0.03f),
+                utilityButtonScale,
+                44,
+                0.0034f,
+                buttonMat);
+
+            XRSimpleInteractable clearButton = CreateLobbyButton(
+                panelGo.transform,
+                "ClearButton",
+                "TEMİZLE",
+                new Vector3(0.145f, -0.43f, 0.03f),
+                utilityButtonScale,
+                44,
+                0.0034f,
                 buttonMat);
 
             RescueCoopLobbyPanel lobbyPanel = panelGo.AddComponent<RescueCoopLobbyPanel>();
@@ -299,8 +398,14 @@ namespace CQB.Editor
             lobbyPanel.statusLabel = statusLabel;
             lobbyPanel.codeLabel = codeLabel;
             lobbyPanel.playersLabel = playersLabel;
+            lobbyPanel.inputCodeLabel = inputCodeLabel;
             lobbyPanel.hostButton = hostButton;
+            lobbyPanel.joinButton = joinButton;
             lobbyPanel.leaveButton = leaveButton;
+            lobbyPanel.backspaceButton = backspaceButton;
+            lobbyPanel.clearButton = clearButton;
+            lobbyPanel.keyButtons = keyButtons;
+            lobbyPanel.keyChars = keyChars;
 
             EditorUtility.SetDirty(lobbyPanel);
         }
@@ -365,6 +470,9 @@ namespace CQB.Editor
             string name,
             string caption,
             Vector3 localPosition,
+            Vector3 localScale,
+            int fontSize,
+            float characterSize,
             Material buttonMat)
         {
             GameObject button = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -372,7 +480,7 @@ namespace CQB.Editor
             button.transform.SetParent(parent, false);
             button.transform.localPosition = localPosition;
             button.transform.localRotation = Quaternion.identity;
-            button.transform.localScale = new Vector3(0.32f, 0.12f, 0.04f);
+            button.transform.localScale = localScale;
 
             if (buttonMat != null && button.TryGetComponent(out MeshRenderer renderer))
             {
@@ -384,8 +492,8 @@ namespace CQB.Editor
                 name + "Label",
                 caption,
                 localPosition + new Vector3(0f, 0f, 0.03f),
-                48,
-                0.0038f,
+                fontSize,
+                characterSize,
                 Color.black);
 
             return button.AddComponent<XRSimpleInteractable>();

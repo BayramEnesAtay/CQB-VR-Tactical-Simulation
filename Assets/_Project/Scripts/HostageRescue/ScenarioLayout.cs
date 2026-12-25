@@ -174,6 +174,18 @@ namespace CQB.Rescue
             return 0;
         }
 
+        public bool ApplySeed(int seed)
+        {
+            if (!mission) mission = GetComponent<MissionController>();
+            if (!hostage && mission && mission.zone && mission.zone.hostage)
+                hostage = mission.zone.hostage.transform;
+            if (candidates.Count == 0) Rebuild();
+            if (optional) optional.gameObject.SetActive(false);
+            requested = seed;
+            Apply(seed);
+            return Ready;
+        }
+
         void Apply(int seed)
         {
             int index = Index(seed);
@@ -196,7 +208,7 @@ namespace CQB.Rescue
                 }
             }
             else if (seed != 0) Debug.LogWarning("No valid scenario. Using default layout.", this);
-            mission.Report.Layout = Current;
+            if (mission) mission.Report.Layout = Current;
             Ready = true;
         }
 

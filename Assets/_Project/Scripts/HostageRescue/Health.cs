@@ -107,6 +107,31 @@ namespace CQB.Rescue
             return true;
         }
 
+        public bool ApplyReplicatedDamage(Vector3 point, InjuryZone zone, VitalState authoritativeState, int authoritativeInjuryCount)
+        {
+            if (zone < InjuryZone.LeftArm || zone > InjuryZone.Head) return false;
+            if (authoritativeInjuryCount < 0) return false;
+            if (authoritativeInjuryCount <= InjuryCount && State == authoritativeState) return false;
+
+            if (!float.IsFinite(point.sqrMagnitude)) point = transform.position;
+            LastZone = zone;
+            InjuryCount = authoritativeInjuryCount;
+            affected |= 1 << (int)zone;
+            if (zone == InjuryZone.LeftLeg || zone == InjuryZone.RightLeg)
+            {
+                float factor = Injured(InjuryZone.LeftLeg) && Injured(InjuryZone.RightLeg) ? legMobility * legMobility : legMobility;
+                if (move) move.moveSpeed = baseSpeed * factor;
+                if (agent) agent.speed = baseSpeed * factor;
+            }
+
+            CancelInvoke(nameof(Expire));
+            bool becameDeceased = State != VitalState.Deceased && authoritativeState == VitalState.Deceased;
+            State = authoritativeState;
+            Damaged?.Invoke(new DamageInfo(default, transform, point, zone));
+            if (becameDeceased) Depleted?.Invoke();
+            return true;
+        }
+
         // Approximate regions on the existing upright collider, including the tracked XR capsule.
         InjuryZone Classify(Vector3 point)
         {

@@ -8,12 +8,21 @@ namespace CQB.Rescue
 
     public sealed class MissionController : MonoBehaviour
     {
+        public static Func<MissionController, bool> BeginInterceptor;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            BeginInterceptor = null;
+        }
+
         public Health player;
         public RescueZone zone;
         public XRSimpleInteractable startButton;
         public TextMesh label;
         public MissionScoreRules scoring = new();
         public MissionReport Report { get; } = new();
+        public bool SuppressLocalCompletion { get; set; }
         Health hostage;
         readonly System.Collections.Generic.HashSet<ulong> playerShots = new(256);
 
@@ -21,6 +30,7 @@ namespace CQB.Rescue
         float elapsed;
         public MissionState State { get; private set; }
         public float Elapsed => State == MissionState.Running ? Time.time - started : elapsed;
+        public event Action Started;
         public event Action<MissionState> Finished;
 
         void Awake() => gameObject.AddComponent<MissionReportPanel>();
@@ -51,13 +61,63 @@ namespace CQB.Rescue
 
         public bool Begin()
         {
-            if (State != MissionState.Ready || !player.IsAlive || !hostage.IsAlive ||
+            if (BeginInterceptor != null && BeginInterceptor(this)) return true;
+            return BeginAuthoritative();
+        }
+
+        public bool BeginAuthoritative()
+        {
+            if (hostage == null && zone != null && zone.hostage != null)
+                hostage = zone.hostage.GetComponent<Health>();
+            if (State != MissionState.Ready || !player || !player.IsAlive || !hostage || !hostage.IsAlive ||
                 zone.hostage.State == HostageState.Rescued) return false;
             Report.Start(player, hostage);
             started = Time.time;
             State = MissionState.Running;
-            label.text = "GÖREV AKTİF";
+            if (label) label.text = "GÖREV AKTİF";
+            Started?.Invoke();
             return true;
+        }
+
+        public void ApplyNetworkMissionState(MissionState state, float syncedDuration)
+        {
+            if (hostage == null && zone != null && zone.hostage != null)
+                hostage = zone.hostage.GetComponent<Health>();
+
+            if (state == MissionState.Running)
+            {
+                if (State != MissionState.Running)
+                {
+                    if (player && hostage) Report.Start(player, hostage);
+                    started = Time.time - syncedDuration;
+                    State = MissionState.Running;
+                    if (label) label.text = "GÖREV AKTİF";
+                    Started?.Invoke();
+                }
+            }
+            else if (state > MissionState.Running)
+            {
+                if (State != state)
+                {
+                    if (State == MissionState.Ready && player && hostage)
+                        Report.Start(player, hostage);
+                    elapsed = syncedDuration;
+                    State = state;
+                    if (label)
+                    {
+                        label.text = state == MissionState.Success ? "TAHLİYE BAŞARILI" :
+                            state == MissionState.PlayerLost ? "OYUNCU KAYBEDİLDİ" : "REHİNE KAYBEDİLDİ";
+                    }
+                    Report.Close(state, elapsed, scoring);
+                    Finished?.Invoke(state);
+                }
+            }
+            else if (State != MissionState.Ready)
+            {
+                elapsed = 0f;
+                State = MissionState.Ready;
+                if (label) label.text = "GÖREVE BAŞLA";
+            }
         }
 
         void OnEvacuation()
@@ -92,6 +152,7 @@ namespace CQB.Rescue
 
         void LateUpdate()
         {
+            if (SuppressLocalCompletion) return;
             if (!pending) return;
             pending = false;
             if (State != MissionState.Running) return;

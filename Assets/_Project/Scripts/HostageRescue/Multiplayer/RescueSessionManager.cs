@@ -22,12 +22,15 @@ namespace CQB.Rescue.Coop
 
         public RescueMultiplayerConfig config;
         public NetworkManager networkManager;
+        public GameObject worldSyncPrefab;
 
         ISession activeSession;
+        NetworkObject spawnedWorldSync;
         bool callbacksHooked;
         bool isBusy;
         bool isLeaving;
         bool isDuplicate;
+        bool isApplicationQuitting;
 
         public string StatusText { get; private set; } = "Tek Oyunculu";
         public string JoinCode { get; private set; } = string.Empty;
@@ -91,6 +94,15 @@ namespace CQB.Rescue.Coop
             UnhookSessionCallbacks(activeSession);
             activeSession = null;
 
+            if (!isApplicationQuitting)
+            {
+                DespawnWorldSync();
+            }
+            else
+            {
+                spawnedWorldSync = null;
+            }
+
             if (networkManager != null && networkManager.IsListening)
             {
                 networkManager.Shutdown();
@@ -100,10 +112,12 @@ namespace CQB.Rescue.Coop
         void OnApplicationQuit()
         {
             if (isDuplicate) return;
+            isApplicationQuitting = true;
 
             UnhookNetworkCallbacks();
             UnhookSessionCallbacks(activeSession);
             activeSession = null;
+            spawnedWorldSync = null;
 
             if (networkManager != null && networkManager.IsListening)
             {
@@ -163,6 +177,11 @@ namespace CQB.Rescue.Coop
 
                 IHostSession created = await MultiplayerService.Instance.CreateSessionAsync(options);
                 AttachSession(created);
+
+                if (networkManager != null && networkManager.IsServer && networkManager.IsListening)
+                {
+                    EnsureWorldSyncSpawned();
+                }
 
                 ActiveTransportName = "Relay";
                 StatusText = "Oda Hazır";
@@ -255,6 +274,7 @@ namespace CQB.Rescue.Coop
 
             if (networkManager.IsListening)
             {
+                DespawnWorldSync();
                 networkManager.Shutdown();
             }
 
@@ -266,6 +286,11 @@ namespace CQB.Rescue.Coop
             {
                 ReportError("Direct host başlatılamadı.");
                 return false;
+            }
+
+            if (networkManager.IsServer && networkManager.IsListening)
+            {
+                EnsureWorldSyncSpawned();
             }
 
             ActiveTransportName = "Direct";
@@ -294,6 +319,7 @@ namespace CQB.Rescue.Coop
 
             if (networkManager.IsListening)
             {
+                DespawnWorldSync();
                 networkManager.Shutdown();
             }
 
@@ -344,6 +370,8 @@ namespace CQB.Rescue.Coop
                         Debug.LogWarning($"[RescueSessionManager] Session leave warning: {ex.Message}", this);
                     }
                 }
+
+                DespawnWorldSync();
 
                 if (networkManager != null && networkManager.IsListening)
                 {
@@ -399,6 +427,8 @@ namespace CQB.Rescue.Coop
         {
             if (networkManager == null) return;
 
+            networkManager.OnServerStarted -= OnServerStarted;
+            networkManager.OnServerStarted += OnServerStarted;
             networkManager.OnClientConnectedCallback -= OnClientConnected;
             networkManager.OnClientConnectedCallback += OnClientConnected;
             networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
@@ -410,9 +440,65 @@ namespace CQB.Rescue.Coop
         {
             if (!callbacksHooked || networkManager == null) return;
 
+            networkManager.OnServerStarted -= OnServerStarted;
             networkManager.OnClientConnectedCallback -= OnClientConnected;
             networkManager.OnClientDisconnectCallback -= OnClientDisconnected;
             callbacksHooked = false;
+        }
+
+        void OnServerStarted()
+        {
+            EnsureWorldSyncSpawned();
+        }
+
+        void EnsureWorldSyncSpawned()
+        {
+            if (networkManager == null || !networkManager.IsServer || !networkManager.IsListening || worldSyncPrefab == null)
+            {
+                return;
+            }
+
+            if (spawnedWorldSync != null)
+            {
+                if (spawnedWorldSync.IsSpawned)
+                {
+                    return;
+                }
+
+                Destroy(spawnedWorldSync.gameObject);
+                spawnedWorldSync = null;
+            }
+
+            GameObject instance = Instantiate(worldSyncPrefab);
+            if (!instance.TryGetComponent(out NetworkObject netObj))
+            {
+                Debug.LogError("[RescueSessionManager] worldSyncPrefab is missing a NetworkObject component.", this);
+                Destroy(instance);
+                return;
+            }
+
+            spawnedWorldSync = netObj;
+            netObj.Spawn(destroyWithScene: false);
+        }
+
+        void DespawnWorldSync()
+        {
+            if (spawnedWorldSync == null)
+            {
+                return;
+            }
+
+            NetworkObject target = spawnedWorldSync;
+            spawnedWorldSync = null;
+
+            if (target.IsSpawned && networkManager != null && networkManager.IsServer && networkManager.IsListening)
+            {
+                target.Despawn(true);
+            }
+            else if (!isApplicationQuitting)
+            {
+                Destroy(target.gameObject);
+            }
         }
 
         void AttachSession(ISession session)
@@ -479,6 +565,8 @@ namespace CQB.Rescue.Coop
 
             UnhookSessionCallbacks(activeSession);
             activeSession = null;
+
+            DespawnWorldSync();
 
             if (networkManager != null && networkManager.IsListening)
             {

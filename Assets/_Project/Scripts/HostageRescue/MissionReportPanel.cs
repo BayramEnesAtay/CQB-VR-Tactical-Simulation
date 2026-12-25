@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -9,6 +10,14 @@ namespace CQB.Rescue
     [RequireComponent(typeof(MissionController))]
     public sealed class MissionReportPanel : MonoBehaviour
     {
+        public static Func<MissionReportPanel, bool, bool> ReloadInterceptor;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            ReloadInterceptor = null;
+        }
+
         [SerializeField, Min(0.5f)] float distance = 1.45f;
         MissionController mission;
         Canvas canvas;
@@ -112,6 +121,7 @@ namespace CQB.Rescue
             if (!Visible || Restarting || mission.State <= MissionState.Running) return;
             Restarting = true;
             RestartButton.interactable = NewScenarioButton.interactable = false;
+            if (ReloadInterceptor != null && ReloadInterceptor(this, different)) return;
             try
             {
                 var scene = gameObject.scene;

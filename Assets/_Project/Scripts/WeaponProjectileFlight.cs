@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CQB.Rescue;
 using CQB.Training;
@@ -13,11 +14,25 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
     private const float StreakLength = 0.3f;
     private const float MaximumLifetime = 5f;
     private static readonly Dictionary<Scene, WeaponProjectileFlight> Flights = new();
-    public static event System.Action<Scene, Vector3> ShotLaunched;
-    public static event System.Action<Scene, Vector3, Transform> ShotSourceLaunched;
-    public static event System.Action<ShotEvent> GameplayShotLaunched;
+    public static Func<Scene, bool> DeferGameplayDamageToAuthority;
+    public static event Action<Scene, Vector3> ShotLaunched;
+    public static event Action<Scene, Vector3, Transform> ShotSourceLaunched;
+    public static event Action<ShotEvent> GameplayShotLaunched;
+    public static event Action<Scene, Transform, Vector3, Vector3, float, float, bool> ShotTrajectoryLaunched;
     private static ulong nextShotId;
     private static readonly ProfilerMarker FixedStepMarker = new("CQB.ProjectileFlight.FixedStep");
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        Flights.Clear();
+        nextShotId = 0;
+        DeferGameplayDamageToAuthority = null;
+        ShotLaunched = null;
+        ShotSourceLaunched = null;
+        GameplayShotLaunched = null;
+        ShotTrajectoryLaunched = null;
+    }
 
     private struct Projectile
     {
@@ -40,6 +55,19 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
     private PhysicsScene physics;
     private Material visualMaterial;
 
+    private static WeaponProjectileFlight GetOrCreateFlight(Scene scene)
+    {
+        if (!Flights.TryGetValue(scene, out var flight) || flight == null)
+        {
+            var host = new GameObject("Weapon Projectile Flight");
+            SceneManager.MoveGameObjectToScene(host, scene);
+            flight = host.AddComponent<WeaponProjectileFlight>();
+            flight.physics = scene.GetPhysicsScene();
+            Flights[scene] = flight;
+        }
+        return flight;
+    }
+
     public static bool Launch(Component weapon, Transform muzzle, float range, float speed,
         TrainingShotReporter reporter)
     {
@@ -50,19 +78,71 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
         var scene = weapon.gameObject.scene;
         weapon.TryGetComponent<WeaponDamageSource>(out var damageSource);
         if (damageSource && (!damageSource.CanLaunch || muzzle.gameObject.scene != scene)) return false;
-        if (!Flights.TryGetValue(scene, out var flight) || flight == null)
-        {
-            var host = new GameObject("Weapon Projectile Flight");
-            SceneManager.MoveGameObjectToScene(host, scene);
-            flight = host.AddComponent<WeaponProjectileFlight>();
-            flight.physics = scene.GetPhysicsScene();
-            Flights[scene] = flight;
-        }
+        var flight = GetOrCreateFlight(scene);
         if (!flight.Add(weapon.transform, muzzle, range, speed, reporter, damageSource, out var shot))
             return false;
         ShotLaunched?.Invoke(scene, muzzle.position);
         ShotSourceLaunched?.Invoke(scene, muzzle.position, weapon.transform);
         if (shot.Id != 0) GameplayShotLaunched?.Invoke(shot);
+        ShotTrajectoryLaunched?.Invoke(scene, damageSource ? damageSource.Owner.transform : null,
+            muzzle.position, muzzle.forward, range, speed, shot.Id != 0);
+        return true;
+    }
+
+    public static bool LaunchCosmetic(Scene scene, Vector3 origin, Vector3 direction, float range, float speed)
+    {
+        if (!scene.IsValid() || !scene.isLoaded ||
+            !float.IsFinite(origin.sqrMagnitude) || !float.IsFinite(direction.sqrMagnitude) ||
+            direction.sqrMagnitude <= 0.0001f ||
+            !WeaponShotResolver.IsPositiveFinite(range) || !WeaponShotResolver.IsPositiveFinite(speed))
+            return false;
+
+        var flight = GetOrCreateFlight(scene);
+        return flight.AddDirect(origin, direction.normalized, range, speed, null, false, out _);
+    }
+
+    public static bool LaunchAuthoritative(Scene scene, Transform owner, Vector3 origin, Vector3 direction,
+        float range, float speed)
+    {
+        if (!scene.IsValid() || !scene.isLoaded ||
+            !float.IsFinite(origin.sqrMagnitude) || !float.IsFinite(direction.sqrMagnitude) ||
+            direction.sqrMagnitude <= 0.0001f ||
+            !WeaponShotResolver.IsPositiveFinite(range) || !WeaponShotResolver.IsPositiveFinite(speed))
+            return false;
+
+        var flight = GetOrCreateFlight(scene);
+        if (!flight.AddDirect(origin, direction.normalized, range, speed, owner, true, out var shot))
+            return false;
+        ShotLaunched?.Invoke(scene, origin);
+        if (shot.Id != 0) GameplayShotLaunched?.Invoke(shot);
+        return true;
+    }
+
+    private bool AddDirect(Vector3 origin, Vector3 normalizedDirection, float range, float speed,
+        Transform owner, bool isAuthoritative, out ShotEvent shot)
+    {
+        shot = default;
+        if (active.Count >= Capacity)
+            return false;
+
+        if (isAuthoritative)
+            shot = new ShotEvent(++nextShotId, gameObject.scene, owner, origin);
+        active.Add(new Projectile
+        {
+            Weapon = null,
+            Owner = owner,
+            Shot = shot,
+            Origin = origin,
+            PreviousPosition = origin,
+            Position = origin,
+            Velocity = normalizedDirection * speed,
+            RemainingDistance = range,
+            RemainingTime = MaximumLifetime,
+            Session = null,
+            SessionRevision = 0,
+            Visual = RentVisual()
+        });
+        enabled = true;
         return true;
     }
 
@@ -122,9 +202,14 @@ public sealed class WeaponProjectileFlight : MonoBehaviour
                 Report(projectile, WeaponShotResolver.ResolveTargetImpact(impact, direction));
                 if (projectile.Shot.Id != 0 && impact.collider)
                 {
-                    var target = impact.collider.GetComponentInParent<IDamageable>();
-                    if (target is Component receiver && receiver && receiver.gameObject.scene == projectile.Shot.Scene)
-                        target.ApplyDamage(new DamageInfo(projectile.Shot, receiver.transform, impact.point));
+                    bool deferDamage = DeferGameplayDamageToAuthority != null &&
+                        DeferGameplayDamageToAuthority(projectile.Shot.Scene);
+                    if (!deferDamage)
+                    {
+                        var target = impact.collider.GetComponentInParent<IDamageable>();
+                        if (target is Component receiver && receiver && receiver.gameObject.scene == projectile.Shot.Scene)
+                            target.ApplyDamage(new DamageInfo(projectile.Shot, receiver.transform, impact.point));
+                    }
                 }
             }
             else if (segment >= projectile.RemainingDistance || projectile.RemainingTime <= 0f)
