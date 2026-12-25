@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/TirShootingRange_Scene.unity
     guid: f37526193766cdc4fb7c519daa92e633
+  - enabled: 1
+    path: Assets/_Project/Scenes/RescueEquipment.unity
+    guid: 3706f643b887c5b4db400fbe7ee3bef8
   m_configObjects:
     Unity.XR.Oculus.Settings: {fileID: 11400000, guid: bfa1182bd221b4ca89619141f66f1260, type: 2}
     Unity.XR.WindowsMR.Settings: {fileID: 11400000, guid: dc5a169419fa04987b057f65238cf3ba, type: 2}
