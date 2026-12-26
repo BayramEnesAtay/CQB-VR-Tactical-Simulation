@@ -43,13 +43,17 @@ namespace CQB.Rescue.Coop
         static readonly int StepPhaseHash = Animator.StringToHash("StepPhase");
         static readonly int WalkRateHash = Animator.StringToHash("WalkRate");
         static readonly int RunRateHash = Animator.StringToHash("RunRate");
+        static readonly int DeathTypeHash = Animator.StringToHash("DeathType");
         static readonly int IdleStateHash = Animator.StringToHash("Base Layer.Standing Base Pose");
         static readonly int StartingStateHash = Animator.StringToHash("Base Layer.Walk Start");
         static readonly int WalkingStateHash = Animator.StringToHash("Base Layer.Walking");
         static readonly int RunningStateHash = Animator.StringToHash("Base Layer.Running");
         static readonly int StoppingStateHash = Animator.StringToHash("Base Layer.Walk Stop");
+        static readonly int DeathStateHash = Animator.StringToHash("Base Layer.Death");
         bool hasRunRateParam;
         bool checkedRunRateParam;
+        bool hasDeathTypeParam;
+        bool checkedDeathTypeParam;
 
         const float StartLength = 29f / 30f;
         const float LoopEntryPhase = 29f / 31f;
@@ -70,9 +74,17 @@ namespace CQB.Rescue.Coop
 
         public bool IsDowned => isDowned;
 
-        public void SetDowned(bool downed)
+        public void SetDowned(bool downed, byte deathVariant = 0)
         {
-            if (isDowned == downed) return;
+            if (isDowned == downed)
+            {
+                if (downed && HasDeathParameter())
+                {
+                    animator.SetFloat(DeathTypeHash, deathVariant);
+                }
+                return;
+            }
+
             isDowned = downed;
             if (downed)
             {
@@ -84,16 +96,67 @@ namespace CQB.Rescue.Coop
                     animator.SetFloat(StepPhaseHash, 0f);
                 }
                 stepPhase = 0f;
-                ApplyDownedPose(currentGroundY);
+
+                if (HasDeathParameter())
+                {
+                    ApplyGroundedUprightPose(currentGroundY);
+                    animator.SetFloat(DeathTypeHash, deathVariant);
+                    animator.CrossFadeInFixedTime(DeathStateHash, 0.12f, 0);
+                }
+                else
+                {
+                    ApplyDownedPose(currentGroundY);
+                }
             }
             else
             {
                 hasPreviousBodyPos = false;
+                if (animator != null && animator.isInitialized && HasDeathParameter())
+                {
+                    animator.CrossFadeInFixedTime(IdleStateHash, 0.15f, 0);
+                }
                 if (hasValidPose)
                 {
                     SnapToTargets(currentGroundY, true);
                 }
             }
+        }
+
+        bool HasDeathParameter()
+        {
+            if (animator == null || !animator.isInitialized) return false;
+            if (!checkedDeathTypeParam)
+            {
+                checkedDeathTypeParam = true;
+                hasDeathTypeParam = false;
+                var parameters = animator.parameters;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (parameters[i].nameHash == DeathTypeHash) { hasDeathTypeParam = true; break; }
+                }
+            }
+            return hasDeathTypeParam;
+        }
+
+        void ApplyGroundedUprightPose(float groundY)
+        {
+            Vector3 flatForward = lastFlatForward;
+            if (headTarget != null)
+            {
+                Vector3 candidate = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
+                if (candidate.sqrMagnitude > 0.001f)
+                {
+                    flatForward = candidate.normalized;
+                    lastFlatForward = flatForward;
+                }
+                lastHeadPos = headTarget.position;
+                hasCachedTransform = true;
+            }
+
+            if (!hasCachedTransform) return;
+
+            transform.position = new Vector3(lastHeadPos.x, groundY, lastHeadPos.z);
+            transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
         }
 
         void ApplyDownedPose(float groundY)
@@ -113,8 +176,16 @@ namespace CQB.Rescue.Coop
 
             if (!hasCachedTransform) return;
 
-            transform.position = new Vector3(lastHeadPos.x, groundY + 0.14f, lastHeadPos.z);
-            transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up) * Quaternion.Euler(-85f, 0f, 0f);
+            if (HasDeathParameter())
+            {
+                transform.position = new Vector3(lastHeadPos.x, groundY, lastHeadPos.z);
+                transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+            }
+            else
+            {
+                transform.position = new Vector3(lastHeadPos.x, groundY + 0.14f, lastHeadPos.z);
+                transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up) * Quaternion.Euler(-85f, 0f, 0f);
+            }
         }
 
         void Awake()

@@ -36,6 +36,7 @@ namespace CQB.Editor.Tests
             checks += ValidateMultiTargetProvider();
             checks += ValidateTeamScoringAndAllDownFailure();
             checks += ValidateHostageAndProxyHooks();
+            checks += ValidateFriendlyFireAndDeathAnimations();
 
             Debug.Log($"COOP MULTIPLAYER VALIDATION PASS ({checks} checks)");
         }
@@ -471,6 +472,123 @@ namespace CQB.Editor.Tests
             Require(hostage.State == HostageState.Waiting, "HostageDecision release failed"); count++;
 
             return count;
+        }
+
+        static int ValidateFriendlyFireAndDeathAnimations()
+        {
+            int count = 0;
+
+            // 1. Friendly fire penalty scoring & network summary preservation.
+            var rules = new MissionScoreRules();
+            var tempScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var p0Go = new GameObject("P0");
+            var p1Go = new GameObject("P1");
+            var hGo = new GameObject("H");
+            var p0 = p0Go.AddComponent<Health>();
+            var p1 = p1Go.AddComponent<Health>();
+            var h = hGo.AddComponent<Health>();
+
+            var recordInjury = typeof(MissionReport).GetMethod(
+                "RecordInjury",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var startReport = typeof(MissionReport).GetMethod(
+                "Start",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var closeReport = typeof(MissionReport).GetMethod(
+                "Close",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                null,
+                new[] { typeof(MissionState), typeof(float), typeof(MissionScoreRules), typeof(int), typeof(int) },
+                null);
+            Require(recordInjury != null && startReport != null && closeReport != null,
+                "Could not locate internal MissionReport methods");
+
+            var ffReport = new MissionReport();
+            startReport.Invoke(ffReport, new object[] { p0, h });
+            var shot1 = new ShotEvent(1, tempScene, p0Go.transform, p0Go.transform.position);
+            var dmg1 = new DamageInfo(shot1, p1Go.transform, p1Go.transform.position, InjuryZone.LeftArm);
+            recordInjury.Invoke(ffReport, new object[] { dmg1, 5f, MissionParticipant.Player, MissionParticipant.Player });
+            Require(ffReport.FriendlyFireHits == 1, $"Expected 1 friendly fire hit, got {ffReport.FriendlyFireHits}"); count++;
+
+            var shot2 = new ShotEvent(2, tempScene, p0Go.transform, p0Go.transform.position);
+            var dmg2 = new DamageInfo(shot2, p1Go.transform, p1Go.transform.position, InjuryZone.RightArm);
+            recordInjury.Invoke(ffReport, new object[] { dmg2, 8f, MissionParticipant.Player, MissionParticipant.Player });
+            Require(ffReport.FriendlyFireHits == 2, $"Expected 2 friendly fire hits, got {ffReport.FriendlyFireHits}"); count++;
+
+            // Self-damage must NOT count as friendly fire.
+            var selfShot = new ShotEvent(3, tempScene, p0Go.transform, p0Go.transform.position);
+            var selfDmg = new DamageInfo(selfShot, p0Go.transform, p0Go.transform.position, InjuryZone.LeftArm);
+            recordInjury.Invoke(ffReport, new object[] { selfDmg, 9f, MissionParticipant.Player, MissionParticipant.Player });
+            Require(ffReport.FriendlyFireHits == 2, "Self-damage must not increment FriendlyFireHits"); count++;
+
+            closeReport.Invoke(ffReport, new object[] { MissionState.Success, 30f, rules, 0, 4 });
+            // 600 (evac) + 300 (hostage unharmed) - 200 (2 friendly fire hits) = 700
+            Require(ffReport.Score == 700, $"Expected 700 with 2 friendly fire hits, got {ffReport.Score}"); count++;
+
+            var syncedReport = new MissionReport();
+            syncedReport.ApplyNetworkSummary(MissionState.Success, 30f, 700, 10, 5, 3, 0, 0, 4, friendlyFireHits: 2);
+            Require(syncedReport.FriendlyFireHits == 2 && syncedReport.Score == 700,
+                "ApplyNetworkSummary failed to preserve FriendlyFireHits"); count++;
+
+            // 2. Verify all 5 Humanoid non-looping death animation clips exist.
+            string[] clipNames = { "CombatDefeated", "DeathFromBack", "DeathFromRight", "DeathHeadshotFront", "DeathHeadshotBack" };
+            for (int i = 0; i < clipNames.Length; i++)
+            {
+                string path = $"Assets/_Project/HostageRescue/{clipNames[i]}.anim";
+                AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+                Require(clip != null && clip.humanMotion, $"Missing or non-Humanoid death clip: {path}");
+                var settings = AnimationUtility.GetAnimationClipSettings(clip);
+                Require(!settings.loopTime, $"Death clip must not loop: {path}");
+            }
+            count++;
+
+            // 3. Verify controllers have DeathType + BlendTree states + Hostage Posture==3 transition.
+            VerifyControllerDeathBlendTree("Assets/_Project/Characters/Mixamo/VRPlayerAvatar.controller", "Death", false); count++;
+            VerifyControllerDeathBlendTree("Assets/_Project/HostageRescue/ScenarioNpc.controller", "Defeated", false); count++;
+            VerifyControllerDeathBlendTree("Assets/_Project/HostageRescue/Hostage.controller", "Death", true); count++;
+
+            // 4. Verify directional death variant math.
+            p0Go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Require(Health.ComputeDeathVariant(p0Go.transform, InjuryZone.Chest, new Vector3(0f, 1f, 5f), true) == 0, "Front chest -> 0");
+            Require(Health.ComputeDeathVariant(p0Go.transform, InjuryZone.Chest, new Vector3(0f, 1f, -5f), true) == 1, "Back chest -> 1");
+            Require(Health.ComputeDeathVariant(p0Go.transform, InjuryZone.Chest, new Vector3(5f, 1f, 0f), true) == 2, "Right side -> 2");
+            Require(Health.ComputeDeathVariant(p0Go.transform, InjuryZone.Head, new Vector3(0f, 1f, 5f), true) == 3, "Front headshot -> 3");
+            Require(Health.ComputeDeathVariant(p0Go.transform, InjuryZone.Head, new Vector3(0f, 1f, -5f), true) == 4, "Back headshot -> 4");
+            count++;
+
+            return count;
+        }
+
+        static void VerifyControllerDeathBlendTree(string path, string stateName, bool requirePostureTransition)
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path);
+            Require(controller != null, $"Missing controller: {path}");
+            bool hasParam = false;
+            foreach (var p in controller.parameters)
+                if (p.name == "DeathType") hasParam = true;
+            Require(hasParam, $"{path} missing DeathType parameter");
+
+            var sm = controller.layers[0].stateMachine;
+            UnityEditor.Animations.AnimatorState targetState = null;
+            foreach (var entry in sm.states)
+                if (entry.state != null && entry.state.name == stateName) targetState = entry.state;
+            Require(targetState != null && targetState.motion is UnityEditor.Animations.BlendTree tree && tree.children.Length == 5,
+                $"{path} state '{stateName}' missing 5-clip BlendTree");
+
+            if (requirePostureTransition)
+            {
+                bool hasTransition = false;
+                foreach (var tr in sm.anyStateTransitions)
+                {
+                    if (tr.destinationState == targetState)
+                    {
+                        foreach (var cond in tr.conditions)
+                            if (cond.parameter == "Posture" && Mathf.Approximately(cond.threshold, 3f))
+                                hasTransition = true;
+                    }
+                }
+                Require(hasTransition, $"{path} missing AnyState Posture==3 transition to '{stateName}'");
+            }
         }
     }
 }

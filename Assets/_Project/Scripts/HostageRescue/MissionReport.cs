@@ -38,6 +38,7 @@ namespace CQB.Rescue
         [Min(0)] public int unharmedHostage = 300;
         [Min(0)] public int unharmedPlayer = 100;
         [Min(0)] public int downedTeammatePenalty = 150;
+        [Min(0)] public int friendlyFirePenalty = 100;
     }
 
     public sealed class MissionReport
@@ -49,6 +50,7 @@ namespace CQB.Rescue
         public int Hits { get; private set; }
         public int PlayerInjuries { get; private set; }
         public int HostageInjuries { get; private set; }
+        public int FriendlyFireHits { get; private set; }
         public int DownedPlayers { get; private set; }
         public int ActivePlayerCount { get; private set; } = 1;
         public bool HasNetworkSummary { get; private set; }
@@ -63,6 +65,7 @@ namespace CQB.Rescue
         {
             PlayerInjuries = player.InjuryCount;
             HostageInjuries = hostage.InjuryCount;
+            FriendlyFireHits = 0;
             DownedPlayers = 0;
             ActivePlayerCount = 1;
             HasNetworkSummary = false;
@@ -80,6 +83,8 @@ namespace CQB.Rescue
         {
             if (target == MissionParticipant.Player) PlayerInjuries++;
             if (target == MissionParticipant.Hostage) HostageInjuries++;
+            if (source == MissionParticipant.Player && target == MissionParticipant.Player && damage.Shot.Source != damage.Target)
+                FriendlyFireHits++;
             if (source == MissionParticipant.Player && target == MissionParticipant.Npc) Hits++;
             entries.Add(new MissionEntry(MissionEventKind.Injury, time, damage.Shot.Id, source, target,
                 damage.Zone, targetId: damage.Target.GetInstanceID()));
@@ -106,6 +111,8 @@ namespace CQB.Rescue
                 if (PlayerInjuries == 0 && DownedPlayers == 0) Score += rules.unharmedPlayer;
                 if (ActivePlayerCount > 1 && DownedPlayers > 0)
                     Score = Mathf.Max(0, Score - DownedPlayers * rules.downedTeammatePenalty);
+                if (FriendlyFireHits > 0)
+                    Score = Mathf.Max(0, Score - FriendlyFireHits * rules.friendlyFirePenalty);
             }
             entries.Add(new MissionEntry(MissionEventKind.Finished, time, outcome: result));
         }
@@ -119,7 +126,8 @@ namespace CQB.Rescue
             int playerInjuries,
             int hostageInjuries,
             int downedPlayers,
-            int activePlayerCount)
+            int activePlayerCount,
+            int friendlyFireHits = 0)
         {
             Result = result;
             Duration = duration;
@@ -130,6 +138,7 @@ namespace CQB.Rescue
             HostageInjuries = hostageInjuries;
             DownedPlayers = Mathf.Max(0, downedPlayers);
             ActivePlayerCount = Mathf.Max(1, activePlayerCount);
+            FriendlyFireHits = Mathf.Max(0, friendlyFireHits);
             HasNetworkSummary = true;
             entries.Add(new MissionEntry(MissionEventKind.Finished, duration, outcome: result));
         }

@@ -140,7 +140,7 @@ namespace CQB.Rescue
                     poses.ShowLocomotion(speed, tickInterval);
                     break;
                 case EnemyAction.Inactive:
-                    poses.Show(health && !health.IsAlive ? "Defeated" : "Inactive");
+                    if (health && !health.IsAlive) { poses.SetDeathVariant(Health.ComputeDeathVariant(transform, health.LastZone, health.LastHitOrigin, health.HasLastHitOrigin)); poses.Show("Defeated"); } else { poses.Show("Inactive"); }
                     break;
                 default:
                     poses.Show("Idle");
@@ -232,7 +232,7 @@ namespace CQB.Rescue
                 case EnemyAction.Investigate:
                     UpdateMovement(next, now);
                     break;
-                case EnemyAction.Inactive: poses.Show(health && !health.IsAlive ? "Defeated" : "Inactive"); break;
+                case EnemyAction.Inactive: if (health && !health.IsAlive) { poses.SetDeathVariant(Health.ComputeDeathVariant(transform, health.LastZone, health.LastHitOrigin, health.HasLastHitOrigin)); poses.Show("Defeated"); } else { poses.Show("Inactive"); } break;
                 default: poses.Show("Idle"); break;
             }
         }

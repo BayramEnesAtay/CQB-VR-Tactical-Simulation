@@ -8,8 +8,10 @@ namespace CQB.Rescue
         private const int PostureKneel = 0;
         private const int PostureStand = 1;
         private const int PostureFear = 2;
+        private const int PostureDead = 3;
 
         private static readonly int PostureHash = Animator.StringToHash("Posture");
+        private static readonly int DeathTypeHash = Animator.StringToHash("DeathType");
         private static readonly int KneelDownHash = Animator.StringToHash("KneelDown");
         private static readonly int FearReactionHash = Animator.StringToHash("FearReaction");
         private static readonly int KneelingHash = Animator.StringToHash("Kneeling");
@@ -19,6 +21,7 @@ namespace CQB.Rescue
         private static readonly int DuckingHash = Animator.StringToHash("Ducking");
         private static readonly int CrouchedHash = Animator.StringToHash("Crouched");
         private static readonly int RecoveringHash = Animator.StringToHash("Recovering");
+        private static readonly int DeathHash = Animator.StringToHash("Death");
 
         public Animator animator;
         public HostageDecision decision;
@@ -97,7 +100,8 @@ namespace CQB.Rescue
                 if (_panicRoutine != null) StopCoroutine(_panicRoutine);
                 _panicRoutine = null;
                 _panicUntil = 0f;
-                ApplyPosture(PostureKneel);
+                ApplyDeathVariantFromHealth();
+                ApplyPosture(PostureDead);
                 return;
             }
             if (state == HostageState.Following || state == HostageState.Rescued)
@@ -146,11 +150,30 @@ namespace CQB.Rescue
         private static bool IsUpright(int hash) =>
             hash == StandingHash || hash == WalkingHash;
 
+        private void ApplyDeathVariantFromHealth()
+        {
+            if (animator == null || !animator.isInitialized) return;
+            Health health = GetComponent<Health>();
+            byte variant = health != null
+                ? Health.ComputeDeathVariant(transform, health.LastZone, health.LastHitOrigin, health.HasLastHitOrigin)
+                : (byte)0;
+            var parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].nameHash == DeathTypeHash)
+                {
+                    animator.SetFloat(DeathTypeHash, variant);
+                    return;
+                }
+            }
+        }
+
         private static bool IsLowPosture(int hash) =>
             hash == KneelDownHash || hash == FearReactionHash || hash == KneelingHash ||
             hash == StandingUpHash ||
             hash == DuckingHash ||
             hash == CrouchedHash ||
-            hash == RecoveringHash;
+            hash == RecoveringHash ||
+            hash == DeathHash;
     }
 }

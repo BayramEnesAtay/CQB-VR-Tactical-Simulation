@@ -8,8 +8,11 @@ namespace CQB.Rescue
     {
         static readonly ProfilerMarker PoseMarker = new("CQB.Rescue.Enemy.Pose");
         static readonly int WalkRate = Animator.StringToHash("WalkRate");
+        static readonly int DeathType = Animator.StringToHash("DeathType");
         static readonly int Aim = Animator.StringToHash("Aim");
         static readonly int Walk = Animator.StringToHash("Walk");
+        bool hasDeathType;
+        bool checkedDeathType;
         Animator model;
         [SerializeField] Transform weaponVisual;
         [SerializeField, Min(0.01f)] float recoilSeconds = 0.12f;
@@ -40,6 +43,23 @@ namespace CQB.Rescue
         }
 
         public void ConfigureWeapon(Transform visual) => weaponVisual = visual;
+
+        public void SetDeathVariant(byte variant)
+        {
+            if (!model) model = GetComponentInChildren<Animator>();
+            if (!model || !model.isInitialized) return;
+            if (!checkedDeathType)
+            {
+                checkedDeathType = true;
+                hasDeathType = false;
+                var parameters = model.parameters;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (parameters[i].nameHash == DeathType) { hasDeathType = true; break; }
+                }
+            }
+            if (hasDeathType) model.SetFloat(DeathType, variant);
+        }
 
         public void Show(string state)
         {

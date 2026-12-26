@@ -573,7 +573,8 @@ namespace CQB.Rescue.Coop
                     r.PlayerInjuries,
                     r.HostageInjuries,
                     r.DownedPlayers,
-                    r.ActivePlayerCount);
+                    r.ActivePlayerCount,
+                    r.FriendlyFireHits);
             }
             SyncedMissionDuration.Value = finalDuration;
             SyncedMissionState.Value = (byte)state;
@@ -667,7 +668,8 @@ namespace CQB.Rescue.Coop
             int playerInjuries,
             int hostageInjuries,
             int downedPlayers,
-            int activePlayerCount)
+            int activePlayerCount,
+            int friendlyFireHits)
         {
             if (IsServer || mission == null) return;
             mission.Report.ApplyNetworkSummary(
@@ -679,7 +681,8 @@ namespace CQB.Rescue.Coop
                 playerInjuries,
                 hostageInjuries,
                 downedPlayers,
-                activePlayerCount);
+                activePlayerCount,
+                friendlyFireHits);
         }
 
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]

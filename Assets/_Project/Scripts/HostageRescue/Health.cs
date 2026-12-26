@@ -26,6 +26,8 @@ namespace CQB.Rescue
         public bool IsAlive => State != VitalState.Deceased;
         public int InjuryCount { get; private set; }
         public InjuryZone LastZone { get; private set; }
+        public Vector3 LastHitOrigin { get; private set; }
+        public bool HasLastHitOrigin { get; private set; }
         public float LegSpeedMultiplier { get; private set; } = 1f;
         public bool BothLegsInjured => Injured(InjuryZone.LeftLeg) && Injured(InjuryZone.RightLeg);
         internal static event Action<DamageInfo> InjuryRecorded;
@@ -77,6 +79,8 @@ namespace CQB.Rescue
             var zone = damage.Zone == InjuryZone.Automatic ? Classify(damage.Position) : damage.Zone;
             if (zone < InjuryZone.LeftArm || zone > InjuryZone.Head) return false;
             LastZone = zone;
+            LastHitOrigin = damage.Shot.Origin;
+            HasLastHitOrigin = float.IsFinite(damage.Shot.Origin.sqrMagnitude);
             InjuryCount++;
             affected |= 1 << (int)zone;
             if (zone == InjuryZone.LeftLeg || zone == InjuryZone.RightLeg)
@@ -134,6 +138,35 @@ namespace CQB.Rescue
             Damaged?.Invoke(new DamageInfo(default, transform, point, zone));
             if (becameDeceased) Depleted?.Invoke();
             return true;
+        }
+
+        // Maps hit zone and shot direction to one of the 5 Mixamo death animation variants:
+        // 0 = Front, 1 = Back, 2 = Right, 3 = Headshot Front, 4 = Headshot Back.
+        public static byte ComputeDeathVariant(Transform victim, InjuryZone zone, Vector3 hitOrigin, bool hasHitOrigin)
+        {
+            if (victim == null || !hasHitOrigin)
+            {
+                return zone == InjuryZone.Head ? (byte)3 : (byte)0;
+            }
+
+            Vector3 fromVictimToShooter = Vector3.ProjectOnPlane(hitOrigin - victim.position, Vector3.up);
+            if (fromVictimToShooter.sqrMagnitude < 0.0001f)
+            {
+                return zone == InjuryZone.Head ? (byte)3 : (byte)0;
+            }
+
+            fromVictimToShooter.Normalize();
+            float forwardDot = Vector3.Dot(victim.forward, fromVictimToShooter);
+            float rightDot = Vector3.Dot(victim.right, fromVictimToShooter);
+
+            if (zone == InjuryZone.Head)
+            {
+                return forwardDot >= 0f ? (byte)3 : (byte)4;
+            }
+
+            if (forwardDot < -0.35f) return 1;
+            if (rightDot > 0.55f) return 2;
+            return 0;
         }
 
         // Approximate regions on the existing upright collider, including the tracked XR capsule.

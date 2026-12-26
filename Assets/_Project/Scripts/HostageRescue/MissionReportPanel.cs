@@ -100,7 +100,16 @@ namespace CQB.Rescue
                 ? $"Takım yaralanmaları: {report.PlayerInjuries} (Düşen: {report.DownedPlayers}/{report.ActivePlayerCount})     Rehine: {report.HostageInjuries}"
                 : $"Oyuncu yaralanmaları: {report.PlayerInjuries}     Rehine yaralanmaları: {report.HostageInjuries}";
             Caption(root, injuryLine, -36, 26, Color.white);
-            Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -103, 28, accent);
+            if (report.FriendlyFireHits > 0)
+            {
+                Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -88, 26, accent);
+                int penalty = report.FriendlyFireHits * mission.scoring.friendlyFirePenalty;
+                Caption(root, $"Dost ateşi: {report.FriendlyFireHits} isabet (-{penalty} puan)", -134, 24, new Color32(255, 195, 105, 255));
+            }
+            else
+            {
+                Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -103, 28, accent);
+            }
             var control = Rect(root, "Restart", -210, -213, 396, 96);
             var image = control.gameObject.AddComponent<Image>();
             image.color = new Color32(128, 219, 241, 255);

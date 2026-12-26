@@ -342,7 +342,7 @@ namespace CQB.Rescue.Coop
             if (health.State == VitalState.Deceased)
             {
                 replicatedDeceasedMask |= deceasedBit;
-                MarkPlayerSlotDownedIfApplicable(targetId);
+                MarkPlayerSlotDownedIfApplicable(targetId, health);
             }
 
             ApplyDamageClientRpc(
@@ -381,7 +381,7 @@ namespace CQB.Rescue.Coop
             if ((replicatedDeceasedMask & deceasedBit) != 0) return;
 
             replicatedDeceasedMask |= deceasedBit;
-            MarkPlayerSlotDownedIfApplicable(targetId);
+            MarkPlayerSlotDownedIfApplicable(targetId, health);
             InjuryZone zone = health.LastZone != InjuryZone.Automatic ? health.LastZone : InjuryZone.Chest;
             ApplyDamageClientRpc(
                 targetId,
@@ -391,11 +391,15 @@ namespace CQB.Rescue.Coop
                 health.InjuryCount);
         }
 
-        private void MarkPlayerSlotDownedIfApplicable(byte targetId)
+        private void MarkPlayerSlotDownedIfApplicable(byte targetId, Health health)
         {
             if (!IsSpawned || !IsServer || targetId < TargetIdPlayerBase) return;
             int slot = targetId - TargetIdPlayerBase;
             if (slot < 0 || slot >= MaxPlayerSlots) return;
+
+            byte variant = health != null
+                ? Health.ComputeDeathVariant(health.transform, health.LastZone, health.LastHitOrigin, health.HasLastHitOrigin)
+                : (byte)0;
 
             var players = RescueCoopPlayer.ActivePlayers;
             for (int i = 0; i < players.Count; i++)
@@ -403,6 +407,10 @@ namespace CQB.Rescue.Coop
                 RescueCoopPlayer coop = players[i];
                 if (coop != null && coop.IsSpawned && coop.SlotIndex.Value == slot)
                 {
+                    if (coop.DeathVariant.Value != variant)
+                    {
+                        coop.DeathVariant.Value = variant;
+                    }
                     if (!coop.IsDowned.Value)
                     {
                         coop.IsDowned.Value = true;

@@ -1,20 +1,28 @@
 # Current Implementation State
 
-Bu dosya gerçek projedeki özelliklerin mevcut durumunu raporla kıyaslayarak gösterir.
+Bu dosya projenin **`dev/hostage-rescue`** dalındaki güncel ve doğrulanmış durumunu özetler. (Son güncelleme: Faz 9.7 — Dost Ateşi, 5 Yönlü Ölüm Animasyonları, VR Koşma, 1–4 Oyunculu Co-op).
 
-## Özellik Sınıflandırması
+## Genel Özet
 
-| Feature | Code Evidence | Current Status | Report Status (Tahmini) | Notes |
-| ------- | ------------- | -------------- | ------------- | ----- |
-| **VR Başlık ve Kontrolcü Kurulumu** | `XR Interaction Toolkit`, `OpenXR` paketleri, `XRGrabInteractable` referansları | Implemented | Implemented | Temel hareket ve tutma çalışıyor. |
-| **Otomatik 3D Harita Üretimi** | `MapGenerator.cs` içinde Texture2D renk okuma (Siyah/Duvar, Yeşil/Merdiven vb.) ve prefab instantiate etme | Implemented (Basic) | Implemented | Çok katlı sistem kodda mevcut, ancak Python/OpenCV gibi algoritmalar offline/harici çalışıyor. |
-| **Silah Etkileşimi ve Ateş Etme** | `AutomaticFire.cs` ve `SilahScript.cs` içinde Raycast ve instantiate bullet mekaniği | Implemented | Implemented | XR trigger ile ateşlenme çalışıyor. |
-| **Düşman Hasar Sistemi (Vurulma)**| `HedefScript.cs` içindeki `Vuruldu()` metodu (Materyal rengi kızarıyor ve yok oluyor) | Implemented (Basic) | Implemented | Oldukça basit bir hedef tahtası mantığı. |
-| **Düşman Yapay Zekası (AI / Davranış)** | Kod kanıtı yok (NavMeshAgent veya State Machine bulunamadı) | Not Implemented / Placeholder | Muhtemelen planlanmıştı veya raporda bahsediliyor | Sadece statik prefablar var (`Dusman_Hedef.prefab`). |
-| **Gelişmiş Senaryolar (Rehine, ROE, Skor)** | Kod kanıtı yok | Not Implemented | Planned / Optional | Herhangi bir oyun yöneticisi (GameManager) veya skor UI sistemi bulunamadı. |
-| **Multiplayer / Networking** | `Mirror`, `Netcode` vb. networking aracı bulunamadı | Not Implemented | Not Implemented | Tamamen singleplayer. |
-| **Computer Vision (Runtime)** | Unity içinde CV pipeline veya Python entegrasyonu yok | Not Implemented | Planned/External | Çıktılar (`temiz_kroki_otomatik.png`) dışarıda hazırlanıp Unity'ye aktarılıyor. |
-| **Weapon Maintenance (Silah Bakımı/Tutukluk)** | Kod kanıtı yok | Not Implemented | Planned | Sadece ateş etme mekaniği var. |
+Proje artık erken prototip aşamasından çıkmış; **`RescueEquipment.unity`** (Rehine Kurtarma — tek oyunculu ve 1–4 oyunculu Co-op) ile **`TirShootingRange_Scene.unity`** (Atış Poligonu) sahnelerini içeren, Unity `6000.3.11f1` / URP / OpenXR / XRI `3.3.1` / NGO `2.14.0` tabanlı çalışır bir taktiksel VR simülasyonudur.
 
-## Rapordaki Çelişkiler (Olası)
-Raporunuzu detaylı incelemeden de anlaşılacağı üzere, bu tarz projelerin raporlarında genellikle gelişmiş AI veya tam otomatik baştan uca bir "Görüntü -> Yapay Zeka -> 3D Dünya" pipeline'ı entegre gösterilir. Ancak mevcut kod, görüntünün sadece bir `Texture2D` olarak Unity'ye sunulduğu ve yapay zekanın sadece "kırmızı renge statik hedef koy" mantığıyla ilerlediği temel bir (baseline) yapıya sahiptir.
+| Alan / Özellik | Kod / Varlık Kanıtı | Güncel Durum | Notlar |
+| --- | --- | --- | --- |
+| **VR Başlık, Kontrolcü & Avatar** | OpenXR, XRI `3.3.1`, `VRAvatarController`, `VRPlayerAvatar.controller`, `player-run.anim` | Editörde Tamamlandı | Baş yüksekliğinden çömelme IK, el IK ve yürüyüş animasyonu; Quest 2 saha testi açık. |
+| **VR Koşma + Koşu Animasyonu** | `VRSprintController.cs`, `PlayerSprintSetup.cs`, `Health.LegSpeedMultiplier` | Editörde Tamamlandı | `Left Thumbstick Click` (Editörde `Left Shift`); `RescueEquipment`, `TirShootingRange_Scene` ve `SampleScene` sahnelerine bağlı. Çift bacak yaralıyken koşma engellenir. |
+| **2B→3B Harita Üretimi** | `FloorPlanGenerator.cs`, `RescueGarden.json`, `RescueHouseBuilder` | Tamamlandı (Offline CV) | Görüntü işleme / model çıkarımı Unity dışında (offline) kalır; Unity yalnızca JSON çıktısını okur. |
+| **Rehine Kurtarma & Navigasyon (Faz 3)** | `HostagePerception`, `HostageDecision`, `HostagePoseController`, `HostageNavigation`, `RescueZone` | Editörde Tamamlandı | NavMesh (11 etkileşimli kapı, stationary carving), diz çökme/korku/takip/bekleme/tahliye döngüsü. |
+| **Taktiksel Düşman AI (Faz 4A–4D)** | `SceneTargetProvider`, `EnemyPerception`, `EnemyBlackboard`, `EnemyDecision`, `EnemyScenarioActor`, `EnemyNavigation`, `EnemyCombat`, `EnemyAnimation` | Editörde Tamamlandı | Algılama/Karar/Eylem izole; devriye, gözlem, araştırma, korunma, oyun içi çatışma, 0 B kararlı durum GC. |
+| **Hasar, Yaralanma & Ölüm Animasyonları** | `Health.cs`, `WeaponProjectileFlight.cs`, `DeathAnimationSetup.cs`, 5 Mixamo Humanoid `.anim` (`CombatDefeated`, `DeathFromBack`, `DeathFromRight`, `DeathHeadshotFront`, `DeathHeadshotBack`) | Editörde Tamamlandı | Vuruş yönü ve bölgeye göre (Ön/Arka/Sağ/Kafadan Ön-Arka) ölüm animasyonu uzak oyuncular, düşman NPC'ler ve rehinede çalışır. |
+| **Görev Yönetimi, Puanlama & Dost Ateşi (Faz 5 + 9C + 9.7)** | `MissionController.cs`, `MissionReport.cs`, `MissionReportPanel.cs` | Editörde Tamamlandı | Başarılı tahliye `600`, yaralanmamış rehine `300`, yaralanmamış takım `100` (maks `1000`). Düşen takım üyesi cezası `-150`, dost ateşi cezası `-100/isabet`. Tüm takım düştüğünde `PlayerLost` (`0` puan). |
+| **Senaryo Çeşitliliği (Faz 7)** | `ScenarioLayout.cs` (`0–999999` seed) | Editörde Tamamlandı | Tekrarlanabilir yerleşim, 1 veya 2 düşman, rapordan aynı/yeni senaryo yeniden yükleme. |
+| **Görsel Kalite & Ses (Faz 8A–8D)** | `RescueDoorAudio`, `RescueFootstepAudio`, `RescueRoomAmbience`, `RescueAmbienceProfile.asset` | Editörde Tamamlandı | 11 kapı 3B sesi, 4/4 aktör ayak sesi, iç/dış ortam geçişi (`outdoorVolume = 0.07` ile dengelendi). |
+| **1–4 Oyunculu Co-op (Faz 9A–9D, 9.5–9.7)** | `RescueSessionManager`, `RescueCoopPlayer`, `RemoteCoopAvatarDriver`, `RemotePlayerProxy`, `RescueWorldSync`, `RescueCombatSync`, `RescueNpcSync`, `CoopDownedHud`, `RescueCoopLobbyPanel` | Editörde Tamamlandı (9A–9B canlı Relay doğrulandı) | NGO `2.14.0` + Relay/Sessions + LAN yedek, rigged SWAT uzak avatar, elde `M1911`/`AK74` görselleri, `HandTrackingMask`, `DeathVariant` + düşen oyuncu HUD'u, `2.70 m` büyütülmüş ekipman masası (`2 AK74 + 4 M1911`), araçla sıfır çakışma. Toplam `5` `NetworkObject` (bütçe ≤ 25). |
+| **Atış Poligonu (`TirShootingRange_Scene`)** | `TrainingSessionController`, `TrainingSessionData`, `TrainingSessionPanel`, `RailTargetMover`, `BoothTargetManager`, `BoothTargetControlPanel` | Editörde Tamamlandı | Ray hedef mesafe kontrolü, atış/isabet/tepki süresi metrikleri. |
+| **Mobilya Algılama (Faz 10)** | — | **İptal Edildi** | Proje kapsamından çıkarıldı. |
+| **Silah Bakımı / Tutukluk** | Kod kanıtı yok | Kapsam Dışı | Planlanmıyor. |
+
+## Açık Kalan Tek Doğrulama Adımı
+- **Canlı MPPM (2–4 oyuncu) ve Fiziksel Meta Quest 2 APK Kabulü:** Tüm otomatik Editör / Play Mode testleri (`ValidateCoopMultiplayer` **83/83** + 10 tek oyunculu regresyon) sıfır hatayla geçmiştir. Kalan tek adım, `RescueQuestBuild` (`forceInternetPermission = true` dahil) ile APK üretimi ve gerçek Quest 2 başlıklarında 72 Hz performans, Relay bağlantısı ve saha kabul testidir.
+
+Detaylı ağ mimarisi ve doğrulama günlükleri için [NETWORKING.md](NETWORKING.md), geliştirici devir rehberi için [REHINE_KURTARMA_DEVIR.md](REHINE_KURTARMA_DEVIR.md) belgelerine bakın.

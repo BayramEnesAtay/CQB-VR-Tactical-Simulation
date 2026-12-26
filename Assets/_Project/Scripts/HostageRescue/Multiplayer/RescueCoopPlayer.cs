@@ -88,6 +88,12 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Owner);
 
+        // Declared before IsDowned so NGO deserializes the variant before IsDowned.OnValueChanged fires.
+        public NetworkVariable<byte> DeathVariant = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         public NetworkVariable<bool> IsDowned = new(
             false,
             NetworkVariableReadPermission.Everyone,
@@ -348,8 +354,9 @@ namespace CQB.Rescue.Coop
         {
             if (!IsSpawned) return;
 
-            if (IsServer && IsDowned.Value)
+            if (IsServer && (IsDowned.Value || DeathVariant.Value != 0))
             {
+                DeathVariant.Value = 0;
                 IsDowned.Value = false;
             }
 
@@ -393,7 +400,7 @@ namespace CQB.Rescue.Coop
         void ApplyDownedVisualState()
         {
             if (IsOwner || avatarDriver == null) return;
-            avatarDriver.SetDowned(IsDowned.Value);
+            avatarDriver.SetDowned(IsDowned.Value, DeathVariant.Value);
         }
 
         void RefreshHeldWeaponVisuals()
