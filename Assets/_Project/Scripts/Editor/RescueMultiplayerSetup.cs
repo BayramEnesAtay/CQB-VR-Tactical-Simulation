@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using CQB.Rescue;
 using CQB.Rescue.Coop;
@@ -11,6 +12,7 @@ using UnityEngine;
 using UnityEngine.Animations.Rigging;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using Object = UnityEngine.Object;
 
 namespace CQB.Editor
@@ -33,6 +35,14 @@ namespace CQB.Editor
         const string ButtonMaterialPath = "Assets/_Project/Materials/Siper.mat";
         const string RootObjectName = "RescueMultiplayer_Root";
         const string LobbyPanelName = "CoopLobbyPanel";
+        const float TargetTableWidthX = 2.70f;
+        const float TableMaxLocalX = 0.65f;
+        const string ExtraAkSocketName = "AK74 Socket 2";
+        const string ExtraPistolLeftSocketName = "M1911 Extra Left Socket";
+        const string ExtraPistolRightSocketName = "M1911 Extra Right Socket";
+        const string ExtraAkWeaponName = "AK74 (1)";
+        const string ExtraPistolWeapon1Name = "M1911 (2)";
+        const string ExtraPistolWeapon2Name = "M1911 (3)";
 
         [MenuItem("Tools/CQB VR/Çok oyunculu altyapıyı hazırla")]
         public static void Build()
@@ -81,7 +91,8 @@ namespace CQB.Editor
             sessionManager.networkManager = networkManager;
             sessionManager.worldSyncPrefab = worldSyncPrefab;
 
-            BuildOrReplaceLobbyPanel(scene, sessionManager);
+            Bounds? tableBounds = ConfigureFourPlayerEquipmentTable(scene);
+            BuildOrReplaceLobbyPanel(scene, sessionManager, tableBounds);
 
             EditorUtility.SetDirty(config);
             EditorUtility.SetDirty(prefabsList);
@@ -469,7 +480,243 @@ namespace CQB.Editor
             return created;
         }
 
-        static void BuildOrReplaceLobbyPanel(Scene scene, RescueSessionManager sessionManager)
+        static Bounds? ConfigureFourPlayerEquipmentTable(Scene scene)
+        {
+            MissionController mission = Object.FindFirstObjectByType<MissionController>();
+            Transform stationTransform = mission != null ? mission.transform : null;
+            if (stationTransform == null)
+            {
+                Debug.LogWarning("[RescueMultiplayerSetup] Police Equipment Station not found; skipping table setup.");
+                return null;
+            }
+
+            Transform tableTransform = stationTransform.Find("Equipment Table");
+            if (tableTransform == null)
+            {
+                Debug.LogWarning("[RescueMultiplayerSetup] Equipment Table not found; skipping table setup.");
+                return null;
+            }
+
+            MeshRenderer tableRenderer = tableTransform.GetComponent<MeshRenderer>();
+            MeshFilter tableFilter = tableTransform.GetComponent<MeshFilter>();
+            if (tableRenderer != null && tableFilter != null && tableFilter.sharedMesh != null)
+            {
+                Vector3 meshSize = tableFilter.sharedMesh.bounds.size;
+                Vector3 scale = tableTransform.localScale;
+
+                float rx = Mathf.Abs(tableTransform.right.x);
+                float ux = Mathf.Abs(tableTransform.up.x);
+                float fx = Mathf.Abs(tableTransform.forward.x);
+
+                if (rx >= ux && rx >= fx && meshSize.x > 0.0001f)
+                {
+                    scale.x = TargetTableWidthX / (meshSize.x * Mathf.Max(0.0001f, rx));
+                }
+                else if (ux >= rx && ux >= fx && meshSize.y > 0.0001f)
+                {
+                    scale.y = TargetTableWidthX / (meshSize.y * Mathf.Max(0.0001f, ux));
+                }
+                else if (meshSize.z > 0.0001f)
+                {
+                    scale.z = TargetTableWidthX / (meshSize.z * Mathf.Max(0.0001f, fx));
+                }
+
+                tableTransform.localScale = scale;
+                Physics.SyncTransforms();
+
+                Bounds adjustedBounds = tableRenderer.bounds;
+                float desiredMaxX = stationTransform.position.x + TableMaxLocalX;
+                Vector3 tablePos = tableTransform.position;
+                tablePos.x += desiredMaxX - adjustedBounds.max.x;
+                tableTransform.position = tablePos;
+                Physics.SyncTransforms();
+                EditorUtility.SetDirty(tableTransform);
+            }
+
+            Bounds finalBounds = tableRenderer != null
+                ? tableRenderer.bounds
+                : new Bounds(stationTransform.TransformPoint(new Vector3(-0.70f, 0.45f, 0.12f)), new Vector3(TargetTableWidthX, 0.9f, 0.8f));
+
+            // Remove previously generated extras so repeated Build() calls stay 100% idempotent.
+            DestroyIfExists(stationTransform, ExtraAkSocketName);
+            DestroyIfExists(stationTransform, ExtraPistolLeftSocketName);
+            DestroyIfExists(stationTransform, ExtraPistolRightSocketName);
+            DestroyWeaponByName(scene, ExtraAkWeaponName);
+            DestroyWeaponByName(scene, ExtraPistolWeapon1Name);
+            DestroyWeaponByName(scene, ExtraPistolWeapon2Name);
+
+            Transform akSocketTr = stationTransform.Find("AK74 Socket");
+            Transform leftPistolSocketTr = stationTransform.Find("M1911 Left Socket");
+            Transform rightPistolSocketTr = stationTransform.Find("M1911 Right Socket");
+
+            AutomaticFire[] existingRifles = Object.FindObjectsByType<AutomaticFire>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            SilahScript[] existingPistols = Object.FindObjectsByType<SilahScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+            List<AutomaticFire> sceneRifles = new();
+            for (int i = 0; i < existingRifles.Length; i++)
+            {
+                if (existingRifles[i] != null && existingRifles[i].gameObject.scene == scene)
+                {
+                    sceneRifles.Add(existingRifles[i]);
+                }
+            }
+
+            List<SilahScript> scenePistols = new();
+            for (int i = 0; i < existingPistols.Length; i++)
+            {
+                if (existingPistols[i] != null && existingPistols[i].gameObject.scene == scene)
+                {
+                    scenePistols.Add(existingPistols[i]);
+                }
+            }
+
+            if (akSocketTr == null || leftPistolSocketTr == null || rightPistolSocketTr == null ||
+                sceneRifles.Count < 1 || scenePistols.Count < 2)
+            {
+                Debug.LogWarning("[RescueMultiplayerSetup] Missing base sockets or weapons; skipping extra weapon cloning.");
+                return finalBounds;
+            }
+
+            XRSocketInteractor baseAkSocket = akSocketTr.GetComponent<XRSocketInteractor>();
+            XRSocketInteractor baseLeftPistolSocket = leftPistolSocketTr.GetComponent<XRSocketInteractor>();
+            XRSocketInteractor baseRightPistolSocket = rightPistolSocketTr.GetComponent<XRSocketInteractor>();
+
+            XRGrabInteractable baseAkGrab = ResolveBaseWeaponGrab(baseAkSocket, sceneRifles[0].GetComponent<XRGrabInteractable>());
+            XRGrabInteractable baseLeftPistolGrab = ResolveBaseWeaponGrab(baseLeftPistolSocket, scenePistols[0].GetComponent<XRGrabInteractable>());
+            XRGrabInteractable baseRightPistolGrab = ResolveBaseWeaponGrab(baseRightPistolSocket, scenePistols[1].GetComponent<XRGrabInteractable>());
+
+            if (baseAkGrab == null || baseLeftPistolGrab == null || baseRightPistolGrab == null)
+            {
+                Debug.LogWarning("[RescueMultiplayerSetup] Missing XRGrabInteractable on base weapons.");
+                return finalBounds;
+            }
+
+            var extraAk = CloneWeaponAndSocket(
+                stationTransform,
+                baseAkSocket,
+                baseAkGrab,
+                ExtraAkSocketName,
+                ExtraAkWeaponName,
+                new Vector3(-1.12f, akSocketTr.localPosition.y, akSocketTr.localPosition.z));
+
+            var extraPistolLeft = CloneWeaponAndSocket(
+                stationTransform,
+                baseLeftPistolSocket,
+                baseLeftPistolGrab,
+                ExtraPistolLeftSocketName,
+                ExtraPistolWeapon1Name,
+                new Vector3(-1.75f, leftPistolSocketTr.localPosition.y, leftPistolSocketTr.localPosition.z));
+
+            var extraPistolRight = CloneWeaponAndSocket(
+                stationTransform,
+                baseRightPistolSocket,
+                baseRightPistolGrab,
+                ExtraPistolRightSocketName,
+                ExtraPistolWeapon2Name,
+                new Vector3(-1.75f, rightPistolSocketTr.localPosition.y, rightPistolSocketTr.localPosition.z));
+
+            XRGrabInteractable[] allRifles = { baseAkGrab, extraAk.Weapon };
+            XRGrabInteractable[] allPistols = { baseLeftPistolGrab, baseRightPistolGrab, extraPistolLeft.Weapon, extraPistolRight.Weapon };
+
+            SetAllowedWeapons(baseAkSocket, allRifles);
+            SetAllowedWeapons(extraAk.Socket, allRifles);
+            SetAllowedWeapons(baseLeftPistolSocket, allPistols);
+            SetAllowedWeapons(baseRightPistolSocket, allPistols);
+            SetAllowedWeapons(extraPistolLeft.Socket, allPistols);
+            SetAllowedWeapons(extraPistolRight.Socket, allPistols);
+
+            Debug.Log($"[RescueMultiplayerSetup] Equipment Table bounds={finalBounds.min}..{finalBounds.max} width={finalBounds.size.x:F2}m, weapons=2 AK74 + 4 M1911");
+            return finalBounds;
+        }
+
+        static (XRSocketInteractor Socket, XRGrabInteractable Weapon) CloneWeaponAndSocket(
+            Transform stationTransform,
+            XRSocketInteractor sourceSocket,
+            XRGrabInteractable sourceWeapon,
+            string newSocketName,
+            string newWeaponName,
+            Vector3 newSocketLocalPosition)
+        {
+            GameObject socketGo = Object.Instantiate(sourceSocket.gameObject, stationTransform);
+            socketGo.name = newSocketName;
+            socketGo.transform.localPosition = newSocketLocalPosition;
+            socketGo.transform.localRotation = sourceSocket.transform.localRotation;
+            socketGo.transform.localScale = sourceSocket.transform.localScale;
+
+            Vector3 worldDelta = socketGo.transform.position - sourceSocket.transform.position;
+
+            GameObject weaponGo = Object.Instantiate(sourceWeapon.gameObject, sourceWeapon.transform.parent);
+            weaponGo.name = newWeaponName;
+            weaponGo.transform.SetPositionAndRotation(
+                sourceWeapon.transform.position + worldDelta,
+                sourceWeapon.transform.rotation);
+            weaponGo.transform.localScale = sourceWeapon.transform.localScale;
+
+            XRSocketInteractor newSocket = socketGo.GetComponent<XRSocketInteractor>();
+            XRGrabInteractable newWeapon = weaponGo.GetComponent<XRGrabInteractable>();
+            newSocket.startingSelectedInteractable = newWeapon;
+
+            EditorUtility.SetDirty(newSocket);
+            EditorUtility.SetDirty(newWeapon);
+            EditorUtility.SetDirty(socketGo);
+            EditorUtility.SetDirty(weaponGo);
+            return (newSocket, newWeapon);
+        }
+
+        static XRGrabInteractable ResolveBaseWeaponGrab(XRSocketInteractor socket, XRGrabInteractable fallback)
+        {
+            if (socket != null && socket.startingSelectedInteractable is XRGrabInteractable starting)
+            {
+                return starting;
+            }
+            return fallback;
+        }
+
+        static void SetAllowedWeapons(XRSocketInteractor socket, XRGrabInteractable[] allowedWeapons)
+        {
+            if (socket == null) return;
+            WeaponRackSocketFilter filter = socket.GetComponent<WeaponRackSocketFilter>();
+            if (filter == null) return;
+            SerializedObject serializedFilter = new SerializedObject(filter);
+            SerializedProperty prop = serializedFilter.FindProperty("allowedWeapons");
+            if (prop != null)
+            {
+                prop.arraySize = allowedWeapons.Length;
+                for (int i = 0; i < allowedWeapons.Length; i++)
+                {
+                    prop.GetArrayElementAtIndex(i).objectReferenceValue = allowedWeapons[i];
+                }
+                serializedFilter.ApplyModifiedPropertiesWithoutUndo();
+            }
+            EditorUtility.SetDirty(filter);
+        }
+
+        static void DestroyIfExists(Transform parent, string childName)
+        {
+            if (parent == null) return;
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform child = parent.GetChild(i);
+                if (child != null && child.name == childName)
+                {
+                    Object.DestroyImmediate(child.gameObject);
+                }
+            }
+        }
+
+        static void DestroyWeaponByName(Scene scene, string weaponName)
+        {
+            XRGrabInteractable[] grabs = Object.FindObjectsByType<XRGrabInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < grabs.Length; i++)
+            {
+                if (grabs[i] != null && grabs[i].gameObject.scene == scene && grabs[i].name == weaponName)
+                {
+                    Object.DestroyImmediate(grabs[i].gameObject);
+                }
+            }
+        }
+
+        static void BuildOrReplaceLobbyPanel(Scene scene, RescueSessionManager sessionManager, Bounds? tableBounds)
         {
             DestroyExistingPanels(scene);
 
@@ -480,17 +727,24 @@ namespace CQB.Editor
             // RescueMultiplayer_Root, which NetworkManager marks DontDestroyOnLoad).
             GameObject panelGo = new GameObject(LobbyPanelName);
 
-            if (stationTransform != null)
+            if (tableBounds.HasValue && stationTransform != null)
             {
-                // Place neatly to the side of Mission Start (local x=+0.95) and away from weapons
-                // on the equipment table (local x in [-0.7, +0.55]), facing +Z toward the player.
+                // Place cleanly on the left (west) side of the enlarged Equipment Table,
+                // facing +Z toward players and well clear of the Police SUV on the east side.
+                Bounds tb = tableBounds.Value;
                 panelGo.transform.SetPositionAndRotation(
-                    stationTransform.TransformPoint(new Vector3(1.82f, 1.35f, 0.40f)),
+                    new Vector3(tb.min.x - 0.62f, 1.35f, tb.max.z - 0.15f),
+                    stationTransform.rotation);
+            }
+            else if (stationTransform != null)
+            {
+                panelGo.transform.SetPositionAndRotation(
+                    stationTransform.TransformPoint(new Vector3(-2.67f, 1.35f, 0.40f)),
                     stationTransform.rotation);
             }
             else
             {
-                panelGo.transform.SetPositionAndRotation(new Vector3(-7.83f, 1.35f, -17.25f), Quaternion.identity);
+                panelGo.transform.SetPositionAndRotation(new Vector3(-12.32f, 1.35f, -17.25f), Quaternion.identity);
             }
 
             Material panelMat = AssetDatabase.LoadAssetAtPath<Material>(PanelMaterialPath);

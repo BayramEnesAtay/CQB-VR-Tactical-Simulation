@@ -207,6 +207,61 @@ namespace CQB.Editor.Tests
             var lobby = Object.FindFirstObjectByType<RescueCoopLobbyPanel>();
             Require(lobby != null && lobby.keyButtons != null && lobby.keyButtons.Length == 36,
                 "RescueCoopLobbyPanel missing or keypad incomplete"); count++;
+
+            // Verify enlarged 4-player Equipment Table, 6 weapons, and zero overlap with Police SUV.
+            var mission = Object.FindFirstObjectByType<MissionController>();
+            Require(mission != null, "RescueEquipment.unity missing MissionController"); count++;
+            Transform tableTr = mission.transform.Find("Equipment Table");
+            Require(tableTr != null, "Equipment Table missing under Police Equipment Station"); count++;
+            var tableRenderer = tableTr.GetComponent<MeshRenderer>();
+            Require(tableRenderer != null, "Equipment Table missing MeshRenderer"); count++;
+            Bounds tableBounds = tableRenderer.bounds;
+            Require(tableBounds.size.x >= 2.5f, $"Expected enlarged Equipment Table width >= 2.5m, got {tableBounds.size.x:F2}m"); count++;
+
+            Transform panelBoardTr = lobby.transform.Find("PanelBoard");
+            MeshRenderer panelBoardRenderer = panelBoardTr != null ? panelBoardTr.GetComponent<MeshRenderer>() : null;
+            Require(panelBoardRenderer != null, "CoopLobbyPanel missing PanelBoard MeshRenderer"); count++;
+            Bounds panelBounds = panelBoardRenderer.bounds;
+
+            GameObject policeColGo = GameObject.Find("Police_Blockout Collision");
+            BoxCollider policeCol = policeColGo != null ? policeColGo.GetComponent<BoxCollider>() : null;
+            Require(policeCol != null, "Police_Blockout Collision missing BoxCollider"); count++;
+            Bounds policeBounds = policeCol.bounds;
+
+            Require(!panelBounds.Intersects(policeBounds),
+                $"CoopLobbyPanel overlaps Police SUV! panel={panelBounds} police={policeBounds}"); count++;
+            Require(!panelBounds.Intersects(tableBounds),
+                $"CoopLobbyPanel overlaps Equipment Table! panel={panelBounds} table={tableBounds}"); count++;
+            Require(!tableBounds.Intersects(policeBounds),
+                $"Equipment Table overlaps Police SUV! table={tableBounds} police={policeBounds}"); count++;
+
+            var pistols = Object.FindObjectsByType<SilahScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var rifles = Object.FindObjectsByType<AutomaticFire>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Require(pistols.Length == 4 && rifles.Length == 2,
+                $"Expected 4 M1911 + 2 AK74 (6 weapons), got {pistols.Length} M1911 + {rifles.Length} AK74"); count++;
+
+            Health hostPlayerHealth = mission.player;
+            Bounds expandedTable = tableBounds;
+            expandedTable.Expand(new Vector3(0.50f, 1.50f, 0.50f));
+            for (int i = 0; i < pistols.Length; i++)
+            {
+                var src = pistols[i].GetComponent<WeaponDamageSource>();
+                Require(src != null && src.Owner == hostPlayerHealth, $"Pistol '{pistols[i].name}' missing player damage owner");
+                Vector3 wp = pistols[i].transform.position;
+                Require(wp.x >= expandedTable.min.x && wp.x <= expandedTable.max.x &&
+                        wp.z >= expandedTable.min.z && wp.z <= expandedTable.max.z,
+                    $"Pistol '{pistols[i].name}' at {wp} is outside Equipment Table bounds {expandedTable}");
+            }
+            for (int i = 0; i < rifles.Length; i++)
+            {
+                var src = rifles[i].GetComponent<WeaponDamageSource>();
+                Require(src != null && src.Owner == hostPlayerHealth, $"Rifle '{rifles[i].name}' missing player damage owner");
+                Vector3 wp = rifles[i].transform.position;
+                Require(wp.x >= expandedTable.min.x && wp.x <= expandedTable.max.x &&
+                        wp.z >= expandedTable.min.z && wp.z <= expandedTable.max.z,
+                    $"Rifle '{rifles[i].name}' at {wp} is outside Equipment Table bounds {expandedTable}");
+            }
+            count++;
             return count;
         }
 

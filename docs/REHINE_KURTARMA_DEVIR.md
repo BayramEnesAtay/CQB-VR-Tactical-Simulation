@@ -44,7 +44,7 @@ Oyuncu polis aracının yanında göreve başlar. Evin ön bahçesinden ve ana k
 | 7. Senaryo çeşitliliği | Editör doğrulaması | Tek rehine, bir veya iki düşman, numarayla tekrarlanabilir yerleşimler ve VR raporundan yeniden seçim. [Krokiye göre ev yenileme](DINAMIK_KROKI_PLANI.md) ve [tahliye sonuçları](FAZ7_DURUM_VE_DEVIR.md) |
 | 8. Son kalite | 8A–8D editörde tamamlandı, Quest 2 kabulü açık | Otomatik oda aydınlatması, NPC el hizası, mobilya çeşitliliği, 8C kapı/ayak/oda ortam sesleri ve 8D editör regresyon ile performans ölçümleri tamamlandı. [Faz 8 testleri ve devam planı](FAZ8_KALITE_PLANI.md). Fiziksel Quest 2 kabulü açık |
 | 9. Multiplayer | 9A–9B canlı Relay; 9C–9D + 9.5 editörde doğrulandı, Quest 2 kabulü açık | 1–4 oyunculu NGO 2.14.0 + Relay/Sessions; rigged SWAT uzak avatar (`RemoteCoopAvatarDriver`), uzak elde `M1911`/`AK74` görselleri, düşen takım arkadaşı pozu + `CoopDownedHud` VR bandı, `RescueWorldSync`/`RescueCombatSync`/`RescueNpcSync`, `RemotePlayerProxy`, çoklu hedef AI, rehine lider takibi, tüm takım kaybı & düşen üye puan cezası. [Ağ mimarisi ve doğrulama kanıtları](NETWORKING.md). Fiziksel Quest 2 kabulü ve APK üretimi açık |
-| 10. Mobilya algılama | Gelecek araştırması | Ayrı offline mobilya tespit modeli, JSON ve prefab eşleştirmesi |
+| 10. Mobilya algılama | İptal edildi | Kapsam dışı bırakıldı; offline mobilya tespit modeli geliştirilmeyecek |
 
 ### Faz 6 neden görünmüyordu?
 
@@ -81,7 +81,7 @@ Model çıkarımı Unity dışında, masaüstü uygulamasında çalışır. Unit
 
 ## Silah yerleşimi kararı
 
-Uzun poligon rafı kaldırıldı. Oyuncu polis SUV'nun arkasında kaldırımda başlıyor. Kompakt ekipman masasında bir AK74 ve iki M1911 yatay duruyor. Mevcut XRGrabInteractable, WeaponRackSocketFilter ve socket attach referansları yeniden kullanıldı. Oyuncu silahını aldıktan sonra bahçe kapısına ilerler. İleride açılabilir bagaj veya XR avatarındaki taşıma noktaları ayrı bir geliştirme olabilir.
+Uzun poligon rafı kaldırıldı. Oyuncu polis SUV'nun arkasında kaldırımda başlıyor. 4 oyunculu sunum düzeni için ekipman masası `2.70 m` genişliğe büyütüldü (`-11.70..-9.00`) ve üzerinde **2 AK74 + 4 M1911** (6 silah) yatay duruyor. `CoopLobbyPanel`, polis aracının yanından masanın batı kenarının hemen yanına (`x ≈ -12.32, y = 1.35, z ≈ -17.41`) taşındı. Mevcut XRGrabInteractable, WeaponRackSocketFilter ve socket attach referansları yeniden kullanıldı. Oyuncu silahını aldıktan sonra bahçe kapısına ilerler. İleride açılabilir bagaj veya XR avatarındaki taşıma noktaları ayrı bir geliştirme olabilir.
 
 ## Quest 2 performans kuralları
 

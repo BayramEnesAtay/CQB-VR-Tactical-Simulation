@@ -51,9 +51,10 @@ namespace CQB.Editor
                 Require(hostage.GetComponent<Health>().IsAlive, "Hostage has health");
                 Require(actors.All(a => a.GetComponent<EnemyCombat>() && a.GetComponent<WeaponDamageSource>().Owner == a.GetComponent<Health>()), "Both NPCs inherit combat and health");
                 var pistols = Object.FindObjectsByType<SilahScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                var rifle = Object.FindFirstObjectByType<AutomaticFire>();
-                Require(pistols.Length == 2 && rifle && pistols.All(p => p.GetComponent<WeaponDamageSource>().Owner == playerHealth) &&
-                    rifle.GetComponent<WeaponDamageSource>().Owner == playerHealth, "All scene firearms carry the player damage source");
+                var rifles = Object.FindObjectsByType<AutomaticFire>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Require(pistols.Length >= 2 && rifles.Length >= 1 &&
+                    pistols.All(p => p.GetComponent<WeaponDamageSource>().Owner == playerHealth) &&
+                    rifles.All(r => r.GetComponent<WeaponDamageSource>().Owner == playerHealth), "All scene firearms carry the player damage source");
 
                 actor.SetAutonomousEnabled(false);
                 actor.GetComponent<EnemyPerception>().SetTargetProvider(null);
