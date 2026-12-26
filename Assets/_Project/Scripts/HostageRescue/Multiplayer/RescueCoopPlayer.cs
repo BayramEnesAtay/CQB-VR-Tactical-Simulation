@@ -233,6 +233,7 @@ namespace CQB.Rescue.Coop
 
         public override void OnNetworkDespawn()
         {
+            remoteReload.Reset();
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
             LeftHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
             RightHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
@@ -272,8 +273,39 @@ namespace CQB.Rescue.Coop
             base.OnDestroy();
         }
 
+        // Server timestamp and signed duration (negative for a left-hand weapon).
+        public NetworkVariable<Vector2> ReloadTiming = new(Vector2.zero,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        readonly ReloadPose remoteReload = new();
+
+        void Update()
+        {
+            if (!IsSpawned) return;
+            if (IsOwner)
+            {
+                if (WeaponMagazine.IsReloading != (ReloadTiming.Value.y != 0f))
+                    ReloadTiming.Value = WeaponMagazine.NetworkTiming(NetworkManager.ServerTime.TimeAsFloat);
+                return;
+            }
+
+            Vector2 timing = ReloadTiming.Value;
+            if (IsDowned.Value || timing.y == 0f || !avatarDriver)
+            {
+                remoteReload.Reset();
+                return;
+            }
+            bool left = timing.y < 0f;
+            GameObject rifle = left ? leftHeldAK74 : rightHeldAK74;
+            GameObject pistol = left ? leftHeldM1911 : rightHeldM1911;
+            GameObject weapon = rifle && rifle.activeSelf ? rifle : pistol && pistol.activeSelf ? pistol : null;
+            float progress = (NetworkManager.ServerTime.TimeAsFloat - timing.x) / Mathf.Abs(timing.y);
+            remoteReload.Apply(weapon, left ? avatarDriver.rightHandTarget : avatarDriver.leftHandTarget,
+                headVisual, left, progress);
+        }
+
         void LateUpdate()
         {
+            remoteReload.RestoreHand();
             if (!IsSpawned) return;
 
             if (IsOwner)

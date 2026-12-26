@@ -26,8 +26,7 @@ namespace CQB.Rescue
         public bool IsAlive => State != VitalState.Deceased;
         public int InjuryCount { get; private set; }
         public InjuryZone LastZone { get; private set; }
-        public Vector3 LastHitOrigin { get; private set; }
-        public bool HasLastHitOrigin { get; private set; }
+        public byte DeathVariant { get; private set; }
         public float LegSpeedMultiplier { get; private set; } = 1f;
         public bool BothLegsInjured => Injured(InjuryZone.LeftLeg) && Injured(InjuryZone.RightLeg);
         internal static event Action<DamageInfo> InjuryRecorded;
@@ -79,8 +78,7 @@ namespace CQB.Rescue
             var zone = damage.Zone == InjuryZone.Automatic ? Classify(damage.Position) : damage.Zone;
             if (zone < InjuryZone.LeftArm || zone > InjuryZone.Head) return false;
             LastZone = zone;
-            LastHitOrigin = damage.Shot.Origin;
-            HasLastHitOrigin = float.IsFinite(damage.Shot.Origin.sqrMagnitude);
+            DeathVariant = ComputeDeathVariant(transform, zone, damage.Shot.Origin, float.IsFinite(damage.Shot.Origin.sqrMagnitude));
             InjuryCount++;
             affected |= 1 << (int)zone;
             if (zone == InjuryZone.LeftLeg || zone == InjuryZone.RightLeg)
@@ -114,7 +112,7 @@ namespace CQB.Rescue
             return true;
         }
 
-        public bool ApplyReplicatedDamage(Vector3 point, InjuryZone zone, VitalState authoritativeState, int authoritativeInjuryCount)
+        public bool ApplyReplicatedDamage(Vector3 point, InjuryZone zone, VitalState authoritativeState, int authoritativeInjuryCount, byte deathVariant)
         {
             if (zone < InjuryZone.LeftArm || zone > InjuryZone.Head) return false;
             if (authoritativeInjuryCount < 0) return false;
@@ -122,6 +120,7 @@ namespace CQB.Rescue
 
             if (!float.IsFinite(point.sqrMagnitude)) point = transform.position;
             LastZone = zone;
+            DeathVariant = deathVariant;
             InjuryCount = authoritativeInjuryCount;
             affected |= 1 << (int)zone;
             if (zone == InjuryZone.LeftLeg || zone == InjuryZone.RightLeg)

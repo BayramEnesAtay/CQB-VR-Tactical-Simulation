@@ -155,7 +155,7 @@ namespace CQB.Rescue
             if (animator == null || !animator.isInitialized) return;
             Health health = GetComponent<Health>();
             byte variant = health != null
-                ? Health.ComputeDeathVariant(transform, health.LastZone, health.LastHitOrigin, health.HasLastHitOrigin)
+                ? health.DeathVariant
                 : (byte)0;
             var parameters = animator.parameters;
             for (int i = 0; i < parameters.Length; i++)

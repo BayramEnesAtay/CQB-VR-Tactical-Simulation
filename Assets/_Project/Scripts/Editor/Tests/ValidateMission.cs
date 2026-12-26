@@ -37,10 +37,60 @@ namespace CQB.Editor
             Debug.Log("MISSION PASS " + message);
         }
 
+        static async Awaitable RestartMission(MissionController mission, MissionReportPanel panel)
+        {
+            panel.RestartButton.onClick.Invoke();
+            panel.RestartButton.onClick.Invoke();
+            Require(panel.Restarting && !panel.RestartButton.interactable, "Double restart guarded");
+            double deadline = EditorApplication.timeSinceStartup + 30;
+            while (mission || !Object.FindFirstObjectByType<MissionController>())
+            {
+                if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("Restart failed");
+                await Awaitable.NextFrameAsync();
+            }
+            await Awaitable.NextFrameAsync();
+        }
+
+        static async Awaitable CheckFriendlyFire(int playerCount)
+        {
+            var mission = Object.FindFirstObjectByType<MissionController>();
+            var panel = mission.GetComponent<MissionReportPanel>();
+            var shooter = mission.player.transform;
+            var target = new GameObject("Team target").AddComponent<CQB.Rescue.Coop.RemotePlayerProxy>();
+            target.transform.position = new Vector3(1000f, 100f, 1000f);
+            mission.RegisterTeamPlayer(target.Health);
+            for (int slot = 2; slot < playerCount; slot++)
+            {
+                var teammate = new GameObject($"Shooter {slot}").AddComponent<CQB.Rescue.Coop.RemotePlayerProxy>();
+                teammate.transform.position = target.transform.position + Vector3.back * slot;
+                mission.RegisterTeamPlayer(teammate.Health);
+                shooter = teammate.transform;
+            }
+
+            Require(mission.Begin(), $"Start {playerCount}-player mission");
+            Physics.SyncTransforms();
+            var origin = target.BodyCollider.bounds.center + Vector3.back;
+            Require(WeaponProjectileFlight.LaunchAuthoritative(mission.gameObject.scene, shooter, origin,
+                Vector3.forward, 2f, 60f), "Authoritative teammate shot");
+            await Awaitable.WaitForSecondsAsync(0.15f);
+            Require(target.Health.InjuryCount == 1 && mission.Report.FriendlyFireHits == 1,
+                $"One teammate injury and one penalty for {playerCount} players");
+            mission.zone.hostage.ToggleFollow();
+            mission.zone.SendMessage("OnTriggerEnter", mission.zone.hostage.GetComponent<Collider>());
+            await Awaitable.NextFrameAsync();
+            await Awaitable.NextFrameAsync();
+            Require(mission.Report.ActivePlayerCount == playerCount && mission.Report.Score == 800,
+                $"Friendly fire score for {playerCount} players");
+            await RestartMission(mission, panel);
+        }
+
         static async void Check()
         {
             try
             {
+                for (int players = 2; players <= 4; players++)
+                    await CheckFriendlyFire(players);
+
                 foreach (var expected in new[] { MissionState.Success, MissionState.HostageLost, MissionState.PlayerLost })
                 {
                     var mission = Object.FindFirstObjectByType<MissionController>();
@@ -111,16 +161,7 @@ namespace CQB.Editor
                     Require(stopped == mission.Elapsed && results == 1 && report.Entries.Count == count, "Frozen result and timer");
                     Require(panel.Visible && panel.RestartButton.interactable && panel.GetComponentInChildren<Canvas>().renderMode == RenderMode.WorldSpace, "World-space report and restart available");
                     Require(panel.GetComponentInChildren<UnityEngine.UI.Text>().transform.parent.GetComponentsInChildren<UnityEngine.UI.Text>().Length >= 7, "Report text rows");
-                    panel.RestartButton.onClick.Invoke();
-                    panel.RestartButton.onClick.Invoke();
-                    Require(panel.Restarting && !panel.RestartButton.interactable, "Double restart guarded");
-                    double deadline = EditorApplication.timeSinceStartup + 30;
-                    while (mission || !Object.FindFirstObjectByType<MissionController>())
-                    {
-                        if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("Restart failed");
-                        await Awaitable.NextFrameAsync();
-                    }
-                    await Awaitable.NextFrameAsync();
+                    await RestartMission(mission, panel);
                 }
                 var fixture = new GameObject("Critical expiry").AddComponent<Health>();
                 var settings = new SerializedObject(fixture);

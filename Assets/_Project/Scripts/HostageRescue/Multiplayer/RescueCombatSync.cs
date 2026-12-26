@@ -350,7 +350,8 @@ namespace CQB.Rescue.Coop
                 damage.Position,
                 (byte)damage.Zone,
                 (byte)health.State,
-                health.InjuryCount);
+                health.InjuryCount,
+                health.DeathVariant);
         }
 
         private void OnHostageDepleted() => HandleServerHealthDepleted(TargetIdHostage, hostageHealth, DeceasedBitHostage);
@@ -388,7 +389,8 @@ namespace CQB.Rescue.Coop
                 health.transform.position,
                 (byte)zone,
                 (byte)VitalState.Deceased,
-                health.InjuryCount);
+                health.InjuryCount,
+                health.DeathVariant);
         }
 
         private void MarkPlayerSlotDownedIfApplicable(byte targetId, Health health)
@@ -398,7 +400,7 @@ namespace CQB.Rescue.Coop
             if (slot < 0 || slot >= MaxPlayerSlots) return;
 
             byte variant = health != null
-                ? Health.ComputeDeathVariant(health.transform, health.LastZone, health.LastHitOrigin, health.HasLastHitOrigin)
+                ? health.DeathVariant
                 : (byte)0;
 
             var players = RescueCoopPlayer.ActivePlayers;
@@ -493,7 +495,7 @@ namespace CQB.Rescue.Coop
         }
 
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server, AllowTargetOverride = true)]
-        private void ApplyDamageClientRpc(byte targetId, Vector3 point, byte zone, byte vitalState, int injuryCount,
+        private void ApplyDamageClientRpc(byte targetId, Vector3 point, byte zone, byte vitalState, int injuryCount, byte deathVariant,
             RpcParams rpcParams = default)
         {
             if (IsServer) return;
@@ -509,7 +511,7 @@ namespace CQB.Rescue.Coop
             }
 
             if (health == null) return;
-            health.ApplyReplicatedDamage(point, (InjuryZone)zone, (VitalState)vitalState, injuryCount);
+            health.ApplyReplicatedDamage(point, (InjuryZone)zone, (VitalState)vitalState, injuryCount, deathVariant);
         }
 
         private void SendHealthSnapshotIfInjured(byte targetId, Health health, ulong clientId)
@@ -524,6 +526,7 @@ namespace CQB.Rescue.Coop
                 (byte)zone,
                 (byte)health.State,
                 health.InjuryCount,
+                health.DeathVariant,
                 RpcTarget.Single(clientId, RpcTargetUse.Temp));
         }
 

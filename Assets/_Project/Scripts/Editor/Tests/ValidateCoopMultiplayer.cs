@@ -139,7 +139,16 @@ namespace CQB.Editor.Tests
             try
             {
                 var instDriver = testInstance.GetComponent<RescueCoopPlayer>().avatarDriver;
-                instDriver.SetDowned(true);
+                instDriver.SnapToTargets(0f, true);
+                instDriver.SetDowned(true, 2);
+                var fallenPosition = instDriver.transform.position;
+                var fallenRotation = instDriver.transform.rotation;
+                instDriver.headTarget.position += Vector3.right;
+                instDriver.headTarget.rotation = Quaternion.Euler(0f, 120f, 0f);
+                instDriver.Tick(1f, 0.02f, true);
+                instDriver.SnapToTargets(1f, true);
+                Require(instDriver.transform.position == fallenPosition && instDriver.transform.rotation == fallenRotation,
+                    "Head tracking moved a downed avatar");
                 Require(instDriver.IsDowned, "RemoteCoopAvatarDriver.SetDowned(true) did not set IsDowned");
                 instDriver.SetDowned(false);
                 Require(!instDriver.IsDowned, "RemoteCoopAvatarDriver.SetDowned(false) did not clear IsDowned");
@@ -503,6 +512,19 @@ namespace CQB.Editor.Tests
             Require(recordInjury != null && startReport != null && closeReport != null,
                 "Could not locate internal MissionReport methods");
 
+            for (int players = 2; players <= 4; players++)
+            {
+                var report = new MissionReport();
+                startReport.Invoke(report, new object[] { p0, h });
+                var shot = new ShotEvent(1, tempScene, p1Go.transform, p1Go.transform.position);
+                var hit = new DamageInfo(shot, p0Go.transform, p0Go.transform.position, InjuryZone.RightArm);
+                recordInjury.Invoke(report, new object[] { hit, 1f, MissionParticipant.Player, MissionParticipant.Player });
+                closeReport.Invoke(report, new object[] { MissionState.Success, 30f, rules, 0, players });
+                Require(report.FriendlyFireHits == 1 && report.PlayerInjuries == 1 && report.Score == 800,
+                    $"Single friendly hit failed for {players} players");
+                count++;
+            }
+
             var ffReport = new MissionReport();
             startReport.Invoke(ffReport, new object[] { p0, h });
             var shot1 = new ShotEvent(1, tempScene, p0Go.transform, p0Go.transform.position);
@@ -529,6 +551,9 @@ namespace CQB.Editor.Tests
             syncedReport.ApplyNetworkSummary(MissionState.Success, 30f, 700, 10, 5, 3, 0, 0, 4, friendlyFireHits: 2);
             Require(syncedReport.FriendlyFireHits == 2 && syncedReport.Score == 700,
                 "ApplyNetworkSummary failed to preserve FriendlyFireHits"); count++;
+
+            Require(p1.ApplyReplicatedDamage(Vector3.zero, InjuryZone.Head, VitalState.Deceased, 1, 4)
+                && p1.DeathVariant == 4, "Replicated death lost the server variant"); count++;
 
             // 2. Verify all 5 Humanoid non-looping death animation clips exist.
             string[] clipNames = { "CombatDefeated", "DeathFromBack", "DeathFromRight", "DeathHeadshotFront", "DeathHeadshotBack" };

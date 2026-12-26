@@ -29,7 +29,7 @@ public class VRAvatarController : MonoBehaviour
     [SerializeField, Min(0.01f)] private float trackingBlendSeconds = 0.12f;
     private TrackedPoseDriver leftDriver, rightDriver;
 
-    [Header("Yürüyüş ve Koşu")]
+    [Header("YÃ¼rÃ¼yÃ¼ÅŸ ve KoÅŸu")]
     [SerializeField, Min(0.01f)] private float walkSpeed = 1.55f;
     [SerializeField, Min(0.01f)] private float runSpeed = 4.1f;
     [SerializeField, Min(0.01f)] private float runEnterSpeed = 3.05f;
@@ -77,6 +77,12 @@ public class VRAvatarController : MonoBehaviour
             wasMoving = false;
             MotionStopped?.Invoke();
         }
+    }
+
+    public Transform ReloadHandTarget(bool gunInLeftHand)
+    {
+        var arm = gunInLeftHand ? rightArm : leftArm;
+        return arm ? arm.data.target : null;
     }
 
     private static TrackedPoseDriver BindArm(TwoBoneIKConstraint arm)

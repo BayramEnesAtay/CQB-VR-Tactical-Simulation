@@ -70,46 +70,30 @@ namespace CQB.Rescue.Coop
         bool isDowned;
         Vector3 lastHeadPos;
         Vector3 lastFlatForward = Vector3.forward;
-        bool hasCachedTransform;
 
         public bool IsDowned => isDowned;
 
+        byte pendingDeathVariant;
+        bool deathStarted;
+        bool deathPoseCaptured;
+
         public void SetDowned(bool downed, byte deathVariant = 0)
         {
-            if (isDowned == downed)
-            {
-                if (downed && HasDeathParameter())
-                {
-                    animator.SetFloat(DeathTypeHash, deathVariant);
-                }
-                return;
-            }
+            if (isDowned == downed) return;
 
             isDowned = downed;
             if (downed)
             {
                 hasLookAt = false;
                 ResetArmWeights();
-                if (animator != null && animator.isInitialized)
-                {
-                    animator.SetFloat(SpeedHash, 0f);
-                    animator.SetFloat(StepPhaseHash, 0f);
-                }
                 stepPhase = 0f;
-
-                if (HasDeathParameter())
-                {
-                    ApplyGroundedUprightPose(currentGroundY);
-                    animator.SetFloat(DeathTypeHash, deathVariant);
-                    animator.CrossFadeInFixedTime(DeathStateHash, 0.12f, 0);
-                }
-                else
-                {
-                    ApplyDownedPose(currentGroundY);
-                }
+                pendingDeathVariant = deathVariant;
+                ApplyDownedPose(currentGroundY);
             }
             else
             {
+                deathStarted = false;
+                deathPoseCaptured = false;
                 hasPreviousBodyPos = false;
                 if (animator != null && animator.isInitialized && HasDeathParameter())
                 {
@@ -138,54 +122,23 @@ namespace CQB.Rescue.Coop
             return hasDeathTypeParam;
         }
 
-        void ApplyGroundedUprightPose(float groundY)
-        {
-            Vector3 flatForward = lastFlatForward;
-            if (headTarget != null)
-            {
-                Vector3 candidate = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
-                if (candidate.sqrMagnitude > 0.001f)
-                {
-                    flatForward = candidate.normalized;
-                    lastFlatForward = flatForward;
-                }
-                lastHeadPos = headTarget.position;
-                hasCachedTransform = true;
-            }
-
-            if (!hasCachedTransform) return;
-
-            transform.position = new Vector3(lastHeadPos.x, groundY, lastHeadPos.z);
-            transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
-        }
-
         void ApplyDownedPose(float groundY)
         {
-            Vector3 flatForward = lastFlatForward;
-            if (headTarget != null)
+            if (!deathPoseCaptured && hasValidPose)
             {
-                Vector3 candidate = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
-                if (candidate.sqrMagnitude > 0.001f)
-                {
-                    flatForward = candidate.normalized;
-                    lastFlatForward = flatForward;
-                }
-                lastHeadPos = headTarget.position;
-                hasCachedTransform = true;
+                transform.SetPositionAndRotation(
+                    new Vector3(lastHeadPos.x, groundY, lastHeadPos.z),
+                    Quaternion.LookRotation(lastFlatForward, Vector3.up));
+                deathPoseCaptured = true;
             }
 
-            if (!hasCachedTransform) return;
-
-            if (HasDeathParameter())
-            {
-                transform.position = new Vector3(lastHeadPos.x, groundY, lastHeadPos.z);
-                transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
-            }
-            else
-            {
-                transform.position = new Vector3(lastHeadPos.x, groundY + 0.14f, lastHeadPos.z);
-                transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up) * Quaternion.Euler(-85f, 0f, 0f);
-            }
+            // A late-spawned avatar may receive the downed flag before its Animator is ready.
+            if (!deathPoseCaptured || deathStarted || !HasDeathParameter()) return;
+            animator.SetFloat(SpeedHash, 0f);
+            animator.SetFloat(StepPhaseHash, 0f);
+            animator.SetFloat(DeathTypeHash, pendingDeathVariant);
+            animator.CrossFadeInFixedTime(DeathStateHash, 0.12f, 0);
+            deathStarted = true;
         }
 
         void Awake()
@@ -248,7 +201,6 @@ namespace CQB.Rescue.Coop
             hasValidPose = true;
             Vector3 headPos = headTarget.position;
             lastHeadPos = headPos;
-            hasCachedTransform = true;
             Vector3 flatForward = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
             if (flatForward.sqrMagnitude > 0.001f)
             {
@@ -317,7 +269,6 @@ namespace CQB.Rescue.Coop
 
             Vector3 headPos = headTarget.position;
             lastHeadPos = headPos;
-            hasCachedTransform = true;
             Vector3 flatForward = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
             if (flatForward.sqrMagnitude > 0.001f)
             {
