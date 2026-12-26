@@ -128,7 +128,11 @@ Tek oyunculu `RescueEquipment.unity` sahnesindeki tüm oynanış özelliklerinin
   - `RescueCoopPlayer`: `OnLoadEventCompleted` yeniden bağlama, `appliedSpawnOffset` sıfırlama ve ilk poz yeniden gönderimi/snap.
   - `RescueWorldSync`: `DoorOpenMask.OnValueChanged` eşlemesi, `MissionState.Running` sırasında `RequestSetSeedServerRpc` koruması, Direct LAN için `ConnectedPlayerCount` (`OnValueChanged` ile `RescueCoopLobbyPanel` anlık yenileme) ve `ReloadFailedClientRpc` ile `MissionReportPanel` düğme kilidinin açılması.
   - `RescueSessionManager` / `RescueCoopLobbyPanel`: Ana makine kopmasında temiz istemci sıfırlaması (`"Bağlantı koptu"`) ve kısa hata mesajının VR panelinde gösterimi.
-  - Otomatik test paketi: `Assets/_Project/Scripts/Editor/Tests/ValidateCoopMultiplayer.cs` (`51` kontrol).
+  - Otomatik test paketi: `Assets/_Project/Scripts/Editor/Tests/ValidateCoopMultiplayer.cs` (`55` kontrol).
+- **Faz 9.5 — Sunum Cilası (Tamamlandı ve Editörde Doğrulandı):**
+  - **Uzak elde silah görselleri (`M1911` / `AK74`):** `RescueCoopPlayer` üzerinde `LeftHeldWeapon` / `RightHeldWeapon` (`HeldWeaponKind`, `Owner` yazıcı, 1'er bayt) ve olay tabanlı `XRGrabInteractable` (`SilahScript` / `AutomaticFire`) bağlama eklendi. `CoopPlayer.prefab` içine `LeftHeldM1911`, `LeftHeldAK74`, `RightHeldM1911`, `RightHeldAK74` yalnızca görsel (`MeshFilter` + `MeshRenderer`; `Collider`/`Rigidbody`/`AudioSource`/`Camera`/`XRGrabInteractable` yok) kopyalar olarak `attachTransform` ters ofsetiyle yerleştirildi. Ekipman masası her istemcide yerel olduğundan 4 oyuncunun tamamı kendi `AK74 + 2× M1911` setine çakışmasız erişir (`ValidateRescueCombat` korunur).
+  - **Düşen takım arkadaşı geri bildirimi:** `RescueCoopPlayer.IsDowned` (`Server` yazıcı) `RescueCombatSync` tarafından oyuncu ölünce `true` yapılır ve ortak sahne yeniden yüklemede sıfırlanır. Uzak avatar `RemoteCoopAvatarDriver.SetDowned(true)` ile kol IK'sını ve yürümeyi kapatıp yerde sırtüstü (`groundY + 0.14`, `-85°`) poz alır ve silah görsellerini gizler.
+  - **Yerel VR bilgi bandı (`CoopDownedHud`):** `RescueWorldSync.prefab` üzerinde eklenir (`NetworkObject` sayısı değişmedi: `5 <= 25`). Yalnızca görev `Running` iken yerel oyuncu düştüğünde `1.35 m` önde `"ETKİSİZLEŞTİRİLDİN / TAKIM GÖREVE DEVAM EDİYOR"` banner'ını gösterir; görev bitince (`MissionReportPanel` ile çakışmadan) veya sahne yenilenince gizlenir ve gizliyken `enabled = false` kalır (0 `Update` maliyeti).
 - **Açık Adımlar:**
   - İki (ve 4'e kadar) fiziksel Quest 2 başlığında gerçek Relay bağlantısı, 72 Hz / 13,89 ms kare bütçesi ve sunum öncesi saha kabulü.
   - **APK Notu:** Proje Quest gözlüklere APK olarak yüklendiğinde Unity Cloud Relay + Sessions altyapısı sayesinde internet üzerinden oda koduyla çok oyunculu oynanabilir (`RescueQuestBuild` bu turda çalıştırılmadı; son aşamada ayrıca alınacaktır).
@@ -299,9 +303,9 @@ MULTIPLAYER SETUP PASS: NGO 2.14.0, maxPlayers=4, tickRate=30, CoopPlayer+WorldS
 2. **Çok Oyunculu Doğrulama (`CQB.Editor.Tests.ValidateCoopMultiplayer.RunBatch`, `-quit` ile):**
 ```text
 EXIT=0
-COOP MULTIPLAYER VALIDATION PASS (51 checks)
+COOP MULTIPLAYER VALIDATION PASS (55 checks)
 ```
-Kapsam: `CoopPlayer.prefab` (0 `MeshRenderer`, aktif `Soldier_body` + çift materyalli `Soldier_head`, `RigBuilder`, 2 `TwoBoneIKConstraint`, `RemoteCoopAvatarDriver`), 4 oyuncu yapılandırması ve `5 <= 25` `NetworkObject` bütçesi, `RescueWorldSync.prefab` (`RescueWorldSync` + `RescueCombatSync` + `RescueNpcSync`), çoklu hedef `SceneTargetProvider` (4 canlı hedef / ölüm & çıkarım sonrası filtreleme), takım başarısızlık & puanlama (`1000` / `750` / `600` / `0` ve `"TÜM TAKIM KAYBEDİLDİ"`), `HostageDecision.CommandInterceptor`.
+Kapsam: `CoopPlayer.prefab` (eski ilkel yer tutucular yok, 4 pasif kozmetik silah görselinde yalnızca `MeshFilter`/`MeshRenderer`, aktif `Soldier_body` + çift materyalli `Soldier_head`, `RigBuilder`, 2 `TwoBoneIKConstraint`, `RemoteCoopAvatarDriver` `SetDowned` geçişi), 4 oyuncu yapılandırması ve `5 <= 25` `NetworkObject` bütçesi, `RescueWorldSync.prefab` (`RescueWorldSync` + `RescueCombatSync` + `RescueNpcSync` + `CoopDownedHud`), çoklu hedef `SceneTargetProvider` (4 canlı hedef / ölüm & çıkarım sonrası filtreleme), takım başarısızlık & puanlama (`1000` / `750` / `600` / `0` ve `"TÜM TAKIM KAYBEDİLDİ"`), `HostageDecision.CommandInterceptor`.
 
 3. **Tek Oyunculu Regresyon Testleri (Batch Play Mode, 8/8 `EXIT=0`, sıfır uygulama/derleme hatası):**
 ```text

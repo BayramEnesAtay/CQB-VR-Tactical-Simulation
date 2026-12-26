@@ -27,6 +27,8 @@ namespace CQB.Editor
         const string BodyMaterialPath = "Assets/_Project/Materials/Swat_Body.mat";
         const string AvatarFbxPath = "Assets/_Project/Characters/Mixamo/Swat_TPose.fbx";
         const string AvatarControllerPath = "Assets/_Project/Characters/Mixamo/VRPlayerAvatar.controller";
+        const string M1911PrefabPath = "Assets/_Project/Prefabs/M1911.prefab";
+        const string AK74PrefabPath = "Assets/_Project/Prefabs/AK74.prefab";
         const string PanelMaterialPath = "Assets/_Project/Materials/CQB_Wall_Concrete.mat";
         const string ButtonMaterialPath = "Assets/_Project/Materials/Siper.mat";
         const string RootObjectName = "RescueMultiplayer_Root";
@@ -245,6 +247,11 @@ namespace CQB.Editor
                 coopPlayer.avatarRoot = avatarGo;
                 coopPlayer.avatarDriver = driver;
 
+                coopPlayer.leftHeldM1911 = CreateCosmeticWeaponVisual(leftHandTarget, "LeftHeldM1911", M1911PrefabPath);
+                coopPlayer.leftHeldAK74 = CreateCosmeticWeaponVisual(leftHandTarget, "LeftHeldAK74", AK74PrefabPath);
+                coopPlayer.rightHeldM1911 = CreateCosmeticWeaponVisual(rightHandTarget, "RightHeldM1911", M1911PrefabPath);
+                coopPlayer.rightHeldAK74 = CreateCosmeticWeaponVisual(rightHandTarget, "RightHeldAK74", AK74PrefabPath);
+
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, CoopPlayerPrefabPath);
                 if (savedPrefab == null)
                 {
@@ -270,6 +277,7 @@ namespace CQB.Editor
                 tempRoot.AddComponent<RescueWorldSync>();
                 tempRoot.AddComponent<RescueCombatSync>();
                 tempRoot.AddComponent<RescueNpcSync>();
+                tempRoot.AddComponent<CoopDownedHud>();
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, WorldSyncPrefabPath);
                 if (savedPrefab == null)
@@ -333,6 +341,86 @@ namespace CQB.Editor
             ik.data = data;
             ik.weight = 0f;
             return ik;
+        }
+
+        static GameObject CreateCosmeticWeaponVisual(Transform handTarget, string name, string prefabPath)
+        {
+            GameObject sourcePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (sourcePrefab == null)
+            {
+                throw new InvalidOperationException($"Missing weapon prefab: {prefabPath}");
+            }
+
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(sourcePrefab);
+            if (PrefabUtility.IsPartOfPrefabInstance(instance))
+            {
+                PrefabUtility.UnpackPrefabInstance(instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+
+            instance.name = name;
+
+            Vector3 attachPosInRoot = Vector3.zero;
+            Quaternion attachRotInRoot = Quaternion.identity;
+            XRGrabInteractable grab = instance.GetComponent<XRGrabInteractable>();
+            if (grab != null && grab.attachTransform != null)
+            {
+                attachPosInRoot = instance.transform.InverseTransformPoint(grab.attachTransform.position);
+                attachRotInRoot = Quaternion.Inverse(instance.transform.rotation) * grab.attachTransform.rotation;
+            }
+
+            Transform[] allTransforms = instance.GetComponentsInChildren<Transform>(true);
+            for (int i = allTransforms.Length - 1; i >= 0; i--)
+            {
+                Transform tr = allTransforms[i];
+                if (tr == null || tr == instance.transform) continue;
+                if (tr.name == "CINEMA_4D_Editor" || tr.GetComponent<Camera>() != null)
+                {
+                    Object.DestroyImmediate(tr.gameObject);
+                }
+            }
+
+            StripToVisualOnly(instance);
+
+            Quaternion invRot = Quaternion.Inverse(attachRotInRoot);
+            Vector3 invPos = -(invRot * attachPosInRoot);
+            instance.transform.SetParent(handTarget, false);
+            instance.transform.localRotation = invRot;
+            instance.transform.localPosition = invPos;
+            instance.transform.localScale = Vector3.one;
+            instance.SetActive(false);
+            return instance;
+        }
+
+        static void StripToVisualOnly(GameObject root)
+        {
+            for (int pass = 0; pass < 8; pass++)
+            {
+                bool removedAny = false;
+                Component[] components = root.GetComponentsInChildren<Component>(true);
+
+                // Pass order: MonoBehaviours first, then non-visual Unity components.
+                for (int i = components.Length - 1; i >= 0; i--)
+                {
+                    Component comp = components[i];
+                    if (comp == null || comp is Transform || comp is MeshFilter || comp is MeshRenderer) continue;
+                    if (comp is MonoBehaviour)
+                    {
+                        Object.DestroyImmediate(comp);
+                        removedAny = true;
+                    }
+                }
+
+                components = root.GetComponentsInChildren<Component>(true);
+                for (int i = components.Length - 1; i >= 0; i--)
+                {
+                    Component comp = components[i];
+                    if (comp == null || comp is Transform || comp is MeshFilter || comp is MeshRenderer) continue;
+                    Object.DestroyImmediate(comp);
+                    removedAny = true;
+                }
+
+                if (!removedAny) break;
+            }
         }
 
         static Transform FindDeepChild(Transform parent, string targetName)

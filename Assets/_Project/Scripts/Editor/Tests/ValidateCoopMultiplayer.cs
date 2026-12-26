@@ -86,14 +86,68 @@ namespace CQB.Editor.Tests
             var coop = prefab.GetComponent<RescueCoopPlayer>();
             Require(netObj != null && coop != null, "CoopPlayer missing NetworkObject or RescueCoopPlayer"); count++;
 
-            // No primitive MeshRenderers (fixes floating textured sphere/cube bug).
+            // No legacy primitive placeholder objects or stray MeshRenderers outside cosmetic held weapons.
+            Require(prefab.transform.Find("HeadVisual") == null &&
+                    prefab.transform.Find("LeftHandVisual") == null &&
+                    prefab.transform.Find("RightHandVisual") == null,
+                "CoopPlayer.prefab still contains legacy primitive placeholder objects"); count++;
+
+            var heldWeapons = new[]
+            {
+                coop.leftHeldM1911,
+                coop.leftHeldAK74,
+                coop.rightHeldM1911,
+                coop.rightHeldAK74
+            };
+            var allowedWeaponTransforms = new HashSet<Transform>();
+            for (int i = 0; i < heldWeapons.Length; i++)
+            {
+                GameObject w = heldWeapons[i];
+                Require(w != null, $"CoopPlayer held weapon slot {i} is null");
+                Require(!w.activeSelf, $"CoopPlayer held weapon '{w.name}' must start inactive");
+                Require(w.GetComponentsInChildren<MeshRenderer>(true).Length > 0,
+                    $"CoopPlayer held weapon '{w.name}' has no MeshRenderer");
+                Require(w.GetComponentsInChildren<Collider>(true).Length == 0 &&
+                        w.GetComponentsInChildren<Rigidbody>(true).Length == 0 &&
+                        w.GetComponentsInChildren<AudioSource>(true).Length == 0 &&
+                        w.GetComponentsInChildren<Camera>(true).Length == 0 &&
+                        w.GetComponentsInChildren<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>(true).Length == 0,
+                    $"CoopPlayer held weapon '{w.name}' still contains non-visual components");
+                foreach (var mr in w.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    allowedWeaponTransforms.Add(mr.transform);
+                }
+            }
+            count++;
+
             var meshRenderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
-            Require(meshRenderers.Length == 0, $"CoopPlayer.prefab still contains {meshRenderers.Length} MeshRenderer(s) (expected 0)"); count++;
+            for (int i = 0; i < meshRenderers.Length; i++)
+            {
+                Require(allowedWeaponTransforms.Contains(meshRenderers[i].transform),
+                    $"Unexpected MeshRenderer '{meshRenderers[i].name}' outside cosmetic held weapons");
+            }
+            count++;
 
             Require(coop.avatarRoot != null, "CoopPlayer.avatarRoot is null"); count++;
             Require(coop.avatarDriver != null, "CoopPlayer.avatarDriver is null"); count++;
             Require(coop.headVisual != null && coop.leftHandVisual != null && coop.rightHandVisual != null,
                 "CoopPlayer target transforms are not wired"); count++;
+
+            // Verify downed pose toggle works cleanly on the driver.
+            var testInstance = Object.Instantiate(prefab);
+            try
+            {
+                var instDriver = testInstance.GetComponent<RescueCoopPlayer>().avatarDriver;
+                instDriver.SetDowned(true);
+                Require(instDriver.IsDowned, "RemoteCoopAvatarDriver.SetDowned(true) did not set IsDowned");
+                instDriver.SetDowned(false);
+                Require(!instDriver.IsDowned, "RemoteCoopAvatarDriver.SetDowned(false) did not clear IsDowned");
+            }
+            finally
+            {
+                Object.DestroyImmediate(testInstance);
+            }
+            count++;
 
             var smrs = coop.avatarRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             bool hasBody = false;
@@ -134,6 +188,7 @@ namespace CQB.Editor.Tests
             Require(worldSyncPrefab.GetComponent<RescueWorldSync>() != null, "RescueWorldSync missing RescueWorldSync component"); count++;
             Require(worldSyncPrefab.GetComponent<RescueCombatSync>() != null, "RescueWorldSync missing RescueCombatSync component"); count++;
             Require(worldSyncPrefab.GetComponent<RescueNpcSync>() != null, "RescueWorldSync missing RescueNpcSync component"); count++;
+            Require(worldSyncPrefab.GetComponent<CoopDownedHud>() != null, "RescueWorldSync missing CoopDownedHud component"); count++;
 
             Scene scene = EditorSceneManager.OpenScene(RescueScenePath, OpenSceneMode.Single);
             Require(scene.IsValid(), $"Failed to open {RescueScenePath}"); count++;

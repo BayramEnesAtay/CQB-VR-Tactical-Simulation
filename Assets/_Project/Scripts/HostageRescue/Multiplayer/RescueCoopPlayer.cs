@@ -5,9 +5,19 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace CQB.Rescue.Coop
 {
+    public enum HeldWeaponKind : byte
+    {
+        None = 0,
+        M1911 = 1,
+        AK74 = 2
+    }
+
     [DisallowMultipleComponent]
     public sealed class RescueCoopPlayer : NetworkBehaviour
     {
@@ -16,6 +26,7 @@ namespace CQB.Rescue.Coop
 
         public static IReadOnlyList<RescueCoopPlayer> ActivePlayers => ActivePlayersList;
         public static event Action RosterChanged;
+        public static event Action<RescueCoopPlayer, bool> DownedStateChanged;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -23,6 +34,7 @@ namespace CQB.Rescue.Coop
             UsedSlots.Clear();
             ActivePlayersList.Clear();
             RosterChanged = null;
+            DownedStateChanged = null;
         }
 
         public NetworkVariable<int> SlotIndex = new(
@@ -65,6 +77,21 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Owner);
 
+        public NetworkVariable<byte> LeftHeldWeapon = new(
+            (byte)HeldWeaponKind.None,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner);
+
+        public NetworkVariable<byte> RightHeldWeapon = new(
+            (byte)HeldWeaponKind.None,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner);
+
+        public NetworkVariable<bool> IsDowned = new(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         public NetworkVariable<int> ReadyPing = new(
             0,
             NetworkVariableReadPermission.Everyone,
@@ -75,7 +102,13 @@ namespace CQB.Rescue.Coop
         public Transform rightHandVisual;
         public GameObject avatarRoot;
         public RemoteCoopAvatarDriver avatarDriver;
+        public GameObject leftHeldM1911;
+        public GameObject leftHeldAK74;
+        public GameObject rightHeldM1911;
+        public GameObject rightHeldAK74;
         public RescueMultiplayerConfig config;
+
+        readonly List<(XRGrabInteractable Grab, HeldWeaponKind Kind)> boundWeaponGrabs = new(4);
 
         int serverAssignedSlot = -1;
         XROrigin localXrOrigin;
@@ -145,12 +178,20 @@ namespace CQB.Rescue.Coop
 
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
             SlotIndex.OnValueChanged += OnSlotIndexChanged;
+            LeftHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
+            LeftHeldWeapon.OnValueChanged += OnHeldWeaponChanged;
+            RightHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
+            RightHeldWeapon.OnValueChanged += OnHeldWeaponChanged;
+            IsDowned.OnValueChanged -= OnDownedValueChanged;
+            IsDowned.OnValueChanged += OnDownedValueChanged;
             HookNetworkSceneEvents();
 
             if (IsOwner)
             {
                 SetProxyVisible(false);
+                RefreshHeldWeaponVisuals();
                 ResolveLocalRig();
+                BindLocalWeaponGrabs();
                 if (SlotIndex.Value >= 0)
                 {
                     ApplySpawnOffset(SlotIndex.Value);
@@ -164,6 +205,13 @@ namespace CQB.Rescue.Coop
             {
                 SetProxyVisible(true);
                 SnapVisualsToReplicatedPose();
+                ApplyDownedVisualState();
+                RefreshHeldWeaponVisuals();
+            }
+
+            if (IsDowned.Value)
+            {
+                DownedStateChanged?.Invoke(this, true);
             }
 
             RosterChanged?.Invoke();
@@ -172,6 +220,10 @@ namespace CQB.Rescue.Coop
         public override void OnNetworkDespawn()
         {
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
+            LeftHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
+            RightHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
+            IsDowned.OnValueChanged -= OnDownedValueChanged;
+            UnbindLocalWeaponGrabs();
             UnhookNetworkSceneEvents();
 
             ActivePlayersList.Remove(this);
@@ -194,6 +246,10 @@ namespace CQB.Rescue.Coop
         public override void OnDestroy()
         {
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
+            LeftHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
+            RightHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
+            IsDowned.OnValueChanged -= OnDownedValueChanged;
+            UnbindLocalWeaponGrabs();
             UnhookNetworkSceneEvents();
             if (ActivePlayersList.Remove(this))
             {
@@ -282,10 +338,16 @@ namespace CQB.Rescue.Coop
         {
             if (!IsSpawned) return;
 
+            if (IsServer && IsDowned.Value)
+            {
+                IsDowned.Value = false;
+            }
+
             if (IsOwner)
             {
                 appliedSpawnOffset = Vector3.zero;
                 ResolveLocalRig();
+                BindLocalWeaponGrabs();
                 if (SlotIndex.Value >= 0)
                 {
                     ApplySpawnOffset(SlotIndex.Value);
@@ -293,14 +355,129 @@ namespace CQB.Rescue.Coop
                 hasSentInitialPose = false;
                 nextPoseSendTime = 0f;
                 SendPoseIfNeeded(forceSend: true);
+                RefreshHeldWeaponVisuals();
             }
             else
             {
                 SetProxyVisible(true);
                 SnapVisualsToReplicatedPose();
+                ApplyDownedVisualState();
+                RefreshHeldWeaponVisuals();
             }
 
             RosterChanged?.Invoke();
+        }
+
+        void OnHeldWeaponChanged(byte previousValue, byte newValue)
+        {
+            RefreshHeldWeaponVisuals();
+        }
+
+        void OnDownedValueChanged(bool previousValue, bool newValue)
+        {
+            ApplyDownedVisualState();
+            RefreshHeldWeaponVisuals();
+            DownedStateChanged?.Invoke(this, newValue);
+        }
+
+        void ApplyDownedVisualState()
+        {
+            if (IsOwner || avatarDriver == null) return;
+            avatarDriver.SetDowned(IsDowned.Value);
+        }
+
+        void RefreshHeldWeaponVisuals()
+        {
+            bool showAny = IsSpawned && !IsOwner && !IsDowned.Value;
+            HeldWeaponKind leftKind = showAny ? (HeldWeaponKind)LeftHeldWeapon.Value : HeldWeaponKind.None;
+            HeldWeaponKind rightKind = showAny ? (HeldWeaponKind)RightHeldWeapon.Value : HeldWeaponKind.None;
+
+            if (leftHeldM1911 != null) leftHeldM1911.SetActive(leftKind == HeldWeaponKind.M1911);
+            if (leftHeldAK74 != null) leftHeldAK74.SetActive(leftKind == HeldWeaponKind.AK74);
+            if (rightHeldM1911 != null) rightHeldM1911.SetActive(rightKind == HeldWeaponKind.M1911);
+            if (rightHeldAK74 != null) rightHeldAK74.SetActive(rightKind == HeldWeaponKind.AK74);
+        }
+
+        void BindLocalWeaponGrabs()
+        {
+            UnbindLocalWeaponGrabs();
+            if (!IsSpawned || !IsOwner) return;
+
+            Scene activeScene = SceneManager.GetActiveScene();
+            XRGrabInteractable[] grabs = FindObjectsByType<XRGrabInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < grabs.Length; i++)
+            {
+                XRGrabInteractable grab = grabs[i];
+                if (grab == null || (activeScene.IsValid() && grab.gameObject.scene != activeScene)) continue;
+
+                HeldWeaponKind kind = HeldWeaponKind.None;
+                if (grab.GetComponent<AutomaticFire>() != null) kind = HeldWeaponKind.AK74;
+                else if (grab.GetComponent<SilahScript>() != null) kind = HeldWeaponKind.M1911;
+                if (kind == HeldWeaponKind.None) continue;
+
+                grab.selectEntered.RemoveListener(OnWeaponGrabSelected);
+                grab.selectEntered.AddListener(OnWeaponGrabSelected);
+                grab.selectExited.RemoveListener(OnWeaponGrabExited);
+                grab.selectExited.AddListener(OnWeaponGrabExited);
+                boundWeaponGrabs.Add((grab, kind));
+            }
+
+            RecomputeLocalHeldWeapons(excludedInteractor: null);
+        }
+
+        void UnbindLocalWeaponGrabs()
+        {
+            for (int i = 0; i < boundWeaponGrabs.Count; i++)
+            {
+                XRGrabInteractable grab = boundWeaponGrabs[i].Grab;
+                if (grab == null) continue;
+                grab.selectEntered.RemoveListener(OnWeaponGrabSelected);
+                grab.selectExited.RemoveListener(OnWeaponGrabExited);
+            }
+            boundWeaponGrabs.Clear();
+        }
+
+        void OnWeaponGrabSelected(SelectEnterEventArgs args)
+        {
+            RecomputeLocalHeldWeapons(excludedInteractor: null);
+        }
+
+        void OnWeaponGrabExited(SelectExitEventArgs args)
+        {
+            RecomputeLocalHeldWeapons(args != null ? args.interactorObject : null);
+        }
+
+        void RecomputeLocalHeldWeapons(IXRSelectInteractor excludedInteractor)
+        {
+            if (!IsSpawned || !IsOwner) return;
+
+            HeldWeaponKind leftKind = HeldWeaponKind.None;
+            HeldWeaponKind rightKind = HeldWeaponKind.None;
+
+            for (int i = 0; i < boundWeaponGrabs.Count; i++)
+            {
+                var entry = boundWeaponGrabs[i];
+                if (entry.Grab == null) continue;
+
+                var interactors = entry.Grab.interactorsSelecting;
+                for (int j = 0; j < interactors.Count; j++)
+                {
+                    IXRSelectInteractor interactor = interactors[j];
+                    if (interactor == null || ReferenceEquals(interactor, excludedInteractor)) continue;
+                    // Ignore non-hand socket interactors on the equipment table.
+                    if (interactor.handedness == InteractorHandedness.Left)
+                    {
+                        leftKind = entry.Kind;
+                    }
+                    else if (interactor.handedness == InteractorHandedness.Right)
+                    {
+                        rightKind = entry.Kind;
+                    }
+                }
+            }
+
+            if (LeftHeldWeapon.Value != (byte)leftKind) LeftHeldWeapon.Value = (byte)leftKind;
+            if (RightHeldWeapon.Value != (byte)rightKind) RightHeldWeapon.Value = (byte)rightKind;
         }
 
         void OnSlotIndexChanged(int previousValue, int newValue)

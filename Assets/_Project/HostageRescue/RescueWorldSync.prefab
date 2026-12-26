@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 533695050597233464}
   - component: {fileID: 1130718851098178667}
   - component: {fileID: 5405062958524295796}
+  - component: {fileID: 1940059783942134446}
   m_Layer: 0
   m_Name: RescueWorldSync
   m_TagString: Untagged
@@ -134,3 +135,16 @@ MonoBehaviour:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
+--- !u!114 &1940059783942134446
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2943566611560996602}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ef244c36d6f4594bbd420d359994540, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.Coop.CoopDownedHud
+  ShowTopMostFoldoutHeaderGroup: 1

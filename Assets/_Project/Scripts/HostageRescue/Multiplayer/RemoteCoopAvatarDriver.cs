@@ -56,6 +56,59 @@ namespace CQB.Rescue.Coop
         float cachedEyeHeight = 1.6f;
         Vector3 cachedLookAtPos;
         bool hasLookAt;
+        bool isDowned;
+        Vector3 lastHeadPos;
+        Vector3 lastFlatForward = Vector3.forward;
+        bool hasCachedTransform;
+
+        public bool IsDowned => isDowned;
+
+        public void SetDowned(bool downed)
+        {
+            if (isDowned == downed) return;
+            isDowned = downed;
+            if (downed)
+            {
+                hasLookAt = false;
+                ResetArmWeights();
+                if (animator != null && animator.isInitialized)
+                {
+                    animator.SetFloat(SpeedHash, 0f);
+                    animator.SetFloat(StepPhaseHash, 0f);
+                }
+                stepPhase = 0f;
+                ApplyDownedPose(currentGroundY);
+            }
+            else
+            {
+                hasPreviousBodyPos = false;
+                if (hasValidPose)
+                {
+                    SnapToTargets(currentGroundY, true);
+                }
+            }
+        }
+
+        void ApplyDownedPose(float groundY)
+        {
+            Vector3 flatForward = lastFlatForward;
+            if (headTarget != null)
+            {
+                Vector3 candidate = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
+                if (candidate.sqrMagnitude > 0.001f)
+                {
+                    flatForward = candidate.normalized;
+                    lastFlatForward = flatForward;
+                }
+                lastHeadPos = headTarget.position;
+                hasCachedTransform = true;
+            }
+
+            if (!hasCachedTransform) return;
+
+            transform.position = new Vector3(lastHeadPos.x, groundY + 0.14f, lastHeadPos.z);
+            transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up) * Quaternion.Euler(-85f, 0f, 0f);
+        }
 
         void Awake()
         {
@@ -116,16 +169,28 @@ namespace CQB.Rescue.Coop
 
             hasValidPose = true;
             Vector3 headPos = headTarget.position;
+            lastHeadPos = headPos;
+            hasCachedTransform = true;
             Vector3 flatForward = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
             if (flatForward.sqrMagnitude > 0.001f)
             {
                 flatForward.Normalize();
-                transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
+                lastFlatForward = flatForward;
             }
             else
             {
-                flatForward = transform.forward;
+                flatForward = lastFlatForward;
             }
+
+            if (isDowned)
+            {
+                ResetArmWeights();
+                hasLookAt = false;
+                ApplyDownedPose(currentGroundY);
+                return;
+            }
+
+            transform.rotation = Quaternion.LookRotation(flatForward, Vector3.up);
 
             Vector3 worldOffset = transform.rotation * bodyOffset;
             Vector3 bodyPos = new(headPos.x + worldOffset.x, currentGroundY + bodyOffset.y, headPos.z + worldOffset.z);
@@ -165,11 +230,22 @@ namespace CQB.Rescue.Coop
                 return;
             }
 
+            if (isDowned)
+            {
+                ResetArmWeights();
+                hasLookAt = false;
+                ApplyDownedPose(groundY);
+                return;
+            }
+
             Vector3 headPos = headTarget.position;
+            lastHeadPos = headPos;
+            hasCachedTransform = true;
             Vector3 flatForward = Vector3.ProjectOnPlane(headTarget.forward, Vector3.up);
             if (flatForward.sqrMagnitude > 0.001f)
             {
                 flatForward.Normalize();
+                lastFlatForward = flatForward;
                 Quaternion targetRot = Quaternion.LookRotation(flatForward, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Mathf.Clamp01(dt * turnSmoothSpeed));
             }
@@ -271,7 +347,7 @@ namespace CQB.Rescue.Coop
 
         void OnAnimatorIK(int layerIndex)
         {
-            if (layerIndex != 0 || !hasValidPose || animator == null || !animator.isHuman)
+            if (layerIndex != 0 || isDowned || !hasValidPose || animator == null || !animator.isHuman)
                 return;
 
             if (hasLookAt)

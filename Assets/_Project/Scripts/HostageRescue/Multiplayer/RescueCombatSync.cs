@@ -342,6 +342,7 @@ namespace CQB.Rescue.Coop
             if (health.State == VitalState.Deceased)
             {
                 replicatedDeceasedMask |= deceasedBit;
+                MarkPlayerSlotDownedIfApplicable(targetId);
             }
 
             ApplyDamageClientRpc(
@@ -380,6 +381,7 @@ namespace CQB.Rescue.Coop
             if ((replicatedDeceasedMask & deceasedBit) != 0) return;
 
             replicatedDeceasedMask |= deceasedBit;
+            MarkPlayerSlotDownedIfApplicable(targetId);
             InjuryZone zone = health.LastZone != InjuryZone.Automatic ? health.LastZone : InjuryZone.Chest;
             ApplyDamageClientRpc(
                 targetId,
@@ -387,6 +389,27 @@ namespace CQB.Rescue.Coop
                 (byte)zone,
                 (byte)VitalState.Deceased,
                 health.InjuryCount);
+        }
+
+        private void MarkPlayerSlotDownedIfApplicable(byte targetId)
+        {
+            if (!IsSpawned || !IsServer || targetId < TargetIdPlayerBase) return;
+            int slot = targetId - TargetIdPlayerBase;
+            if (slot < 0 || slot >= MaxPlayerSlots) return;
+
+            var players = RescueCoopPlayer.ActivePlayers;
+            for (int i = 0; i < players.Count; i++)
+            {
+                RescueCoopPlayer coop = players[i];
+                if (coop != null && coop.IsSpawned && coop.SlotIndex.Value == slot)
+                {
+                    if (!coop.IsDowned.Value)
+                    {
+                        coop.IsDowned.Value = true;
+                    }
+                    return;
+                }
+            }
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
