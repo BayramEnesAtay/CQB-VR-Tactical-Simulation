@@ -31,18 +31,28 @@ namespace CQB.Editor
         const string AvatarControllerPath = "Assets/_Project/Characters/Mixamo/VRPlayerAvatar.controller";
         const string M1911PrefabPath = "Assets/_Project/Prefabs/M1911.prefab";
         const string AK74PrefabPath = "Assets/_Project/Prefabs/AK74.prefab";
+        const string M4PrefabPath = "Assets/_Project/Prefabs/M4_8.prefab";
+        const string UziPrefabPath = "Assets/_Project/Prefabs/Uzi.prefab";
         const string PanelMaterialPath = "Assets/_Project/Materials/CQB_Wall_Concrete.mat";
         const string ButtonMaterialPath = "Assets/_Project/Materials/Siper.mat";
         const string RootObjectName = "RescueMultiplayer_Root";
         const string LobbyPanelName = "CoopLobbyPanel";
-        const float TargetTableWidthX = 2.70f;
+        const float TargetTableWidthX = 3.60f;
         const float TableMaxLocalX = 0.65f;
         const string ExtraAkSocketName = "AK74 Socket 2";
         const string ExtraPistolLeftSocketName = "M1911 Extra Left Socket";
         const string ExtraPistolRightSocketName = "M1911 Extra Right Socket";
+        const string ExtraM4Socket1Name = "M4_8 Socket 1";
+        const string ExtraM4Socket2Name = "M4_8 Socket 2";
+        const string ExtraUziSocket1Name = "Uzi Socket 1";
+        const string ExtraUziSocket2Name = "Uzi Socket 2";
         const string ExtraAkWeaponName = "AK74 (1)";
         const string ExtraPistolWeapon1Name = "M1911 (2)";
         const string ExtraPistolWeapon2Name = "M1911 (3)";
+        const string ExtraM4Weapon1Name = "M4_8";
+        const string ExtraM4Weapon2Name = "M4_8 (1)";
+        const string ExtraUziWeapon1Name = "Uzi";
+        const string ExtraUziWeapon2Name = "Uzi (1)";
 
         [MenuItem("Tools/CQB VR/Çok oyunculu altyapıyı hazırla")]
         public static void Build()
@@ -260,8 +270,12 @@ namespace CQB.Editor
 
                 coopPlayer.leftHeldM1911 = CreateCosmeticWeaponVisual(leftHandTarget, "LeftHeldM1911", M1911PrefabPath);
                 coopPlayer.leftHeldAK74 = CreateCosmeticWeaponVisual(leftHandTarget, "LeftHeldAK74", AK74PrefabPath);
+                coopPlayer.leftHeldM4_8 = CreateCosmeticWeaponVisual(leftHandTarget, "LeftHeldM4_8", M4PrefabPath);
+                coopPlayer.leftHeldUzi = CreateCosmeticWeaponVisual(leftHandTarget, "LeftHeldUzi", UziPrefabPath);
                 coopPlayer.rightHeldM1911 = CreateCosmeticWeaponVisual(rightHandTarget, "RightHeldM1911", M1911PrefabPath);
                 coopPlayer.rightHeldAK74 = CreateCosmeticWeaponVisual(rightHandTarget, "RightHeldAK74", AK74PrefabPath);
+                coopPlayer.rightHeldM4_8 = CreateCosmeticWeaponVisual(rightHandTarget, "RightHeldM4_8", M4PrefabPath);
+                coopPlayer.rightHeldUzi = CreateCosmeticWeaponVisual(rightHandTarget, "RightHeldUzi", UziPrefabPath);
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, CoopPlayerPrefabPath);
                 if (savedPrefab == null)
@@ -541,9 +555,17 @@ namespace CQB.Editor
             DestroyIfExists(stationTransform, ExtraAkSocketName);
             DestroyIfExists(stationTransform, ExtraPistolLeftSocketName);
             DestroyIfExists(stationTransform, ExtraPistolRightSocketName);
+            DestroyIfExists(stationTransform, ExtraM4Socket1Name);
+            DestroyIfExists(stationTransform, ExtraM4Socket2Name);
+            DestroyIfExists(stationTransform, ExtraUziSocket1Name);
+            DestroyIfExists(stationTransform, ExtraUziSocket2Name);
             DestroyWeaponByName(scene, ExtraAkWeaponName);
             DestroyWeaponByName(scene, ExtraPistolWeapon1Name);
             DestroyWeaponByName(scene, ExtraPistolWeapon2Name);
+            DestroyWeaponByName(scene, ExtraM4Weapon1Name);
+            DestroyWeaponByName(scene, ExtraM4Weapon2Name);
+            DestroyWeaponByName(scene, ExtraUziWeapon1Name);
+            DestroyWeaponByName(scene, ExtraUziWeapon2Name);
 
             Transform akSocketTr = stationTransform.Find("AK74 Socket");
             Transform leftPistolSocketTr = stationTransform.Find("M1911 Left Socket");
@@ -591,13 +613,14 @@ namespace CQB.Editor
                 return finalBounds;
             }
 
+            // 2x AK74 + 4x M1911 across the 3.60m table
             var extraAk = CloneWeaponAndSocket(
                 stationTransform,
                 baseAkSocket,
                 baseAkGrab,
                 ExtraAkSocketName,
                 ExtraAkWeaponName,
-                new Vector3(-1.12f, akSocketTr.localPosition.y, akSocketTr.localPosition.z));
+                new Vector3(-1.04f, akSocketTr.localPosition.y, -0.18f));
 
             var extraPistolLeft = CloneWeaponAndSocket(
                 stationTransform,
@@ -605,7 +628,7 @@ namespace CQB.Editor
                 baseLeftPistolGrab,
                 ExtraPistolLeftSocketName,
                 ExtraPistolWeapon1Name,
-                new Vector3(-1.75f, leftPistolSocketTr.localPosition.y, leftPistolSocketTr.localPosition.z));
+                new Vector3(-2.72f, leftPistolSocketTr.localPosition.y, 0.03f));
 
             var extraPistolRight = CloneWeaponAndSocket(
                 stationTransform,
@@ -613,7 +636,7 @@ namespace CQB.Editor
                 baseRightPistolGrab,
                 ExtraPistolRightSocketName,
                 ExtraPistolWeapon2Name,
-                new Vector3(-1.75f, rightPistolSocketTr.localPosition.y, rightPistolSocketTr.localPosition.z));
+                new Vector3(-2.72f, rightPistolSocketTr.localPosition.y, 0.25f));
 
             XRGrabInteractable[] allRifles = { baseAkGrab, extraAk.Weapon };
             XRGrabInteractable[] allPistols = { baseLeftPistolGrab, baseRightPistolGrab, extraPistolLeft.Weapon, extraPistolRight.Weapon };
@@ -625,25 +648,113 @@ namespace CQB.Editor
             SetAllowedWeapons(extraPistolLeft.Socket, allPistols);
             SetAllowedWeapons(extraPistolRight.Socket, allPistols);
 
-            // Move Mission Start + Mission status clear of the Police SUV rear bumper.
+            // 2x M4_8 + 2x Uzi from Assets/_Project/Prefabs/
+            Health hostPlayerHealth = mission.player;
+            Transform weaponsParent = baseAkGrab.transform.parent;
+            Quaternion tableLayRot = baseAkGrab.transform.rotation;
+
+            GameObject m4Prefab = AssetDatabase.LoadAssetAtPath<GameObject>(M4PrefabPath);
+            GameObject uziPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(UziPrefabPath);
+            if (m4Prefab != null && uziPrefab != null)
+            {
+                var m4_1 = PlacePrefabWeaponOnTable(stationTransform, weaponsParent, baseAkSocket, m4Prefab, ExtraM4Socket1Name, ExtraM4Weapon1Name, new Vector3(-1.98f, akSocketTr.localPosition.y, -0.18f), tableLayRot, finalBounds.max.y, hostPlayerHealth);
+                var m4_2 = PlacePrefabWeaponOnTable(stationTransform, weaponsParent, baseAkSocket, m4Prefab, ExtraM4Socket2Name, ExtraM4Weapon2Name, new Vector3(-1.98f, akSocketTr.localPosition.y, 0.18f), tableLayRot, finalBounds.max.y, hostPlayerHealth);
+                var uzi_1 = PlacePrefabWeaponOnTable(stationTransform, weaponsParent, baseAkSocket, uziPrefab, ExtraUziSocket1Name, ExtraUziWeapon1Name, new Vector3(-1.04f, akSocketTr.localPosition.y, 0.18f), tableLayRot, finalBounds.max.y, hostPlayerHealth);
+                var uzi_2 = PlacePrefabWeaponOnTable(stationTransform, weaponsParent, baseAkSocket, uziPrefab, ExtraUziSocket2Name, ExtraUziWeapon2Name, new Vector3(-0.18f, akSocketTr.localPosition.y, 0.18f), tableLayRot, finalBounds.max.y, hostPlayerHealth);
+
+                XRGrabInteractable[] allM4s = { m4_1.Weapon, m4_2.Weapon };
+                XRGrabInteractable[] allUzis = { uzi_1.Weapon, uzi_2.Weapon };
+                SetAllowedWeapons(m4_1.Socket, allM4s);
+                SetAllowedWeapons(m4_2.Socket, allM4s);
+                SetAllowedWeapons(uzi_1.Socket, allUzis);
+                SetAllowedWeapons(uzi_2.Socket, allUzis);
+            }
+            else
+            {
+                Debug.LogWarning("[RescueMultiplayerSetup] M4_8.prefab or Uzi.prefab missing; run WeaponArsenalSetup.Build first.");
+            }
+
+            // Center Mission Start + Mission status above the widened table, >2m clear of Police SUV.
             Transform missionStartTr = stationTransform.Find("Mission Start");
             if (missionStartTr != null)
             {
-                missionStartTr.localPosition = new Vector3(-0.70f, 1.38f, -0.20f);
+                missionStartTr.localPosition = new Vector3(-1.15f, 1.38f, -0.22f);
                 EditorUtility.SetDirty(missionStartTr);
             }
             Transform missionStatusTr = stationTransform.Find("Mission status");
             if (missionStatusTr != null)
             {
-                missionStatusTr.localPosition = new Vector3(-0.70f, 1.38f, -0.17f);
+                missionStatusTr.localPosition = new Vector3(-1.15f, 1.38f, -0.19f);
                 EditorUtility.SetDirty(missionStatusTr);
             }
 
             Physics.SyncTransforms();
             LogPoliceSuvOverlaps(scene);
 
-            Debug.Log($"[RescueMultiplayerSetup] Equipment Table bounds={finalBounds.min}..{finalBounds.max} width={finalBounds.size.x:F2}m, weapons=2 AK74 + 4 M1911");
+            Debug.Log($"[RescueMultiplayerSetup] Equipment Table bounds={finalBounds.min}..{finalBounds.max} width={finalBounds.size.x:F2}m, weapons=2 AK74 + 2 M4_8 + 2 Uzi + 4 M1911");
             return finalBounds;
+        }
+
+        static (XRSocketInteractor Socket, XRGrabInteractable Weapon) PlacePrefabWeaponOnTable(
+            Transform stationTransform,
+            Transform weaponsParent,
+            XRSocketInteractor templateSocket,
+            GameObject prefab,
+            string socketName,
+            string weaponName,
+            Vector3 socketLocalPos,
+            Quaternion weaponRotation,
+            float tableTopY,
+            Health ownerHealth)
+        {
+            GameObject socketGo = Object.Instantiate(templateSocket.gameObject, stationTransform);
+            socketGo.name = socketName;
+            socketGo.transform.localPosition = socketLocalPos;
+            socketGo.transform.localRotation = templateSocket.transform.localRotation;
+            socketGo.transform.localScale = templateSocket.transform.localScale;
+
+            GameObject weaponGo = (GameObject)PrefabUtility.InstantiatePrefab(prefab, weaponsParent);
+            weaponGo.name = weaponName;
+            weaponGo.transform.SetPositionAndRotation(socketGo.transform.position, weaponRotation);
+
+            MeshRenderer[] renderers = weaponGo.GetComponentsInChildren<MeshRenderer>(true);
+            if (renderers.Length > 0)
+            {
+                Bounds b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                Vector3 delta = new Vector3(
+                    socketGo.transform.position.x - b.center.x,
+                    (tableTopY + 0.008f) - b.min.y,
+                    socketGo.transform.position.z - b.center.z);
+                weaponGo.transform.position += delta;
+            }
+
+            WeaponDamageSource dmg = GetOrAddComponent<WeaponDamageSource>(weaponGo);
+            dmg.Configure(ownerHealth);
+
+            XRGrabInteractable grab = weaponGo.GetComponent<XRGrabInteractable>();
+            XRSocketInteractor socket = socketGo.GetComponent<XRSocketInteractor>();
+            Transform grip = grab != null && grab.attachTransform != null ? grab.attachTransform : weaponGo.transform;
+            Transform attach = socket.attachTransform;
+            if (attach == null)
+            {
+                attach = socketGo.transform.Find("Attach");
+                if (attach == null)
+                {
+                    attach = new GameObject("Attach").transform;
+                    attach.SetParent(socketGo.transform, false);
+                }
+                socket.attachTransform = attach;
+            }
+            attach.SetPositionAndRotation(grip.position, grip.rotation);
+            socket.startingSelectedInteractable = grab;
+
+            EditorUtility.SetDirty(dmg);
+            EditorUtility.SetDirty(socket);
+            EditorUtility.SetDirty(grab);
+            EditorUtility.SetDirty(socketGo);
+            EditorUtility.SetDirty(weaponGo);
+            return (socket, grab);
         }
 
         static void LogPoliceSuvOverlaps(Scene scene)

@@ -16,7 +16,9 @@ namespace CQB.Rescue.Coop
     {
         None = 0,
         M1911 = 1,
-        AK74 = 2
+        AK74 = 2,
+        M4_8 = 3,
+        Uzi = 4
     }
 
     [DisallowMultipleComponent]
@@ -116,8 +118,12 @@ namespace CQB.Rescue.Coop
         public RemoteCoopAvatarDriver avatarDriver;
         public GameObject leftHeldM1911;
         public GameObject leftHeldAK74;
+        public GameObject leftHeldM4_8;
+        public GameObject leftHeldUzi;
         public GameObject rightHeldM1911;
         public GameObject rightHeldAK74;
+        public GameObject rightHeldM4_8;
+        public GameObject rightHeldUzi;
         public RescueMultiplayerConfig config;
 
         readonly List<(XRGrabInteractable Grab, HeldWeaponKind Kind)> boundWeaponGrabs = new(4);
@@ -295,12 +301,23 @@ namespace CQB.Rescue.Coop
                 return;
             }
             bool left = timing.y < 0f;
-            GameObject rifle = left ? leftHeldAK74 : rightHeldAK74;
-            GameObject pistol = left ? leftHeldM1911 : rightHeldM1911;
-            GameObject weapon = rifle && rifle.activeSelf ? rifle : pistol && pistol.activeSelf ? pistol : null;
+            GameObject weapon = GetActiveHeldWeaponVisual(left);
             float progress = (NetworkManager.ServerTime.TimeAsFloat - timing.x) / Mathf.Abs(timing.y);
             remoteReload.Apply(weapon, left ? avatarDriver.rightHandTarget : avatarDriver.leftHandTarget,
                 headVisual, left, progress);
+        }
+
+        GameObject GetActiveHeldWeaponVisual(bool left)
+        {
+            GameObject ak = left ? leftHeldAK74 : rightHeldAK74;
+            if (ak != null && ak.activeSelf) return ak;
+            GameObject m4 = left ? leftHeldM4_8 : rightHeldM4_8;
+            if (m4 != null && m4.activeSelf) return m4;
+            GameObject uzi = left ? leftHeldUzi : rightHeldUzi;
+            if (uzi != null && uzi.activeSelf) return uzi;
+            GameObject pistol = left ? leftHeldM1911 : rightHeldM1911;
+            if (pistol != null && pistol.activeSelf) return pistol;
+            return null;
         }
 
         void LateUpdate()
@@ -443,8 +460,12 @@ namespace CQB.Rescue.Coop
 
             if (leftHeldM1911 != null) leftHeldM1911.SetActive(leftKind == HeldWeaponKind.M1911);
             if (leftHeldAK74 != null) leftHeldAK74.SetActive(leftKind == HeldWeaponKind.AK74);
+            if (leftHeldM4_8 != null) leftHeldM4_8.SetActive(leftKind == HeldWeaponKind.M4_8);
+            if (leftHeldUzi != null) leftHeldUzi.SetActive(leftKind == HeldWeaponKind.Uzi);
             if (rightHeldM1911 != null) rightHeldM1911.SetActive(rightKind == HeldWeaponKind.M1911);
             if (rightHeldAK74 != null) rightHeldAK74.SetActive(rightKind == HeldWeaponKind.AK74);
+            if (rightHeldM4_8 != null) rightHeldM4_8.SetActive(rightKind == HeldWeaponKind.M4_8);
+            if (rightHeldUzi != null) rightHeldUzi.SetActive(rightKind == HeldWeaponKind.Uzi);
         }
 
         void BindLocalWeaponGrabs()
@@ -460,8 +481,17 @@ namespace CQB.Rescue.Coop
                 if (grab == null || (activeScene.IsValid() && grab.gameObject.scene != activeScene)) continue;
 
                 HeldWeaponKind kind = HeldWeaponKind.None;
-                if (grab.GetComponent<AutomaticFire>() != null) kind = HeldWeaponKind.AK74;
-                else if (grab.GetComponent<SilahScript>() != null) kind = HeldWeaponKind.M1911;
+                if (grab.GetComponent<AutomaticFire>() != null)
+                {
+                    string wname = grab.name;
+                    if (wname.IndexOf("M4", StringComparison.OrdinalIgnoreCase) >= 0) kind = HeldWeaponKind.M4_8;
+                    else if (wname.IndexOf("Uzi", StringComparison.OrdinalIgnoreCase) >= 0) kind = HeldWeaponKind.Uzi;
+                    else kind = HeldWeaponKind.AK74;
+                }
+                else if (grab.GetComponent<SilahScript>() != null)
+                {
+                    kind = HeldWeaponKind.M1911;
+                }
                 if (kind == HeldWeaponKind.None) continue;
 
                 grab.selectEntered.RemoveListener(OnWeaponGrabSelected);

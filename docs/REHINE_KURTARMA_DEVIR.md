@@ -81,7 +81,7 @@ Model çıkarımı Unity dışında, masaüstü uygulamasında çalışır. Unit
 
 ## Silah yerleşimi kararı
 
-Uzun poligon rafı kaldırıldı. Oyuncu polis SUV'nun arkasında kaldırımda başlıyor. 4 oyunculu sunum düzeni için ekipman masası `2.70 m` genişliğe büyütüldü (`-11.70..-9.00`) ve üzerinde **2 AK74 + 4 M1911** (6 silah) yatay duruyor. `CoopLobbyPanel`, polis aracının yanından masanın batı kenarının hemen yanına (`x ≈ -12.32, y = 1.35, z ≈ -17.41`), `Mission Start` + `Mission status` ise masanın arkasına (`localX = -0.70, y = 1.38, z = -0.20`) taşındı. Mevcut XRGrabInteractable, WeaponRackSocketFilter ve socket attach referansları yeniden kullanıldı. Tüm oyuncu sahnelerine (`RescueEquipment`, `TirShootingRange_Scene`, `SampleScene`) `VRSprintController` (`Left Thumbstick Click` / `Left Shift`) ve `player-run.anim` eklendi.
+Uzun poligon rafı kaldırıldı. Oyuncu polis SUV'nun arkasında kaldırımda başlıyor. 4 oyunculu sunum düzeni için ekipman masası `3.60 m` genişliğe büyütüldü (`-12.60..-9.00`) ve üzerinde **2 AK74 + 2 M4_8 + 2 Uzi + 4 M1911** (10 silah) yatay duruyor. `M4_8` (`Mag`) ve `Uzi` (`Magazin`) ayrıca `TirShootingRange_Scene` duvar ızgarasına (`Rear Wall Weapon Rack`) eklendi. `CoopLobbyPanel`, polis aracının yanından masanın batı kenarının hemen yanına, `Mission Start` + `Mission status` ise masanın ortasına (`localX = -1.15, y = 1.38, z = -0.22`) taşındı. Mevcut XRGrabInteractable, WeaponRackSocketFilter ve socket attach referansları yeniden kullanıldı. Tüm oyuncu sahnelerine (`RescueEquipment`, `TirShootingRange_Scene`, `SampleScene`) `VRSprintController` (`Left Thumbstick Click` / `Left Shift`) ve `player-run.anim` eklendi.
 
 ## Quest 2 performans kuralları
 

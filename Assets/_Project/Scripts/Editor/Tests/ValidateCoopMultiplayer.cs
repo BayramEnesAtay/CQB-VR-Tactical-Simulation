@@ -97,8 +97,12 @@ namespace CQB.Editor.Tests
             {
                 coop.leftHeldM1911,
                 coop.leftHeldAK74,
+                coop.leftHeldM4_8,
+                coop.leftHeldUzi,
                 coop.rightHeldM1911,
-                coop.rightHeldAK74
+                coop.rightHeldAK74,
+                coop.rightHeldM4_8,
+                coop.rightHeldUzi
             };
             var allowedWeaponTransforms = new HashSet<Transform>();
             for (int i = 0; i < heldWeapons.Length; i++)
@@ -108,6 +112,16 @@ namespace CQB.Editor.Tests
                 Require(!w.activeSelf, $"CoopPlayer held weapon '{w.name}' must start inactive");
                 Require(w.GetComponentsInChildren<MeshRenderer>(true).Length > 0,
                     $"CoopPlayer held weapon '{w.name}' has no MeshRenderer");
+                bool hasMagMesh = false;
+                foreach (var mf in w.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if ((mf.name == "Mag" || mf.name == "Magazin") && mf.sharedMesh != null)
+                    {
+                        hasMagMesh = true;
+                        break;
+                    }
+                }
+                Require(hasMagMesh, $"CoopPlayer held weapon '{w.name}' is missing Mag/Magazin child mesh for remote reload");
                 Require(w.GetComponentsInChildren<Collider>(true).Length == 0 &&
                         w.GetComponentsInChildren<Rigidbody>(true).Length == 0 &&
                         w.GetComponentsInChildren<AudioSource>(true).Length == 0 &&
@@ -230,7 +244,7 @@ namespace CQB.Editor.Tests
             var tableRenderer = tableTr.GetComponent<MeshRenderer>();
             Require(tableRenderer != null, "Equipment Table missing MeshRenderer"); count++;
             Bounds tableBounds = tableRenderer.bounds;
-            Require(tableBounds.size.x >= 2.5f, $"Expected enlarged Equipment Table width >= 2.5m, got {tableBounds.size.x:F2}m"); count++;
+            Require(tableBounds.size.x >= 3.4f, $"Expected enlarged Equipment Table width >= 3.4m, got {tableBounds.size.x:F2}m"); count++;
 
             Transform panelBoardTr = lobby.transform.Find("PanelBoard");
             MeshRenderer panelBoardRenderer = panelBoardTr != null ? panelBoardTr.GetComponent<MeshRenderer>() : null;
@@ -280,8 +294,18 @@ namespace CQB.Editor.Tests
 
             var pistols = Object.FindObjectsByType<SilahScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             var rifles = Object.FindObjectsByType<AutomaticFire>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            Require(pistols.Length == 4 && rifles.Length == 2,
-                $"Expected 4 M1911 + 2 AK74 (6 weapons), got {pistols.Length} M1911 + {rifles.Length} AK74"); count++;
+            Require(pistols.Length == 4 && rifles.Length == 6,
+                $"Expected 4 M1911 + 6 AutomaticFire (2 AK74 + 2 M4_8 + 2 Uzi = 10 weapons), got {pistols.Length} M1911 + {rifles.Length} auto"); count++;
+
+            int akCount = 0, m4Count = 0, uziCount = 0;
+            for (int i = 0; i < rifles.Length; i++)
+            {
+                if (rifles[i].name.Contains("M4")) m4Count++;
+                else if (rifles[i].name.Contains("Uzi")) uziCount++;
+                else akCount++;
+            }
+            Require(akCount == 2 && m4Count == 2 && uziCount == 2,
+                $"Expected 2 AK74 + 2 M4_8 + 2 Uzi, got {akCount} AK74 + {m4Count} M4_8 + {uziCount} Uzi"); count++;
 
             Health hostPlayerHealth = mission.player;
             Bounds expandedTable = tableBounds;
@@ -305,6 +329,28 @@ namespace CQB.Editor.Tests
                     $"Rifle '{rifles[i].name}' at {wp} is outside Equipment Table bounds {expandedTable}");
             }
             count++;
+
+            // Verify TirShootingRange_Scene rear wall rack has M4_8 and Uzi with TrainingShotReporter + Mag/Magazin.
+            Scene rangeScene = EditorSceneManager.OpenScene("Assets/_Project/Scenes/TirShootingRange_Scene.unity", OpenSceneMode.Single);
+            Require(rangeScene.IsValid(), "Failed to open TirShootingRange_Scene.unity"); count++;
+            GameObject rackGo = GameObject.Find("Rear Wall Weapon Rack");
+            Require(rackGo != null, "TirShootingRange_Scene missing Rear Wall Weapon Rack"); count++;
+            Require(rackGo.transform.Find("M4_8 Socket") != null && rackGo.transform.Find("Uzi Socket") != null,
+                "Rear Wall Weapon Rack missing M4_8 Socket or Uzi Socket"); count++;
+            GameObject rangeM4 = GameObject.Find("M4_8");
+            GameObject rangeUzi = GameObject.Find("Uzi");
+            Require(rangeM4 != null && rangeM4.GetComponent<AutomaticFire>() != null &&
+                    rangeM4.GetComponent<AutomaticFire>().barrelTip != null &&
+                    rangeM4.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() != null &&
+                    rangeM4.GetComponent<CQB.Training.TrainingShotReporter>() != null &&
+                    rangeM4.transform.Find("Mag") != null,
+                "TirShootingRange_Scene M4_8 setup incomplete"); count++;
+            Require(rangeUzi != null && rangeUzi.GetComponent<AutomaticFire>() != null &&
+                    rangeUzi.GetComponent<AutomaticFire>().barrelTip != null &&
+                    rangeUzi.GetComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRGrabInteractable>() != null &&
+                    rangeUzi.GetComponent<CQB.Training.TrainingShotReporter>() != null &&
+                    rangeUzi.transform.Find("Magazin") != null,
+                "TirShootingRange_Scene Uzi setup incomplete"); count++;
             return count;
         }
 
