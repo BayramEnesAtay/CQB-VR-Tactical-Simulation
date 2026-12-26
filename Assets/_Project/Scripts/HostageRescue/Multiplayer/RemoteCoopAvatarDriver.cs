@@ -33,16 +33,23 @@ namespace CQB.Rescue.Coop
 
         [Header("Locomotion")]
         [Min(0.01f)] public float walkSpeed = 1.55f;
+        [Min(0.01f)] public float runSpeed = 4.1f;
+        [Min(0.01f)] public float runEnterSpeed = 3.05f;
+        [Min(0.01f)] public float runExitSpeed = 2.75f;
         [Min(0.01f)] public float startEndSpeed = 0.92f;
         [Min(0.01f)] public float blendSeconds = 0.14f;
 
         static readonly int SpeedHash = Animator.StringToHash("Speed");
         static readonly int StepPhaseHash = Animator.StringToHash("StepPhase");
         static readonly int WalkRateHash = Animator.StringToHash("WalkRate");
+        static readonly int RunRateHash = Animator.StringToHash("RunRate");
         static readonly int IdleStateHash = Animator.StringToHash("Base Layer.Standing Base Pose");
         static readonly int StartingStateHash = Animator.StringToHash("Base Layer.Walk Start");
         static readonly int WalkingStateHash = Animator.StringToHash("Base Layer.Walking");
+        static readonly int RunningStateHash = Animator.StringToHash("Base Layer.Running");
         static readonly int StoppingStateHash = Animator.StringToHash("Base Layer.Walk Stop");
+        bool hasRunRateParam;
+        bool checkedRunRateParam;
 
         const float StartLength = 29f / 30f;
         const float LoopEntryPhase = 29f / 31f;
@@ -158,7 +165,7 @@ namespace CQB.Rescue.Coop
             ResetArmWeights();
         }
 
-        public void SnapToTargets(float groundY, bool validPose)
+        public void SnapToTargets(float groundY, bool validPose, bool leftTracked = true, bool rightTracked = true)
         {
             currentGroundY = groundY;
             if (!validPose || headTarget == null)
@@ -202,9 +209,8 @@ namespace CQB.Rescue.Coop
             cachedLookAtPos = headPos + headTarget.forward * 2f;
             hasLookAt = true;
 
-            float initialArmWeight = HasValidHandTargets() ? 1f : 0f;
-            if (leftArm != null) leftArm.weight = leftHandTarget != null ? initialArmWeight : 0f;
-            if (rightArm != null) rightArm.weight = rightHandTarget != null ? initialArmWeight : 0f;
+            if (leftArm != null) leftArm.weight = (leftTracked && leftHandTarget != null && HasValidHandTarget(leftHandTarget)) ? 1f : 0f;
+            if (rightArm != null) rightArm.weight = (rightTracked && rightHandTarget != null && HasValidHandTarget(rightHandTarget)) ? 1f : 0f;
 
             if (animator != null && animator.isInitialized)
             {
@@ -214,7 +220,7 @@ namespace CQB.Rescue.Coop
             }
         }
 
-        public void Tick(float groundY, float dt, bool validPose)
+        public void Tick(float groundY, float dt, bool validPose, bool leftTracked = true, bool rightTracked = true)
         {
             currentGroundY = groundY;
             if (!validPose || headTarget == null)
@@ -226,7 +232,7 @@ namespace CQB.Rescue.Coop
 
             if (!hasValidPose)
             {
-                SnapToTargets(groundY, true);
+                SnapToTargets(groundY, true, leftTracked, rightTracked);
                 return;
             }
 
@@ -258,31 +264,25 @@ namespace CQB.Rescue.Coop
             cachedLookAtPos = headPos + headTarget.forward * 2f;
             hasLookAt = true;
 
-            float targetArmWeight = HasValidHandTargets() ? 1f : 0f;
             float armStep = dt / trackingBlendSeconds;
             if (leftArm != null)
             {
-                float desired = leftHandTarget != null ? targetArmWeight : 0f;
+                float desired = (leftTracked && leftHandTarget != null && HasValidHandTarget(leftHandTarget)) ? 1f : 0f;
                 leftArm.weight = Mathf.MoveTowards(leftArm.weight, desired, armStep);
             }
             if (rightArm != null)
             {
-                float desired = rightHandTarget != null ? targetArmWeight : 0f;
+                float desired = (rightTracked && rightHandTarget != null && HasValidHandTarget(rightHandTarget)) ? 1f : 0f;
                 rightArm.weight = Mathf.MoveTowards(rightArm.weight, desired, armStep);
             }
 
             SampleMotion(targetBodyPos, dt);
         }
 
-        bool HasValidHandTargets()
+        bool HasValidHandTarget(Transform target)
         {
-            if (headTarget == null) return false;
-            Vector3 hp = headTarget.position;
-            if (leftHandTarget != null && (leftHandTarget.position - hp).sqrMagnitude > 4f && leftHandTarget.position.sqrMagnitude < 0.0001f)
-                return false;
-            if (rightHandTarget != null && (rightHandTarget.position - hp).sqrMagnitude > 4f && rightHandTarget.position.sqrMagnitude < 0.0001f)
-                return false;
-            return true;
+            if (headTarget == null || target == null) return false;
+            return !((target.position - headTarget.position).sqrMagnitude > 4f && target.position.sqrMagnitude < 0.0001f);
         }
 
         void ResetArmWeights()
@@ -319,17 +319,28 @@ namespace CQB.Rescue.Coop
         void UpdateWalk(float speed, float dt)
         {
             if (!animator.isInitialized) return;
+            if (!checkedRunRateParam)
+            {
+                checkedRunRateParam = true;
+                hasRunRateParam = false;
+                var parameters = animator.parameters;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (parameters[i].nameHash == RunRateHash) { hasRunRateParam = true; break; }
+                }
+            }
 
             int pose = (animator.IsInTransition(0)
                 ? animator.GetNextAnimatorStateInfo(0)
                 : animator.GetCurrentAnimatorStateInfo(0)).fullPathHash;
 
-            bool moving = speed > (pose == WalkingStateHash || pose == StartingStateHash ? 0.04f : 0.1f);
+            bool moving = speed > (pose == WalkingStateHash || pose == StartingStateHash || pose == RunningStateHash ? 0.04f : 0.1f);
             animator.SetFloat(SpeedHash, speed);
             if (moving)
             {
                 lastStartRate = Mathf.Clamp(speed / startEndSpeed, 1f, 2.8f);
                 animator.SetFloat(WalkRateHash, Mathf.Clamp(speed / walkSpeed, 0.15f, 2f));
+                if (hasRunRateParam) animator.SetFloat(RunRateHash, Mathf.Clamp(speed / runSpeed, 0.7f, 1.8f));
             }
 
             stepPhase = Mathf.MoveTowards(stepPhase, moving ? 1f : 0f, dt * lastStartRate / StartLength);
@@ -337,10 +348,19 @@ namespace CQB.Rescue.Coop
 
             if (moving && (pose == IdleStateHash || pose == StoppingStateHash))
                 animator.CrossFadeInFixedTime(StartingStateHash, blendSeconds, 0);
-            else if (!moving && (pose == WalkingStateHash || pose == StartingStateHash))
+            else if (!moving && (pose == WalkingStateHash || pose == StartingStateHash || pose == RunningStateHash))
                 animator.CrossFadeInFixedTime(StoppingStateHash, blendSeconds, 0);
             else if (pose == StartingStateHash && stepPhase >= 1f)
-                animator.CrossFade(WalkingStateHash, blendSeconds / StartLength, 0, LoopEntryPhase);
+            {
+                if (hasRunRateParam && speed >= runEnterSpeed)
+                    animator.CrossFadeInFixedTime(RunningStateHash, blendSeconds, 0);
+                else
+                    animator.CrossFade(WalkingStateHash, blendSeconds / StartLength, 0, LoopEntryPhase);
+            }
+            else if (pose == WalkingStateHash && hasRunRateParam && speed >= runEnterSpeed)
+                animator.CrossFadeInFixedTime(RunningStateHash, blendSeconds, 0);
+            else if (pose == RunningStateHash && speed < runExitSpeed)
+                animator.CrossFadeInFixedTime(WalkingStateHash, blendSeconds, 0);
             else if (pose == StoppingStateHash && stepPhase <= 0f)
                 animator.CrossFadeInFixedTime(IdleStateHash, blendSeconds, 0);
         }

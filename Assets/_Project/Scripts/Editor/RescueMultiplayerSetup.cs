@@ -625,8 +625,73 @@ namespace CQB.Editor
             SetAllowedWeapons(extraPistolLeft.Socket, allPistols);
             SetAllowedWeapons(extraPistolRight.Socket, allPistols);
 
+            // Move Mission Start + Mission status clear of the Police SUV rear bumper.
+            Transform missionStartTr = stationTransform.Find("Mission Start");
+            if (missionStartTr != null)
+            {
+                missionStartTr.localPosition = new Vector3(-0.70f, 1.38f, -0.20f);
+                EditorUtility.SetDirty(missionStartTr);
+            }
+            Transform missionStatusTr = stationTransform.Find("Mission status");
+            if (missionStatusTr != null)
+            {
+                missionStatusTr.localPosition = new Vector3(-0.70f, 1.38f, -0.17f);
+                EditorUtility.SetDirty(missionStatusTr);
+            }
+
+            Physics.SyncTransforms();
+            LogPoliceSuvOverlaps(scene);
+
             Debug.Log($"[RescueMultiplayerSetup] Equipment Table bounds={finalBounds.min}..{finalBounds.max} width={finalBounds.size.x:F2}m, weapons=2 AK74 + 4 M1911");
             return finalBounds;
+        }
+
+        static void LogPoliceSuvOverlaps(Scene scene)
+        {
+            GameObject policeColGo = GameObject.Find("Police_Blockout Collision");
+            BoxCollider policeCol = policeColGo != null ? policeColGo.GetComponent<BoxCollider>() : null;
+            if (policeCol == null) return;
+
+            Bounds policeBounds = policeCol.bounds;
+            List<string> overlaps = new();
+            Renderer[] renderers = Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || r.gameObject.scene != scene) continue;
+                string name = r.name;
+                if (name == "SUV" || name == "Police_Blockout Collision" ||
+                    name.Contains("Road") || name.Contains("Sidewalk") || name.Contains("Curb") ||
+                    name.Contains("Ground") || name.Contains("Terrain") || name.Contains("Asphalt") ||
+                    name.Contains("Street") || name.Contains("Pavement") || name.Contains("Grass"))
+                {
+                    continue;
+                }
+                if (r.bounds.Intersects(policeBounds))
+                {
+                    overlaps.Add($"{GetHierarchyPath(r.transform)} bounds={r.bounds.min}..{r.bounds.max}");
+                }
+            }
+
+            if (overlaps.Count == 0)
+            {
+                Debug.Log("[RescueMultiplayerSetup] SUV overlap check: NONE");
+            }
+            else
+            {
+                Debug.LogWarning($"[RescueMultiplayerSetup] SUV overlap check ({overlaps.Count}):\n  - " + string.Join("\n  - ", overlaps));
+            }
+        }
+
+        static string GetHierarchyPath(Transform t)
+        {
+            string path = t.name;
+            while (t.parent != null)
+            {
+                t = t.parent;
+                path = t.name + "/" + path;
+            }
+            return path;
         }
 
         static (XRSocketInteractor Socket, XRGrabInteractable Weapon) CloneWeaponAndSocket(

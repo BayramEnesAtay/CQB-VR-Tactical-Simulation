@@ -5,6 +5,7 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
@@ -92,6 +93,11 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        public NetworkVariable<byte> HandTrackingMask = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner);
+
         public NetworkVariable<int> ReadyPing = new(
             0,
             NetworkVariableReadPermission.Everyone,
@@ -116,6 +122,8 @@ namespace CQB.Rescue.Coop
         Transform localHeadTransform;
         Transform localLeftHandTransform;
         Transform localRightHandTransform;
+        TrackedPoseDriver localLeftPoseDriver;
+        TrackedPoseDriver localRightPoseDriver;
         Vector3 appliedSpawnOffset;
         float nextPoseSendTime;
         bool hasSentInitialPose;
@@ -294,7 +302,9 @@ namespace CQB.Rescue.Coop
 
             if (avatarDriver != null)
             {
-                avatarDriver.Tick(GroundY.Value, Time.deltaTime, HasValidRemotePose());
+                bool leftTracked = (HandTrackingMask.Value & 1) != 0;
+                bool rightTracked = (HandTrackingMask.Value & 2) != 0;
+                avatarDriver.Tick(GroundY.Value, Time.deltaTime, HasValidRemotePose(), leftTracked, rightTracked);
             }
         }
 
@@ -478,6 +488,30 @@ namespace CQB.Rescue.Coop
 
             if (LeftHeldWeapon.Value != (byte)leftKind) LeftHeldWeapon.Value = (byte)leftKind;
             if (RightHeldWeapon.Value != (byte)rightKind) RightHeldWeapon.Value = (byte)rightKind;
+            byte trackingMask = ComputeLocalHandTrackingMask();
+            if (HandTrackingMask.Value != trackingMask) HandTrackingMask.Value = trackingMask;
+        }
+
+        byte ComputeLocalHandTrackingMask()
+        {
+            bool simulated = false;
+#if UNITY_EDITOR
+            simulated = UnityEngine.InputSystem.InputSystem.GetDevice<UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRSimulatedHMD>() != null;
+#endif
+            bool leftTracked = (!simulated && IsDriverPositionTracked(localLeftPoseDriver)) || LeftHeldWeapon.Value != (byte)HeldWeaponKind.None;
+            bool rightTracked = (!simulated && IsDriverPositionTracked(localRightPoseDriver)) || RightHeldWeapon.Value != (byte)HeldWeaponKind.None;
+            byte mask = 0;
+            if (leftTracked) mask |= 1;
+            if (rightTracked) mask |= 2;
+            return mask;
+        }
+
+        static bool IsDriverPositionTracked(TrackedPoseDriver driver)
+        {
+            if (driver == null || !driver.isActiveAndEnabled) return false;
+            var action = driver.trackingStateInput.action;
+            return action != null && action.enabled &&
+                   (action.ReadValue<int>() & (int)InputTrackingState.Position) != 0;
         }
 
         void OnSlotIndexChanged(int previousValue, int newValue)
@@ -500,6 +534,8 @@ namespace CQB.Rescue.Coop
             localHeadTransform = null;
             localLeftHandTransform = null;
             localRightHandTransform = null;
+            localLeftPoseDriver = null;
+            localRightPoseDriver = null;
 
             if (localXrOrigin != null)
             {
@@ -511,6 +547,8 @@ namespace CQB.Rescue.Coop
                 Transform rigRoot = localXrOrigin.transform;
                 localLeftHandTransform = FindHandTransform(rigRoot, isLeft: true);
                 localRightHandTransform = FindHandTransform(rigRoot, isLeft: false);
+                localLeftPoseDriver = localLeftHandTransform != null ? localLeftHandTransform.GetComponentInParent<TrackedPoseDriver>(true) : null;
+                localRightPoseDriver = localRightHandTransform != null ? localRightHandTransform.GetComponentInParent<TrackedPoseDriver>(true) : null;
             }
 
             if (localHeadTransform == null && Camera.main != null)
@@ -715,6 +753,12 @@ namespace CQB.Rescue.Coop
                 lastSentGroundY = groundY;
             }
 
+            byte trackingMask = ComputeLocalHandTrackingMask();
+            if (HandTrackingMask.Value != trackingMask || forceSend)
+            {
+                HandTrackingMask.Value = trackingMask;
+            }
+
             hasSentInitialPose = true;
             nextPoseSendTime = now + (1f / sendRateHz);
         }
@@ -763,7 +807,9 @@ namespace CQB.Rescue.Coop
 
             if (avatarDriver != null)
             {
-                avatarDriver.SnapToTargets(GroundY.Value, HasValidRemotePose());
+                bool leftTracked = (HandTrackingMask.Value & 1) != 0;
+                bool rightTracked = (HandTrackingMask.Value & 2) != 0;
+                avatarDriver.SnapToTargets(GroundY.Value, HasValidRemotePose(), leftTracked, rightTracked);
             }
         }
     }

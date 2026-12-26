@@ -26,6 +26,8 @@ namespace CQB.Rescue
         public bool IsAlive => State != VitalState.Deceased;
         public int InjuryCount { get; private set; }
         public InjuryZone LastZone { get; private set; }
+        public float LegSpeedMultiplier { get; private set; } = 1f;
+        public bool BothLegsInjured => Injured(InjuryZone.LeftLeg) && Injured(InjuryZone.RightLeg);
         internal static event Action<DamageInfo> InjuryRecorded;
         public event Action<DamageInfo> Damaged;
         public event Action Depleted;
@@ -80,6 +82,7 @@ namespace CQB.Rescue
             if (zone == InjuryZone.LeftLeg || zone == InjuryZone.RightLeg)
             {
                 float factor = Injured(InjuryZone.LeftLeg) && Injured(InjuryZone.RightLeg) ? legMobility * legMobility : legMobility;
+                LegSpeedMultiplier = factor;
                 if (move) move.moveSpeed = baseSpeed * factor;
                 if (agent) agent.speed = baseSpeed * factor;
             }
@@ -120,6 +123,7 @@ namespace CQB.Rescue
             if (zone == InjuryZone.LeftLeg || zone == InjuryZone.RightLeg)
             {
                 float factor = Injured(InjuryZone.LeftLeg) && Injured(InjuryZone.RightLeg) ? legMobility * legMobility : legMobility;
+                LegSpeedMultiplier = factor;
                 if (move) move.moveSpeed = baseSpeed * factor;
                 if (agent) agent.speed = baseSpeed * factor;
             }

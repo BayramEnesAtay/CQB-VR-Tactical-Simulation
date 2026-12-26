@@ -29,17 +29,24 @@ public class VRAvatarController : MonoBehaviour
     [SerializeField, Min(0.01f)] private float trackingBlendSeconds = 0.12f;
     private TrackedPoseDriver leftDriver, rightDriver;
 
-    [Header("Yürüyüş")]
+    [Header("Yürüyüş ve Koşu")]
     [SerializeField, Min(0.01f)] private float walkSpeed = 1.55f;
+    [SerializeField, Min(0.01f)] private float runSpeed = 4.1f;
+    [SerializeField, Min(0.01f)] private float runEnterSpeed = 3.05f;
+    [SerializeField, Min(0.01f)] private float runExitSpeed = 2.75f;
     [SerializeField, Min(0.01f)] private float startEndSpeed = 0.92f;
     [SerializeField, Min(0.01f)] private float blendSeconds = 0.14f;
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
     private static readonly int StepPhase = Animator.StringToHash("StepPhase");
     private static readonly int WalkRate = Animator.StringToHash("WalkRate");
+    private static readonly int RunRate = Animator.StringToHash("RunRate");
     private static readonly int Idle = Animator.StringToHash("Base Layer.Standing Base Pose");
     private static readonly int Starting = Animator.StringToHash("Base Layer.Walk Start");
     private static readonly int Walking = Animator.StringToHash("Base Layer.Walking");
+    private static readonly int Running = Animator.StringToHash("Base Layer.Running");
     private static readonly int Stopping = Animator.StringToHash("Base Layer.Walk Stop");
+    private bool hasRunRateParam;
+    private bool checkedRunRateParam;
     // Start frame 43 and loop frame 29 both have the right foot planted
     // and the left foot in swing. Use clip phase so cadence cannot change the entry pose.
     private const float StartLength = 29f / 30f;
@@ -215,14 +222,25 @@ public class VRAvatarController : MonoBehaviour
     private bool UpdateWalk(float speed, float dt)
     {
         if (!animator.isInitialized) return false;
+        if (!checkedRunRateParam)
+        {
+            checkedRunRateParam = true;
+            hasRunRateParam = false;
+            var parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].nameHash == RunRate) { hasRunRateParam = true; break; }
+            }
+        }
         int pose = (animator.IsInTransition(0)
             ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0)).fullPathHash;
-        bool moving = speed > (pose == Walking || pose == Starting ? 0.04f : 0.1f);
+        bool moving = speed > (pose == Walking || pose == Starting || pose == Running ? 0.04f : 0.1f);
         animator.SetFloat(SpeedHash, speed);
         if (moving)
         {
             lastStartRate = Mathf.Clamp(speed / startEndSpeed, 1f, 2.8f);
             animator.SetFloat(WalkRate, Mathf.Clamp(speed / walkSpeed, 0.15f, 2f));
+            if (hasRunRateParam) animator.SetFloat(RunRate, Mathf.Clamp(speed / runSpeed, 0.7f, 1.8f));
         }
 
         // Both states sample the same clip. Reversing mid-step preserves the current pose.
@@ -230,10 +248,19 @@ public class VRAvatarController : MonoBehaviour
         animator.SetFloat(StepPhase, phase);
         if (moving && (pose == Idle || pose == Stopping))
             animator.CrossFadeInFixedTime(Starting, blendSeconds, 0);
-        else if (!moving && (pose == Walking || pose == Starting))
+        else if (!moving && (pose == Walking || pose == Starting || pose == Running))
             animator.CrossFadeInFixedTime(Stopping, blendSeconds, 0);
         else if (pose == Starting && phase >= 1f)
-            animator.CrossFade(Walking, blendSeconds / StartLength, 0, LoopEntryPhase);
+        {
+            if (hasRunRateParam && speed >= runEnterSpeed)
+                animator.CrossFadeInFixedTime(Running, blendSeconds, 0);
+            else
+                animator.CrossFade(Walking, blendSeconds / StartLength, 0, LoopEntryPhase);
+        }
+        else if (pose == Walking && hasRunRateParam && speed >= runEnterSpeed)
+            animator.CrossFadeInFixedTime(Running, blendSeconds, 0);
+        else if (pose == Running && speed < runExitSpeed)
+            animator.CrossFadeInFixedTime(Walking, blendSeconds, 0);
         else if (pose == Stopping && phase <= 0f)
             animator.CrossFadeInFixedTime(Idle, blendSeconds, 0);
         return moving;

@@ -133,7 +133,7 @@ namespace CQB.Editor.Tests
             Require(coop.headVisual != null && coop.leftHandVisual != null && coop.rightHandVisual != null,
                 "CoopPlayer target transforms are not wired"); count++;
 
-            // Verify downed pose toggle works cleanly on the driver.
+            // Verify downed pose toggle and untracked-hand guard work cleanly on the driver.
             var testInstance = Object.Instantiate(prefab);
             try
             {
@@ -142,6 +142,10 @@ namespace CQB.Editor.Tests
                 Require(instDriver.IsDowned, "RemoteCoopAvatarDriver.SetDowned(true) did not set IsDowned");
                 instDriver.SetDowned(false);
                 Require(!instDriver.IsDowned, "RemoteCoopAvatarDriver.SetDowned(false) did not clear IsDowned");
+
+                instDriver.SnapToTargets(0f, validPose: true, leftTracked: false, rightTracked: false);
+                Require(instDriver.leftArm.weight == 0f && instDriver.rightArm.weight == 0f,
+                    "Untracked hands must keep remote IK weights at 0");
             }
             finally
             {
@@ -234,6 +238,35 @@ namespace CQB.Editor.Tests
                 $"CoopLobbyPanel overlaps Equipment Table! panel={panelBounds} table={tableBounds}"); count++;
             Require(!tableBounds.Intersects(policeBounds),
                 $"Equipment Table overlaps Police SUV! table={tableBounds} police={policeBounds}"); count++;
+
+            // Verify Mission Start button is also clear of the Police SUV.
+            Transform missionStartTr = mission.transform.Find("Mission Start");
+            Renderer missionStartRenderer = missionStartTr != null ? missionStartTr.GetComponent<Renderer>() : null;
+            Require(missionStartRenderer != null, "Mission Start button missing Renderer"); count++;
+            Require(!missionStartRenderer.bounds.Intersects(policeBounds),
+                $"Mission Start overlaps Police SUV! start={missionStartRenderer.bounds} police={policeBounds}"); count++;
+
+            // Verify sprint controller, running animation clip/state, and lowered outdoor ambience.
+            var sprint = Object.FindFirstObjectByType<VRSprintController>(FindObjectsInactive.Include);
+            Require(sprint != null && sprint.moveProvider != null,
+                "RescueEquipment.unity missing VRSprintController or moveProvider"); count++;
+
+            var runClip = AssetDatabase.LoadAssetAtPath<AnimationClip>("Assets/_Project/Characters/Mixamo/Animations/player-run.anim");
+            Require(runClip != null, "Missing player-run.anim clip"); count++;
+
+            var controller = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>("Assets/_Project/Characters/Mixamo/VRPlayerAvatar.controller");
+            Require(controller != null, "Missing VRPlayerAvatar.controller"); count++;
+            bool hasRunRate = false;
+            foreach (var param in controller.parameters)
+                if (param.name == "RunRate") hasRunRate = true;
+            bool hasRunState = false;
+            foreach (var st in controller.layers[0].stateMachine.states)
+                if (st.state != null && st.state.name == "Running") hasRunState = true;
+            Require(hasRunRate && hasRunState, "VRPlayerAvatar.controller missing RunRate parameter or Running state"); count++;
+
+            var ambienceProfile = AssetDatabase.LoadAssetAtPath<RescueAmbienceProfile>("Assets/_Project/Audio/Ambience/RescueAmbienceProfile.asset");
+            Require(ambienceProfile != null && ambienceProfile.outdoorVolume <= 0.10f,
+                $"Expected lowered outdoorVolume <= 0.10, got {(ambienceProfile != null ? ambienceProfile.outdoorVolume.ToString("F2") : "null")}"); count++;
 
             var pistols = Object.FindObjectsByType<SilahScript>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             var rifles = Object.FindObjectsByType<AutomaticFire>(FindObjectsInactive.Include, FindObjectsSortMode.None);

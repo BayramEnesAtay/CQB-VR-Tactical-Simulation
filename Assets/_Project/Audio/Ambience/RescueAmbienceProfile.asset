@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CQB.Rescue.RescueAmbienceProfile
   outdoorClip: {fileID: 8300000, guid: 92b3ce62c487be4488376bd44c8c3fac, type: 3}
   indoorClip: {fileID: 8300000, guid: 070409b455e8e4041bfad8e69609f5dd, type: 3}
-  outdoorVolume: 0.22
+  outdoorVolume: 0.07
   indoorVolume: 0.18
-  outdoorBleedWhenIndoors: 0.15
+  outdoorBleedWhenIndoors: 0.1
   crossfadeSeconds: 0.85
   pollInterval: 0.12
   priority: 220

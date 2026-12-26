@@ -42,6 +42,8 @@ namespace CQB.Editor
             {
                 // A separate dev package can coexist with the training app on the headset.
                 PlayerSettings.SetApplicationIdentifier(namedTarget, PackageId);
+                // Guarantee INTERNET permission so Relay + Sessions multiplayer works in APK builds.
+                PlayerSettings.Android.forceInternetPermission = true;
                 if (androidXrSet != null)
                 {
                     androidXrSet.isEnabled = false;
