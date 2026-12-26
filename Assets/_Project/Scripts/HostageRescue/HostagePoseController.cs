@@ -33,6 +33,14 @@ namespace CQB.Rescue
         private int _desiredPosture = PostureKneel;
         private int _appliedPosture = -1;
 
+        public int CurrentPosture => _desiredPosture;
+
+        public void ApplyNetworkPosture(int posture)
+        {
+            if (posture == PostureStand || posture == PostureFear) _hasBeenReleased = true;
+            ApplyPosture(posture);
+        }
+
         public bool CanMove
         {
             get

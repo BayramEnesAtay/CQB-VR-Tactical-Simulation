@@ -35,9 +35,52 @@ namespace CQB.Rescue
         private Vector3 lastStepPosition;
         private bool hasLastStepPosition;
         private bool wasStepping;
+        public bool NetworkProxyMode { get; private set; }
+        public float CurrentPlanarSpeed
+        {
+            get
+            {
+                if (agent == null || !agent.enabled || !agent.isOnNavMesh) return 0f;
+                Vector3 velocity = agent.velocity;
+                return Mathf.Sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+            }
+        }
 
         public event Action<float> PlanarMoved;
         public event Action MotionStopped;
+
+        public void SetFollowTarget(Transform target)
+        {
+            if (player == target) return;
+            player = target;
+            hasLastTargetPlayerPos = false;
+            repathTimer = 0f;
+            doorRecheckTimer = 0f;
+        }
+
+        public void SetNetworkProxyMode(bool enabled)
+        {
+            if (NetworkProxyMode == enabled) return;
+            NetworkProxyMode = enabled;
+            if (enabled)
+            {
+                StopAgent();
+                if (agent != null) agent.enabled = false;
+            }
+            else if (agent != null)
+            {
+                agent.enabled = true;
+            }
+        }
+
+        public void ApplyNetworkSpeed(float speed)
+        {
+            if (animator != null)
+            {
+                animator.SetFloat(SpeedHash, speed, speedDampTime, Time.deltaTime);
+                animator.SetFloat(WalkRateHash, Mathf.Clamp(speed / 1.35f, 0.25f, 1.35f), speedDampTime, Time.deltaTime);
+            }
+        }
 
         private void Awake()
         {
@@ -88,6 +131,9 @@ namespace CQB.Rescue
 
         private void Update()
         {
+            if (NetworkProxyMode)
+                return;
+
             float dt = Time.deltaTime;
             UpdateAnimator(dt);
 

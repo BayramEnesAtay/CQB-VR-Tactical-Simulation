@@ -37,6 +37,7 @@ namespace CQB.Rescue
         [Min(0)] public int evacuation = 600;
         [Min(0)] public int unharmedHostage = 300;
         [Min(0)] public int unharmedPlayer = 100;
+        [Min(0)] public int downedTeammatePenalty = 150;
     }
 
     public sealed class MissionReport
@@ -48,6 +49,9 @@ namespace CQB.Rescue
         public int Hits { get; private set; }
         public int PlayerInjuries { get; private set; }
         public int HostageInjuries { get; private set; }
+        public int DownedPlayers { get; private set; }
+        public int ActivePlayerCount { get; private set; } = 1;
+        public bool HasNetworkSummary { get; private set; }
         public int Score { get; private set; }
         public MissionState Result { get; private set; }
         public float Duration { get; private set; }
@@ -59,6 +63,9 @@ namespace CQB.Rescue
         {
             PlayerInjuries = player.InjuryCount;
             HostageInjuries = hostage.InjuryCount;
+            DownedPlayers = 0;
+            ActivePlayerCount = 1;
+            HasNetworkSummary = false;
             Result = MissionState.Running;
             entries.Add(new MissionEntry(MissionEventKind.Started, 0f));
         }
@@ -82,15 +89,49 @@ namespace CQB.Rescue
 
         internal void Close(MissionState result, float time, MissionScoreRules rules)
         {
+            Close(result, time, rules, downedPlayers: 0, activePlayerCount: 1);
+        }
+
+        internal void Close(MissionState result, float time, MissionScoreRules rules, int downedPlayers, int activePlayerCount)
+        {
             Result = result;
             Duration = time;
+            DownedPlayers = Mathf.Max(0, downedPlayers);
+            ActivePlayerCount = Mathf.Max(1, activePlayerCount);
+            Score = 0;
             if (result == MissionState.Success)
             {
                 Score = rules.evacuation;
                 if (HostageInjuries == 0) Score += rules.unharmedHostage;
-                if (PlayerInjuries == 0) Score += rules.unharmedPlayer;
+                if (PlayerInjuries == 0 && DownedPlayers == 0) Score += rules.unharmedPlayer;
+                if (ActivePlayerCount > 1 && DownedPlayers > 0)
+                    Score = Mathf.Max(0, Score - DownedPlayers * rules.downedTeammatePenalty);
             }
             entries.Add(new MissionEntry(MissionEventKind.Finished, time, outcome: result));
+        }
+
+        public void ApplyNetworkSummary(
+            MissionState result,
+            float duration,
+            int score,
+            int shots,
+            int hits,
+            int playerInjuries,
+            int hostageInjuries,
+            int downedPlayers,
+            int activePlayerCount)
+        {
+            Result = result;
+            Duration = duration;
+            Score = score;
+            Shots = shots;
+            Hits = hits;
+            PlayerInjuries = playerInjuries;
+            HostageInjuries = hostageInjuries;
+            DownedPlayers = Mathf.Max(0, downedPlayers);
+            ActivePlayerCount = Mathf.Max(1, activePlayerCount);
+            HasNetworkSummary = true;
+            entries.Add(new MissionEntry(MissionEventKind.Finished, duration, outcome: result));
         }
     }
 }

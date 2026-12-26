@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
@@ -24,7 +25,9 @@ namespace CQB.Rescue
         public MissionReport Report { get; } = new();
         public bool SuppressLocalCompletion { get; set; }
         Health hostage;
-        readonly System.Collections.Generic.HashSet<ulong> playerShots = new(256);
+        readonly HashSet<ulong> playerShots = new(256);
+        readonly List<Health> teamPlayers = new(4);
+        public IReadOnlyList<Health> TeamPlayers => teamPlayers;
 
         float started;
         float elapsed;
@@ -33,6 +36,62 @@ namespace CQB.Rescue
         public event Action Started;
         public event Action<MissionState> Finished;
 
+        public void RegisterTeamPlayer(Health health)
+        {
+            if (!health || health == player || teamPlayers.Contains(health)) return;
+            teamPlayers.Add(health);
+            if (isActiveAndEnabled) health.Depleted += QueueResult;
+        }
+
+        public void UnregisterTeamPlayer(Health health)
+        {
+            if (!health) return;
+            if (teamPlayers.Remove(health))
+            {
+                health.Depleted -= QueueResult;
+                if (State == MissionState.Running) QueueResult();
+            }
+        }
+
+        public bool IsTeamPlayer(Transform target)
+        {
+            if (!target) return false;
+            if (player && target == player.transform) return true;
+            for (int i = 0; i < teamPlayers.Count; i++)
+            {
+                if (teamPlayers[i] && target == teamPlayers[i].transform) return true;
+            }
+            return false;
+        }
+
+        void CountTeamPlayers(out int activeCount, out int aliveCount, out int downedCount)
+        {
+            activeCount = 0;
+            aliveCount = 0;
+            downedCount = 0;
+
+            if (player)
+            {
+                activeCount++;
+                if (player.IsAlive) aliveCount++;
+                else downedCount++;
+            }
+
+            for (int i = teamPlayers.Count - 1; i >= 0; i--)
+            {
+                Health h = teamPlayers[i];
+                if (!h)
+                {
+                    teamPlayers.RemoveAt(i);
+                    continue;
+                }
+                if (h == player) continue;
+                activeCount++;
+                if (h.IsAlive) aliveCount++;
+                else downedCount++;
+            }
+        }
+
         void Awake() => gameObject.AddComponent<MissionReportPanel>();
 
         void OnEnable()
@@ -40,6 +99,14 @@ namespace CQB.Rescue
             hostage = zone.hostage.GetComponent<Health>();
             startButton.selectEntered.AddListener(OnStartSelected);
             player.Depleted += QueueResult;
+            for (int i = 0; i < teamPlayers.Count; i++)
+            {
+                if (teamPlayers[i])
+                {
+                    teamPlayers[i].Depleted -= QueueResult;
+                    teamPlayers[i].Depleted += QueueResult;
+                }
+            }
             hostage.Depleted += QueueResult;
             zone.HostageRescued += OnEvacuation;
             WeaponProjectileFlight.GameplayShotLaunched += OnShot;
@@ -51,6 +118,10 @@ namespace CQB.Rescue
         {
             startButton.selectEntered.RemoveListener(OnStartSelected);
             player.Depleted -= QueueResult;
+            for (int i = 0; i < teamPlayers.Count; i++)
+            {
+                if (teamPlayers[i]) teamPlayers[i].Depleted -= QueueResult;
+            }
             hostage.Depleted -= QueueResult;
             zone.HostageRescued -= OnEvacuation;
             WeaponProjectileFlight.GameplayShotLaunched -= OnShot;
@@ -69,7 +140,8 @@ namespace CQB.Rescue
         {
             if (hostage == null && zone != null && zone.hostage != null)
                 hostage = zone.hostage.GetComponent<Health>();
-            if (State != MissionState.Ready || !player || !player.IsAlive || !hostage || !hostage.IsAlive ||
+            CountTeamPlayers(out _, out int alivePlayers, out _);
+            if (State != MissionState.Ready || !player || alivePlayers == 0 || !hostage || !hostage.IsAlive ||
                 zone.hostage.State == HostageState.Rescued) return false;
             Report.Start(player, hostage);
             started = Time.time;
@@ -99,16 +171,22 @@ namespace CQB.Rescue
             {
                 if (State != state)
                 {
-                    if (State == MissionState.Ready && player && hostage)
+                    if (State == MissionState.Ready && !Report.HasNetworkSummary && player && hostage)
                         Report.Start(player, hostage);
                     elapsed = syncedDuration;
                     State = state;
+                    if (!Report.HasNetworkSummary)
+                    {
+                        CountTeamPlayers(out int activeCount, out _, out int downedCount);
+                        Report.Close(state, elapsed, scoring, downedCount, activeCount);
+                    }
                     if (label)
                     {
                         label.text = state == MissionState.Success ? "TAHLİYE BAŞARILI" :
-                            state == MissionState.PlayerLost ? "OYUNCU KAYBEDİLDİ" : "REHİNE KAYBEDİLDİ";
+                            state == MissionState.PlayerLost
+                                ? (Report.ActivePlayerCount > 1 ? "TÜM TAKIM KAYBEDİLDİ" : "OYUNCU KAYBEDİLDİ")
+                                : "REHİNE KAYBEDİLDİ";
                     }
-                    Report.Close(state, elapsed, scoring);
                     Finished?.Invoke(state);
                 }
             }
@@ -130,7 +208,7 @@ namespace CQB.Rescue
         void OnShot(ShotEvent shot)
         {
             if (State != MissionState.Running || shot.Scene != gameObject.scene) return;
-            bool own = shot.Source == player.transform;
+            bool own = IsTeamPlayer(shot.Source);
             if (own && !playerShots.Add(shot.Id)) return;
             Report.RecordShot(shot, Elapsed, own ? MissionParticipant.Player : MissionParticipant.Npc);
         }
@@ -138,10 +216,10 @@ namespace CQB.Rescue
         void OnInjury(DamageInfo damage)
         {
             if (State != MissionState.Running || damage.Shot.Scene != gameObject.scene) return;
-            var receiver = damage.Target == player.transform ? MissionParticipant.Player :
+            var receiver = IsTeamPlayer(damage.Target) ? MissionParticipant.Player :
                 damage.Target == hostage.transform ? MissionParticipant.Hostage : MissionParticipant.Npc;
             var source = !damage.Shot.Source ? MissionParticipant.None :
-                damage.Shot.Source == player.transform ? MissionParticipant.Player : MissionParticipant.Npc;
+                IsTeamPlayer(damage.Shot.Source) ? MissionParticipant.Player : MissionParticipant.Npc;
             if (source == MissionParticipant.Player && !playerShots.Remove(damage.Shot.Id))
                 source = MissionParticipant.None;
             Report.RecordInjury(damage, Elapsed, source, receiver);
@@ -156,16 +234,22 @@ namespace CQB.Rescue
             if (!pending) return;
             pending = false;
             if (State != MissionState.Running) return;
+            CountTeamPlayers(out int activeCount, out int aliveCount, out int downedCount);
             MissionState result;
-            if (!player.IsAlive) result = MissionState.PlayerLost;
+            if (aliveCount == 0) result = MissionState.PlayerLost;
             else if (!hostage.IsAlive) result = MissionState.HostageLost;
             else if (zone.hostage.State == HostageState.Rescued) result = MissionState.Success;
             else return;
             elapsed = Elapsed;
             State = result;
-            label.text = result == MissionState.Success ? "TAHLİYE BAŞARILI" :
-                result == MissionState.PlayerLost ? "OYUNCU KAYBEDİLDİ" : "REHİNE KAYBEDİLDİ";
-            Report.Close(result, elapsed, scoring);
+            if (label)
+            {
+                label.text = result == MissionState.Success ? "TAHLİYE BAŞARILI" :
+                    result == MissionState.PlayerLost
+                        ? (activeCount > 1 ? "TÜM TAKIM KAYBEDİLDİ" : "OYUNCU KAYBEDİLDİ")
+                        : "REHİNE KAYBEDİLDİ";
+            }
+            Report.Close(result, elapsed, scoring, downedCount, activeCount);
             Finished?.Invoke(result);
         }
     }

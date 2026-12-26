@@ -108,23 +108,30 @@ Tek oyunculu `RescueEquipment.unity` sahnesindeki tüm oynanış özelliklerinin
   - Deterministik yerleşim ve görev durumu için paylaşılan `SharedSeed`, `SyncedMissionState`/`SyncedMissionDuration` ve `MissionReportPanel` ortak yeniden yükleme senkronizasyonu (`MissionController`, `ScenarioLayout`).
 - **Tek Oyunculu Koruma:** Oturum kapalıyken tüm interceptor ve delegeler `null` kalır; 5 tek oyunculu regresyon testinin tamamı sıfır hatayla geçti.
 
-### Faz 9C — Çok Oyunculu AI ve Rehine Hedefleme (**Ertelendi — Planlı**)
-- **Erteleme Gerekçesi:** Mevcut AI ve rehine mantığı tek oyuncu hedefi varsayar; çok oyunculu hedeflerin güvenilir çalışması için önce 9A oyuncu kaydı ve 9B görev/hasar otoritesinin tamamlanması gerekir.
-- **Planlanan Kapsam:**
-  - Çoklu oyuncu hedef sağlayıcısı (`SceneTargetProvider`).
-  - Rehine takip/bekleme/tahliye kararlarının Host yetkili senkronizasyonu (`HostageDecision`).
-  - Düşman algı, hedef seçimi ve çatışma durumlarının Host yetkili yönetimi (`EnemyScenarioActor`).
-- **Devir / Başlangıç Noktası:**
-  - Yeni senkron bileşenleri için mevcut tek `NetworkObject` prefabı: `Assets/_Project/HostageRescue/RescueWorldSync.prefab` (`RescueWorldSync` + `RescueCombatSync`, `destroyWithScene: false`).
-  - Çoklu oyuncu konum/yuva kaynağı: `Assets/_Project/Scripts/HostageRescue/Multiplayer/RescueCoopPlayer.cs` (`SlotIndex`, `HeadPosition`/`HeadRotation`, el pozları).
-  - İki editör arası MPPM test senaryosu: `Assets/Settings/PlayMode/CoopTwoPlayer.asset`.
+### Faz 9C — 1–4 Oyunculu Çok Oyunculu AI, Rehine, Takım Skorlama ve Rigged Avatar (**Editörde Tamamlandı ve Doğrulandı**)
+- **Uzak Oyuncu Avatar Düzeltmesi (`CoopPlayer.prefab`):**
+  - Önceki ilkel `Sphere`/`Cube` yer tutucularının üzerine doğrudan UV atlas materyallerinin (`Swat_Head.mat`, `Swat_Body.mat`) atanmasından kaynaklanan "texture pack" görünümü giderildi.
+  - Yerel oyuncuyla aynı `Assets/_Project/Characters/Mixamo/Swat_TPose.fbx` ve `VRPlayerAvatar.controller` (Base Layer `IK Pass` açık), `RigBuilder` + `Rig 1` + `LeftArm_IK`/`RightArm_IK` (`TwoBoneIKConstraint`), `LeftElbowHint`/`RightElbowHint` ve `LeftWristTarget`/`RightWristTarget` yapısı kuruldu (`Soldier_body` ve çift materyalli `Soldier_head` aktif, `headBone.localScale = Vector3.one`).
+  - Yeni `RemoteCoopAvatarDriver` (`RescueCoopPlayer.LateUpdate` tarafından deterministik çağrılır) yürüme durum makinesini, çömelme IK'sını (`GroundY` ile), bakış yönelimini ve geçerli poz gelene kadar kol IK ağırlık korumasını yönetir. Yerel sahipte (`IsOwner`) `AvatarVisual` tamamen kapatılır.
+- **1–4 Oyunculu Proxy, Algılama ve Çatışma (`RescueNpcSync` + `RemotePlayerProxy`):**
+  - `RescueNpcSync`, mevcut `RescueWorldSync.prefab` üzerine eklendi; 4 oyuncu için toplam **`5` `NetworkObject`** (4 `CoopPlayer` + 1 `RescueWorldSync` ≤ 25 bütçe). NPC başına `NetworkObject` oluşturulmaz.
+  - `RemotePlayerProxy`, `RescueCoopPlayer` (`DontDestroyOnLoad`) yerine aktif `RescueEquipment.unity` sahnesinde oluşturulur (`CapsuleCollider`, `Health`, dinamik `AimPoint`). Böylece `SceneTargetProvider`, `EnemyPerception`, `WeaponShotResolver` ve `RescueDoor.OverlapsPlayer` aynı sahne kuralını korur.
+  - `SceneTargetProvider.TryGetTarget` tek oyunculu için değişmeden korunur; `GetActiveTargets` yeniden kullanılabilir tamponla (0 GC) 4 canlı hedefe kadar döner. `EnemyPerception.SampleVision` en yakın görünür canlı hedefi `0,75 m` yapışkanlık payıyla seçer.
+  - `RescueCombatSync` 4 oyuncu yuvasına (`TargetIdPlayerBase + 0..3`) genişletildi, `ResolveShooterOwner` artık `CoopPlayer.transform` yerine `Health.transform` döndürür ve düşmüş oyuncuların atışlarını sunucuda reddeder.
+- **Rehine ve Takım Başarısızlık / Skorlama Kuralları:**
+  - `RescueNpcSync` düşman/rehine durumunu ~12 Hz kompakt `NpcPoseSnapshot` ve `HostageSnapshot` ile çoğaltır; `RequestHostageToggleServerRpc` `2,4 m` mesafe doğrulaması yapar ve takip eden lider düşerse/ayrılırsa rehineyi `Waiting` durumuna alır.
+  - `MissionController` yalnızca **tüm aktif oyuncular düştüğünde** `PlayerLost` (`"TÜM TAKIM KAYBEDİLDİ"`) verir. Başarılı tahliyede `activePlayerCount > 1` iken her düşen takım üyesi puanı `downedTeammatePenalty` (`150`) düşürür ve `unharmedPlayer` bonusunu kapatır; tek oyunculu skor (`1000`) ve bitiş kuralları değişmemiştir.
+  - Host, bitiş anında `BroadcastMissionReportClientRpc` ile özet raporu istemcilere gönderir.
 
-### Faz 9D — Dayanıklılık, Ağ Koşulları ve Cihaz Kabulü (**Ertelendi — Planlı**)
-- **Erteleme Gerekçesi:** Uçtan uca oturum, çatışma ve AI senkronizasyonu (9A–9C) tamamlanmadan son kullanıcı cihaz kabulü ve kopma kurtarma senaryoları anlamlı olarak kapatılamaz.
-- **Planlanan Kapsam:**
-  - İstemci kopma / yeniden bağlanma ve temiz oturum çıkışı senaryoları.
-  - Gecikme, titreşim (jitter) ve paket kaybı altında kabul testleri.
-  - İki fiziksel mobil VR cihazda (Quest 2) 72 Hz / 13,89 ms kare bütçesi ve gerçek Relay bağlantısı ile son kabul.
+### Faz 9D — Dayanıklılık, Editör Kabulü ve Cihaz Kabulü (**Editör / Dayanıklılık Tamamlandı; Fiziksel Quest 2 Kabulü Açık**)
+- **Tamamlanan Kapsam:**
+  - `RescueCoopPlayer`: `OnLoadEventCompleted` yeniden bağlama, `appliedSpawnOffset` sıfırlama ve ilk poz yeniden gönderimi/snap.
+  - `RescueWorldSync`: `DoorOpenMask.OnValueChanged` eşlemesi, `MissionState.Running` sırasında `RequestSetSeedServerRpc` koruması, Direct LAN için `ConnectedPlayerCount` (`OnValueChanged` ile `RescueCoopLobbyPanel` anlık yenileme) ve `ReloadFailedClientRpc` ile `MissionReportPanel` düğme kilidinin açılması.
+  - `RescueSessionManager` / `RescueCoopLobbyPanel`: Ana makine kopmasında temiz istemci sıfırlaması (`"Bağlantı koptu"`) ve kısa hata mesajının VR panelinde gösterimi.
+  - Otomatik test paketi: `Assets/_Project/Scripts/Editor/Tests/ValidateCoopMultiplayer.cs` (`51` kontrol).
+- **Açık Adımlar:**
+  - İki (ve 4'e kadar) fiziksel Quest 2 başlığında gerçek Relay bağlantısı, 72 Hz / 13,89 ms kare bütçesi ve sunum öncesi saha kabulü.
+  - **APK Notu:** Proje Quest gözlüklere APK olarak yüklendiğinde Unity Cloud Relay + Sessions altyapısı sayesinde internet üzerinden oda koduyla çok oyunculu oynanabilir (`RescueQuestBuild` bu turda çalıştırılmadı; son aşamada ayrıca alınacaktır).
 
 ---
 
@@ -278,3 +285,33 @@ ValidateRescueDoors EXIT=0 — PASS swing opening-0007 ((-5.06, 0.00, 1.12)), di
 ValidateScenarioLayout EXIT=0 — SCENARIO PASS Disabled starts trigger fallback
 ValidateRescueAudioAcceptance EXIT=0 — AUDIO ACCEPTANCE PASS: singleNpc=True, doubleNpc=True, twoNpcSeed=1, doors=OK, blockedDoor=OK, hostageFlow=OK, ambienceCrossfade=OK, sameAndNewReload=OK, duplicateSubs=0, totalAudioSources=76, activeNonAmbientAtRest=0, activeAmbient<=2, gcAvgBytes=591,2, gcPeakBytes=640 (Editor overhead; measure Quest 2 device separately)
 ```
+
+---
+
+### Uzak Avatar Düzeltmesi, Faz 9C & 9D Editör Doğrulama Kanıtları (**Tamamlandı ve Doğrulandı**)
+
+1. **Kurulum ve Prefab Üretimi (`CQB.Editor.RescueMultiplayerSetup.Build()`):**
+```text
+EXIT_CODE: 0
+MULTIPLAYER SETUP PASS: NGO 2.14.0, maxPlayers=4, tickRate=30, CoopPlayer+WorldSync registered
+```
+
+2. **Çok Oyunculu Doğrulama (`CQB.Editor.Tests.ValidateCoopMultiplayer.RunBatch`, `-quit` ile):**
+```text
+EXIT=0
+COOP MULTIPLAYER VALIDATION PASS (51 checks)
+```
+Kapsam: `CoopPlayer.prefab` (0 `MeshRenderer`, aktif `Soldier_body` + çift materyalli `Soldier_head`, `RigBuilder`, 2 `TwoBoneIKConstraint`, `RemoteCoopAvatarDriver`), 4 oyuncu yapılandırması ve `5 <= 25` `NetworkObject` bütçesi, `RescueWorldSync.prefab` (`RescueWorldSync` + `RescueCombatSync` + `RescueNpcSync`), çoklu hedef `SceneTargetProvider` (4 canlı hedef / ölüm & çıkarım sonrası filtreleme), takım başarısızlık & puanlama (`1000` / `750` / `600` / `0` ve `"TÜM TAKIM KAYBEDİLDİ"`), `HostageDecision.CommandInterceptor`.
+
+3. **Tek Oyunculu Regresyon Testleri (Batch Play Mode, 8/8 `EXIT=0`, sıfır uygulama/derleme hatası):**
+```text
+ValidateMission EXIT=0 — MISSION PASS complete
+ValidateRescueCombat EXIT=0 — RESCUE COMBAT PASS
+ValidateRescueDoors EXIT=0 — PASS swing opening-0007 ((-5.06, 0.00, 1.12)), direct route closed/open/closed: True
+ValidateScenarioLayout EXIT=0 — SCENARIO PASS Disabled starts trigger fallback
+ValidateEnemyPerception EXIT=0 — ENEMY PERCEPTION PASS: scene binding, visibility, memory, sound, lifecycle
+ValidateEnemyBehavior EXIT=0 — BEHAVIOR PASS: Terminal decision
+ValidateRescueAudioAcceptance EXIT=0 — AUDIO ACCEPTANCE PASS: singleNpc=True, doubleNpc=True, twoNpcSeed=1, doors=OK, blockedDoor=OK, hostageFlow=OK, ambienceCrossfade=OK, sameAndNewReload=OK, duplicateSubs=0, totalAudioSources=76, activeNonAmbientAtRest=0, activeAmbient<=2, gcAvgBytes=587.7, gcPeakBytes=640 (Editor overhead; measure Quest 2 device separately)
+ValidateAvatarCrouch EXIT=0 — WALK CHECK PASS
+```
+*(Not: Başsız batch ortamında OpenXR başlığı bağlı olmadığından Unity'nin standart `XR_ERROR_FORM_FACTOR_UNAVAILABLE` iletisi loglanmıştır; derleme/çalışma zamanı hatası ve assertion yoktur.)*

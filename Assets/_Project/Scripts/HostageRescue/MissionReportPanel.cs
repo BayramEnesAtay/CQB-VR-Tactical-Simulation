@@ -96,7 +96,10 @@ namespace CQB.Rescue
             Caption(root, $"{report.Score} PUAN     /     {seconds / 60:00}:{seconds % 60:00}", 110, 40, Color.white);
             string accuracy = report.Shots == 0 ? "Atış yapılmadı" : $"{report.Shots} atış     {report.Hits} isabet     %{report.Accuracy * 100f:0.#} isabet oranı";
             Caption(root, accuracy, 30, 31, Color.white);
-            Caption(root, $"Oyuncu yaralanmaları: {report.PlayerInjuries}     Rehine yaralanmaları: {report.HostageInjuries}", -36, 26, Color.white);
+            string injuryLine = (report.ActivePlayerCount > 1 || report.DownedPlayers > 0)
+                ? $"Takım yaralanmaları: {report.PlayerInjuries} (Düşen: {report.DownedPlayers}/{report.ActivePlayerCount})     Rehine: {report.HostageInjuries}"
+                : $"Oyuncu yaralanmaları: {report.PlayerInjuries}     Rehine yaralanmaları: {report.HostageInjuries}";
+            Caption(root, injuryLine, -36, 26, Color.white);
             Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -103, 28, accent);
             var control = Rect(root, "Restart", -210, -213, 396, 96);
             var image = control.gameObject.AddComponent<Image>();
@@ -115,6 +118,13 @@ namespace CQB.Rescue
         }
 
         public void Restart() => Reload(false);
+
+        public void UnlockReloadButtons()
+        {
+            Restarting = false;
+            if (RestartButton) RestartButton.interactable = true;
+            if (NewScenarioButton) NewScenarioButton.interactable = true;
+        }
 
         void Reload(bool different)
         {

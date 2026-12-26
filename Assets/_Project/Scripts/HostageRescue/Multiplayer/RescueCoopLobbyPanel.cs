@@ -300,7 +300,18 @@ namespace CQB.Rescue.Coop
 
             if (statusLabel != null)
             {
-                statusLabel.text = $"DURUM: {sessionManager.StatusText}";
+                bool showError = !string.IsNullOrEmpty(sessionManager.LastError) &&
+                                 (sessionManager.StatusText == "Hata" || sessionManager.StatusText == "Bağlantı koptu");
+                if (showError)
+                {
+                    string err = sessionManager.LastError;
+                    if (err.Length > 28) err = err.Substring(0, 28) + "...";
+                    statusLabel.text = $"DURUM: {sessionManager.StatusText}\n{err}";
+                }
+                else
+                {
+                    statusLabel.text = $"DURUM: {sessionManager.StatusText}";
+                }
             }
 
             if (codeLabel != null)

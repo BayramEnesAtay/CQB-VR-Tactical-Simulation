@@ -5,8 +5,10 @@ using CQB.Rescue.Coop;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Animations.Rigging;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using Object = UnityEngine.Object;
@@ -23,6 +25,8 @@ namespace CQB.Editor
         const string DefaultNetworkPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
         const string HeadMaterialPath = "Assets/_Project/Materials/Swat_Head.mat";
         const string BodyMaterialPath = "Assets/_Project/Materials/Swat_Body.mat";
+        const string AvatarFbxPath = "Assets/_Project/Characters/Mixamo/Swat_TPose.fbx";
+        const string AvatarControllerPath = "Assets/_Project/Characters/Mixamo/VRPlayerAvatar.controller";
         const string PanelMaterialPath = "Assets/_Project/Materials/CQB_Wall_Concrete.mat";
         const string ButtonMaterialPath = "Assets/_Project/Materials/Siper.mat";
         const string RootObjectName = "RescueMultiplayer_Root";
@@ -126,6 +130,21 @@ namespace CQB.Editor
         {
             EnsureParentDirectory(CoopPlayerPrefabPath);
 
+            GameObject avatarFbx = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarFbxPath);
+            if (avatarFbx == null)
+            {
+                throw new InvalidOperationException($"Missing avatar FBX: {AvatarFbxPath}");
+            }
+
+            RuntimeAnimatorController avatarController =
+                AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AvatarControllerPath);
+            if (avatarController == null)
+            {
+                throw new InvalidOperationException($"Missing avatar animator controller: {AvatarControllerPath}");
+            }
+
+            EnsureAnimatorIkPass(avatarController);
+
             Material headMat = AssetDatabase.LoadAssetAtPath<Material>(HeadMaterialPath);
             Material bodyMat = AssetDatabase.LoadAssetAtPath<Material>(BodyMaterialPath);
 
@@ -136,33 +155,95 @@ namespace CQB.Editor
                 RescueCoopPlayer coopPlayer = tempRoot.AddComponent<RescueCoopPlayer>();
                 coopPlayer.config = config;
 
-                Transform headVisual = CreateProxyPart(
-                    tempRoot.transform,
-                    "HeadVisual",
-                    PrimitiveType.Sphere,
-                    new Vector3(0f, 1.6f, 0f),
-                    new Vector3(0.22f, 0.25f, 0.24f),
-                    headMat != null ? headMat : bodyMat);
+                Transform headTarget = CreateEmptyTarget(tempRoot.transform, "HeadTarget", new Vector3(0f, 1.6f, 0f));
+                Transform leftHandTarget = CreateEmptyTarget(tempRoot.transform, "LeftHandTarget", new Vector3(-0.28f, 1.2f, 0.28f));
+                Transform rightHandTarget = CreateEmptyTarget(tempRoot.transform, "RightHandTarget", new Vector3(0.28f, 1.2f, 0.28f));
 
-                Transform leftHandVisual = CreateProxyPart(
-                    tempRoot.transform,
-                    "LeftHandVisual",
-                    PrimitiveType.Cube,
-                    new Vector3(-0.22f, 1.25f, 0.25f),
-                    new Vector3(0.09f, 0.09f, 0.14f),
-                    bodyMat);
+                Transform leftWristTarget = CreateEmptyTarget(leftHandTarget, "LeftWristTarget", Vector3.zero);
+                leftWristTarget.localRotation = Quaternion.Euler(0f, 90f, 90f);
+                Transform rightWristTarget = CreateEmptyTarget(rightHandTarget, "RightWristTarget", Vector3.zero);
+                rightWristTarget.localRotation = Quaternion.Euler(0f, -90f, -90f);
 
-                Transform rightHandVisual = CreateProxyPart(
-                    tempRoot.transform,
-                    "RightHandVisual",
-                    PrimitiveType.Cube,
-                    new Vector3(0.22f, 1.25f, 0.25f),
-                    new Vector3(0.09f, 0.09f, 0.14f),
-                    bodyMat);
+                GameObject avatarGo = (GameObject)PrefabUtility.InstantiatePrefab(avatarFbx, tempRoot.transform);
+                avatarGo.name = "AvatarVisual";
+                avatarGo.transform.localPosition = Vector3.zero;
+                avatarGo.transform.localRotation = Quaternion.identity;
+                avatarGo.transform.localScale = Vector3.one;
 
-                coopPlayer.headVisual = headVisual;
-                coopPlayer.leftHandVisual = leftHandVisual;
-                coopPlayer.rightHandVisual = rightHandVisual;
+                Animator animator = GetOrAddComponent<Animator>(avatarGo);
+                animator.runtimeAnimatorController = avatarController;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+                SkinnedMeshRenderer[] renderers = avatarGo.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    SkinnedMeshRenderer smr = renderers[i];
+                    smr.gameObject.SetActive(true);
+                    smr.updateWhenOffscreen = false;
+
+                    if (smr.name == "Soldier_body" && bodyMat != null)
+                    {
+                        smr.sharedMaterial = bodyMat;
+                    }
+                    else if (smr.name == "Soldier_head" && bodyMat != null && headMat != null)
+                    {
+                        smr.sharedMaterials = smr.sharedMaterials.Length >= 2
+                            ? new[] { bodyMat, headMat }
+                            : new[] { headMat };
+                    }
+                }
+
+                Transform headBone = FindDeepChild(avatarGo.transform, "mixamorig:Head");
+                Transform leftArm = FindDeepChild(avatarGo.transform, "mixamorig:LeftArm");
+                Transform leftForeArm = FindDeepChild(avatarGo.transform, "mixamorig:LeftForeArm");
+                Transform leftHand = FindDeepChild(avatarGo.transform, "mixamorig:LeftHand");
+                Transform rightArm = FindDeepChild(avatarGo.transform, "mixamorig:RightArm");
+                Transform rightForeArm = FindDeepChild(avatarGo.transform, "mixamorig:RightForeArm");
+                Transform rightHand = FindDeepChild(avatarGo.transform, "mixamorig:RightHand");
+
+                if (headBone == null || leftArm == null || leftForeArm == null || leftHand == null ||
+                    rightArm == null || rightForeArm == null || rightHand == null)
+                {
+                    throw new InvalidOperationException("Swat_TPose.fbx is missing expected mixamorig humanoid bones.");
+                }
+
+                headBone.localScale = Vector3.one;
+
+                Transform leftElbowHint = CreateEmptyTarget(avatarGo.transform, "LeftElbowHint", new Vector3(-0.42f, 1.15f, 0f));
+                Transform rightElbowHint = CreateEmptyTarget(avatarGo.transform, "RightElbowHint", new Vector3(0.42f, 1.15f, 0f));
+
+                RigBuilder rigBuilder = GetOrAddComponent<RigBuilder>(avatarGo);
+                GameObject rigGo = new GameObject("Rig 1");
+                rigGo.transform.SetParent(avatarGo.transform, false);
+                Rig rig = rigGo.AddComponent<Rig>();
+                rig.weight = 1f;
+
+                TwoBoneIKConstraint leftIk = CreateTwoBoneIk(rigGo.transform, "LeftArm_IK", leftArm, leftForeArm, leftHand, leftWristTarget, leftElbowHint);
+                TwoBoneIKConstraint rightIk = CreateTwoBoneIk(rigGo.transform, "RightArm_IK", rightArm, rightForeArm, rightHand, rightWristTarget, rightElbowHint);
+
+                rigBuilder.layers.Clear();
+                rigBuilder.layers.Add(new RigLayer(rig, true));
+
+                RemoteCoopAvatarDriver driver = avatarGo.AddComponent<RemoteCoopAvatarDriver>();
+                driver.headTarget = headTarget;
+                driver.leftHandTarget = leftHandTarget;
+                driver.rightHandTarget = rightHandTarget;
+                driver.animator = animator;
+                driver.headBone = headBone;
+                driver.leftArm = leftIk;
+                driver.rightArm = rightIk;
+                driver.avatarRenderers = renderers;
+                driver.bodyOffset = new Vector3(0f, 0f, -0.15f);
+                driver.alignBodyToTrackedHeight = true;
+                driver.referenceEyeHeight = 1.6f;
+                driver.maximumCrouchDepth = 0.7f;
+
+                coopPlayer.headVisual = headTarget;
+                coopPlayer.leftHandVisual = leftHandTarget;
+                coopPlayer.rightHandVisual = rightHandTarget;
+                coopPlayer.avatarRoot = avatarGo;
+                coopPlayer.avatarDriver = driver;
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, CoopPlayerPrefabPath);
                 if (savedPrefab == null)
@@ -188,6 +269,7 @@ namespace CQB.Editor
                 tempRoot.AddComponent<NetworkObject>();
                 tempRoot.AddComponent<RescueWorldSync>();
                 tempRoot.AddComponent<RescueCombatSync>();
+                tempRoot.AddComponent<RescueNpcSync>();
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(tempRoot, WorldSyncPrefabPath);
                 if (savedPrefab == null)
@@ -203,33 +285,66 @@ namespace CQB.Editor
             }
         }
 
-        static Transform CreateProxyPart(
+        static void EnsureAnimatorIkPass(RuntimeAnimatorController controller)
+        {
+            if (controller is not AnimatorController animatorController) return;
+            AnimatorControllerLayer[] layers = animatorController.layers;
+            if (layers == null || layers.Length == 0) return;
+            if (!layers[0].iKPass)
+            {
+                layers[0].iKPass = true;
+                animatorController.layers = layers;
+                EditorUtility.SetDirty(animatorController);
+            }
+        }
+
+        static Transform CreateEmptyTarget(Transform parent, string name, Vector3 localPosition)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localRotation = Quaternion.identity;
+            return go.transform;
+        }
+
+        static TwoBoneIKConstraint CreateTwoBoneIk(
             Transform parent,
             string name,
-            PrimitiveType primitiveType,
-            Vector3 localPosition,
-            Vector3 localScale,
-            Material material)
+            Transform root,
+            Transform mid,
+            Transform tip,
+            Transform target,
+            Transform hint)
         {
-            GameObject part = GameObject.CreatePrimitive(primitiveType);
-            part.name = name;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = localPosition;
-            part.transform.localRotation = Quaternion.identity;
-            part.transform.localScale = localScale;
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            TwoBoneIKConstraint ik = go.AddComponent<TwoBoneIKConstraint>();
+            var data = ik.data;
+            data.root = root;
+            data.mid = mid;
+            data.tip = tip;
+            data.target = target;
+            data.hint = hint;
+            data.targetPositionWeight = 1f;
+            data.targetRotationWeight = 1f;
+            data.hintWeight = 1f;
+            data.maintainTargetPositionOffset = false;
+            data.maintainTargetRotationOffset = false;
+            ik.data = data;
+            ik.weight = 0f;
+            return ik;
+        }
 
-            Collider col = part.GetComponent<Collider>();
-            if (col != null)
+        static Transform FindDeepChild(Transform parent, string targetName)
+        {
+            if (parent == null) return null;
+            if (parent.name == targetName) return parent;
+            for (int i = 0; i < parent.childCount; i++)
             {
-                Object.DestroyImmediate(col);
+                Transform found = FindDeepChild(parent.GetChild(i), targetName);
+                if (found != null) return found;
             }
-
-            if (material != null && part.TryGetComponent(out MeshRenderer renderer))
-            {
-                renderer.sharedMaterial = material;
-            }
-
-            return part.transform;
+            return null;
         }
 
         static NetworkPrefabsList EnsureNetworkPrefabRegistered(GameObject coopPlayerPrefab)

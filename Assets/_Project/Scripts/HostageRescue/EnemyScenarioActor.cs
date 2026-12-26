@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Unity.Profiling;
 
@@ -22,6 +23,9 @@ namespace CQB.Rescue
         public EnemyBlackboard State => state;
         public EnemyAction CurrentAction => active ?? EnemyAction.Idle;
         public bool AutonomousEnabled => autonomousEnabled;
+        public bool NetworkProxyMode { get; private set; }
+        public Vector3 CurrentAimPoint => state.Target.LastPosition;
+        public event Action ShotFired;
         EnemyNavigation navigation;
         EnemyAnimation poses;
         EnemyPerception perception;
@@ -65,12 +69,89 @@ namespace CQB.Rescue
             if (health) health.Depleted += Deactivate;
             if (health && !health.IsAlive) state.Deactivate();
             state.SchedulePatrol(Time.time + patrolWaitSeconds);
+            if (NetworkProxyMode)
+            {
+                CancelInvoke();
+                return;
+            }
             if (state.Inactive)
             {
                 Tick();
                 return;
             }
             InvokeRepeating(nameof(Tick), 0, tickInterval);
+        }
+
+        public void SetNetworkProxyMode(bool enabled)
+        {
+            if (NetworkProxyMode == enabled) return;
+            NetworkProxyMode = enabled;
+            if (enabled)
+            {
+                CancelInvoke();
+                if (combat) combat.Cancel();
+                if (navigation) navigation.Cancel();
+                var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (agent) agent.enabled = false;
+                active = null;
+            }
+            else
+            {
+                var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (agent) agent.enabled = true;
+                if (isActiveAndEnabled && !state.Inactive)
+                {
+                    InvokeRepeating(nameof(Tick), 0, tickInterval);
+                }
+            }
+        }
+
+        public void ApplyNetworkVisualState(EnemyAction action, float speed, Vector3 aimPoint, bool hasAim)
+        {
+            if (!poses) poses = GetComponent<EnemyAnimation>();
+            if (!poses) return;
+
+            if (active != action)
+            {
+                if (active == EnemyAction.Engage) poses.StopShot();
+                poses.StopFacing();
+                active = action;
+            }
+
+            switch (action)
+            {
+                case EnemyAction.Engage:
+                    poses.Show("Aim");
+                    if (hasAim) poses.Face(aimPoint);
+                    break;
+                case EnemyAction.Observe:
+                    poses.Show("Idle");
+                    if (hasAim) poses.Face(aimPoint);
+                    break;
+                case EnemyAction.React:
+                    poses.Show("React");
+                    break;
+                case EnemyAction.Protect:
+                    poses.Show("Crouch");
+                    break;
+                case EnemyAction.Move:
+                case EnemyAction.Patrol:
+                case EnemyAction.Investigate:
+                    poses.ShowLocomotion(speed, tickInterval);
+                    break;
+                case EnemyAction.Inactive:
+                    poses.Show(health && !health.IsAlive ? "Defeated" : "Inactive");
+                    break;
+                default:
+                    poses.Show("Idle");
+                    break;
+            }
+        }
+
+        public void PlayNetworkShot()
+        {
+            if (!poses) poses = GetComponent<EnemyAnimation>();
+            if (poses) poses.PlayShot();
         }
         void OnDisable()
         {
@@ -144,7 +225,7 @@ namespace CQB.Rescue
                 case EnemyAction.Engage:
                     poses.Show("Aim");
                     poses.Face(state.Target.LastPosition);
-                    if (combat.Tick(state.Target, now)) poses.PlayShot();
+                    if (combat.Tick(state.Target, now)) { poses.PlayShot(); ShotFired?.Invoke(); }
                     break;
                 case EnemyAction.Move:
                 case EnemyAction.Patrol:

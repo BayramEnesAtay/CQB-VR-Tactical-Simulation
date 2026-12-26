@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using CQB.Rescue;
+using CQB.Rescue.Coop;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Animations.Rigging;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace CQB.Editor.Tests
+{
+    public static class ValidateCoopMultiplayer
+    {
+        const string ConfigPath = RescueMultiplayerSetup.ConfigAssetPath;
+        const string CoopPlayerPath = RescueMultiplayerSetup.CoopPlayerPrefabPath;
+        const string WorldSyncPath = RescueMultiplayerSetup.WorldSyncPrefabPath;
+        const string DefaultPrefabsPath = "Assets/DefaultNetworkPrefabs.asset";
+        const string RescueScenePath = RescueMultiplayerSetup.RescueScenePath;
+
+        [MenuItem("Tools/CQB VR/Test/Validate Co-op Multiplayer")]
+        public static void Run()
+        {
+            RunBatch();
+        }
+
+        public static void RunBatch()
+        {
+            int checks = 0;
+
+            checks += ValidateConfigAndNetworkBudget();
+            checks += ValidateCoopPlayerAvatarPrefab();
+            checks += ValidateWorldSyncPrefabAndScene();
+            checks += ValidateMultiTargetProvider();
+            checks += ValidateTeamScoringAndAllDownFailure();
+            checks += ValidateHostageAndProxyHooks();
+
+            Debug.Log($"COOP MULTIPLAYER VALIDATION PASS ({checks} checks)");
+        }
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition)
+            {
+                throw new InvalidOperationException($"[ValidateCoopMultiplayer] FAIL: {message}");
+            }
+        }
+
+        static int ValidateConfigAndNetworkBudget()
+        {
+            int count = 0;
+            var config = AssetDatabase.LoadAssetAtPath<RescueMultiplayerConfig>(ConfigPath);
+            Require(config != null, $"Missing config asset at {ConfigPath}"); count++;
+            Require(config.maxPlayers == 4, $"Expected maxPlayers == 4, got {config.maxPlayers}"); count++;
+            Require(config.spawnOffsets != null && config.spawnOffsets.Length >= 4, "Expected at least 4 spawn offsets"); count++;
+
+            var seen = new HashSet<Vector3>();
+            for (int i = 0; i < 4; i++)
+            {
+                Require(seen.Add(config.spawnOffsets[i]), $"Duplicate spawnOffset at slot {i}: {config.spawnOffsets[i]}");
+            }
+            count++;
+
+            var prefabsList = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(DefaultPrefabsPath);
+            var coopPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CoopPlayerPath);
+            var worldSyncPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WorldSyncPath);
+            Require(prefabsList != null, $"Missing {DefaultPrefabsPath}"); count++;
+            Require(coopPrefab != null && prefabsList.Contains(coopPrefab), "CoopPlayer.prefab not registered in DefaultNetworkPrefabs.asset"); count++;
+            Require(worldSyncPrefab != null && prefabsList.Contains(worldSyncPrefab), "RescueWorldSync.prefab not registered in DefaultNetworkPrefabs.asset"); count++;
+
+            // 4 players (CoopPlayer) + 1 RescueWorldSync = 5 NetworkObjects <= 25 budget.
+            int totalNetObjects = config.maxPlayers + 1;
+            Require(totalNetObjects <= 25, $"NetworkObject budget exceeded: {totalNetObjects} > 25"); count++;
+            return count;
+        }
+
+        static int ValidateCoopPlayerAvatarPrefab()
+        {
+            int count = 0;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CoopPlayerPath);
+            Require(prefab != null, $"Missing {CoopPlayerPath}"); count++;
+
+            var netObj = prefab.GetComponent<NetworkObject>();
+            var coop = prefab.GetComponent<RescueCoopPlayer>();
+            Require(netObj != null && coop != null, "CoopPlayer missing NetworkObject or RescueCoopPlayer"); count++;
+
+            // No primitive MeshRenderers (fixes floating textured sphere/cube bug).
+            var meshRenderers = prefab.GetComponentsInChildren<MeshRenderer>(true);
+            Require(meshRenderers.Length == 0, $"CoopPlayer.prefab still contains {meshRenderers.Length} MeshRenderer(s) (expected 0)"); count++;
+
+            Require(coop.avatarRoot != null, "CoopPlayer.avatarRoot is null"); count++;
+            Require(coop.avatarDriver != null, "CoopPlayer.avatarDriver is null"); count++;
+            Require(coop.headVisual != null && coop.leftHandVisual != null && coop.rightHandVisual != null,
+                "CoopPlayer target transforms are not wired"); count++;
+
+            var smrs = coop.avatarRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            bool hasBody = false;
+            bool hasHead = false;
+            for (int i = 0; i < smrs.Length; i++)
+            {
+                var smr = smrs[i];
+                Require(smr.gameObject.activeSelf, $"SkinnedMeshRenderer '{smr.name}' must be active");
+                if (smr.name == "Soldier_body") hasBody = smr.sharedMaterial != null;
+                if (smr.name == "Soldier_head") hasHead = smr.sharedMaterials != null && smr.sharedMaterials.Length >= 2;
+            }
+            Require(hasBody && hasHead, "CoopPlayer missing active Soldier_body or multi-material Soldier_head"); count++;
+
+            var driver = coop.avatarDriver;
+            Require(driver.animator != null && driver.animator.runtimeAnimatorController != null,
+                "RemoteCoopAvatarDriver missing Animator or controller"); count++;
+            Require(driver.headBone != null && driver.headBone.localScale == Vector3.one,
+                "RemoteCoopAvatarDriver.headBone missing or scaled to zero"); count++;
+            Require(driver.leftArm != null && driver.rightArm != null,
+                "RemoteCoopAvatarDriver missing left/right TwoBoneIKConstraint"); count++;
+            Require(driver.leftArm.data.target != null && driver.leftArm.data.hint != null &&
+                    driver.rightArm.data.target != null && driver.rightArm.data.hint != null,
+                "TwoBoneIKConstraint target/hint missing on CoopPlayer"); count++;
+
+            var rigBuilder = coop.avatarRoot.GetComponent<RigBuilder>();
+            Require(rigBuilder != null && rigBuilder.layers.Count == 1 && rigBuilder.layers[0].rig != null,
+                "CoopPlayer AvatarVisual missing RigBuilder or active RigLayer"); count++;
+
+            return count;
+        }
+
+        static int ValidateWorldSyncPrefabAndScene()
+        {
+            int count = 0;
+            var worldSyncPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WorldSyncPath);
+            Require(worldSyncPrefab != null, $"Missing {WorldSyncPath}"); count++;
+            Require(worldSyncPrefab.GetComponent<NetworkObject>() != null, "RescueWorldSync missing NetworkObject"); count++;
+            Require(worldSyncPrefab.GetComponent<RescueWorldSync>() != null, "RescueWorldSync missing RescueWorldSync component"); count++;
+            Require(worldSyncPrefab.GetComponent<RescueCombatSync>() != null, "RescueWorldSync missing RescueCombatSync component"); count++;
+            Require(worldSyncPrefab.GetComponent<RescueNpcSync>() != null, "RescueWorldSync missing RescueNpcSync component"); count++;
+
+            Scene scene = EditorSceneManager.OpenScene(RescueScenePath, OpenSceneMode.Single);
+            Require(scene.IsValid(), $"Failed to open {RescueScenePath}"); count++;
+
+            var netMgr = Object.FindFirstObjectByType<NetworkManager>();
+            Require(netMgr != null, "RescueEquipment.unity missing NetworkManager"); count++;
+            Require(netMgr.NetworkConfig.TickRate == 30, $"Expected TickRate == 30, got {netMgr.NetworkConfig.TickRate}"); count++;
+            Require(netMgr.NetworkConfig.EnableSceneManagement, "NetworkManager.EnableSceneManagement must be true"); count++;
+            Require(netMgr.NetworkConfig.PlayerPrefab == AssetDatabase.LoadAssetAtPath<GameObject>(CoopPlayerPath),
+                "NetworkManager.PlayerPrefab mismatch"); count++;
+
+            var session = Object.FindFirstObjectByType<RescueSessionManager>();
+            Require(session != null && session.worldSyncPrefab == worldSyncPrefab,
+                "RescueSessionManager missing or worldSyncPrefab mismatch"); count++;
+
+            var lobby = Object.FindFirstObjectByType<RescueCoopLobbyPanel>();
+            Require(lobby != null && lobby.keyButtons != null && lobby.keyButtons.Length == 36,
+                "RescueCoopLobbyPanel missing or keypad incomplete"); count++;
+            return count;
+        }
+
+        static int ValidateMultiTargetProvider()
+        {
+            int count = 0;
+            Scene temp = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var providerGo = new GameObject("Provider");
+            var provider = providerGo.AddComponent<SceneTargetProvider>();
+
+            var players = new GameObject[4];
+            var aims = new Transform[4];
+            var healths = new Health[4];
+            for (int i = 0; i < 4; i++)
+            {
+                players[i] = new GameObject($"Player_{i}");
+                healths[i] = players[i].AddComponent<Health>();
+                var aim = new GameObject("AimPoint").transform;
+                aim.SetParent(players[i].transform, false);
+                aim.localPosition = Vector3.up * 1.3f;
+                aims[i] = aim;
+                if (i == 0) provider.Configure(players[i].transform, aim);
+                else provider.RegisterExtraTarget(players[i].transform, aim);
+            }
+
+            // TryGetTarget must stay unchanged (slot 0 primary).
+            Require(provider.TryGetTarget(temp, out var singleRoot, out _) && singleRoot == players[0].transform,
+                "TryGetTarget did not return primary target"); count++;
+
+            var buf = new List<TargetCandidate>(4);
+            int total = provider.GetActiveTargets(temp, buf);
+            Require(total == 4, $"Expected 4 active targets, got {total}"); count++;
+
+            // Kill slot 2 -> only 3 alive targets returned.
+            healths[2].ApplyDamage(new DamageInfo(new ShotEvent(1, temp, null, Vector3.zero), players[2].transform, aims[2].position, InjuryZone.Head));
+            total = provider.GetActiveTargets(temp, buf);
+            Require(total == 3, $"Expected 3 active targets after killing slot 2, got {total}"); count++;
+
+            provider.UnregisterExtraTarget(players[1].transform);
+            total = provider.GetActiveTargets(temp, buf);
+            Require(total == 2, $"Expected 2 active targets after unregistering slot 1, got {total}"); count++;
+            return count;
+        }
+
+        static int ValidateTeamScoringAndAllDownFailure()
+        {
+            int count = 0;
+            var rules = new MissionScoreRules();
+
+            var closeMethod = typeof(MissionReport).GetMethod(
+                "Close",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                null,
+                new[] { typeof(MissionState), typeof(float), typeof(MissionScoreRules), typeof(int), typeof(int) },
+                null);
+            Require(closeMethod != null, "Could not locate internal MissionReport.Close(5 args)");
+
+            // 1-player success unchanged.
+            var singleReport = new MissionReport();
+            closeMethod.Invoke(singleReport, new object[] { MissionState.Success, 42f, rules, 0, 1 });
+            Require(singleReport.Score == 1000, $"Expected single-player score 1000, got {singleReport.Score}"); count++;
+
+            // 4-player success, 0 downed.
+            var fullTeamReport = new MissionReport();
+            closeMethod.Invoke(fullTeamReport, new object[] { MissionState.Success, 42f, rules, 0, 4 });
+            Require(fullTeamReport.Score == 1000, $"Expected 4-player perfect score 1000, got {fullTeamReport.Score}"); count++;
+
+            // 4-player success, 1 downed -> 600 + 300 - 150 = 750.
+            var oneDownReport = new MissionReport();
+            closeMethod.Invoke(oneDownReport, new object[] { MissionState.Success, 42f, rules, 1, 4 });
+            Require(oneDownReport.Score == 750, $"Expected 4-player 1-down score 750, got {oneDownReport.Score}"); count++;
+
+            // 4-player success, 2 downed -> 600 + 300 - 300 = 600.
+            var twoDownReport = new MissionReport();
+            closeMethod.Invoke(twoDownReport, new object[] { MissionState.Success, 42f, rules, 2, 4 });
+            Require(twoDownReport.Score == 600, $"Expected 4-player 2-down score 600, got {twoDownReport.Score}"); count++;
+
+            // Network summary override preservation.
+            var clientReport = new MissionReport();
+            clientReport.ApplyNetworkSummary(MissionState.Success, 55f, 750, 10, 8, 2, 0, 1, 4);
+            Require(clientReport.HasNetworkSummary && clientReport.Score == 750 &&
+                    clientReport.DownedPlayers == 1 && clientReport.ActivePlayerCount == 4,
+                "MissionReport.ApplyNetworkSummary failed to preserve values"); count++;
+
+            // Verify MissionController all-players-down failure semantics in an empty scene.
+            Scene temp = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var mcGo = new GameObject("Mission");
+            var labelGo = new GameObject("Label");
+            var label = labelGo.AddComponent<TextMesh>();
+            var btnGo = new GameObject("StartBtn");
+            var btn = btnGo.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable>();
+
+            var hostageGo = new GameObject("Hostage");
+            var hostage = hostageGo.AddComponent<HostageDecision>();
+            hostageGo.AddComponent<Health>();
+
+            var zoneGo = new GameObject("Zone");
+            zoneGo.AddComponent<BoxCollider>();
+            var zone = zoneGo.AddComponent<RescueZone>();
+            zone.hostage = hostage;
+
+            var team = new Health[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var pGo = new GameObject($"TeamPlayer_{i}");
+                team[i] = pGo.AddComponent<Health>();
+            }
+
+            var mc = mcGo.AddComponent<MissionController>();
+            mc.player = team[0];
+            mc.zone = zone;
+            mc.startButton = btn;
+            mc.label = label;
+            mc.RegisterTeamPlayer(team[1]);
+            mc.RegisterTeamPlayer(team[2]);
+            mc.RegisterTeamPlayer(team[3]);
+            typeof(MissionController)
+                .GetMethod("OnEnable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.Invoke(mc, null);
+
+            Require(mc.IsTeamPlayer(team[3].transform), "MissionController.IsTeamPlayer failed for teammate"); count++;
+            Require(mc.BeginAuthoritative(), "MissionController.BeginAuthoritative failed"); count++;
+
+            var lateUpdate = typeof(MissionController).GetMethod("LateUpdate",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Require(lateUpdate != null, "Could not locate MissionController.LateUpdate");
+
+            // Kill 3 of 4 players -> must stay Running.
+            for (int i = 0; i < 3; i++)
+            {
+                team[i].ApplyDamage(new DamageInfo(new ShotEvent((ulong)(i + 1), temp, null, Vector3.zero), team[i].transform, Vector3.up, InjuryZone.Head));
+                lateUpdate.Invoke(mc, null);
+                Require(mc.State == MissionState.Running, $"Mission ended early after {i + 1}/4 players died");
+            }
+            count++;
+
+            // Kill 4th player -> PlayerLost, Score == 0, team label.
+            team[3].ApplyDamage(new DamageInfo(new ShotEvent(4, temp, null, Vector3.zero), team[3].transform, Vector3.up, InjuryZone.Head));
+            lateUpdate.Invoke(mc, null);
+            Require(mc.State == MissionState.PlayerLost, $"Expected PlayerLost when all 4 dead, got {mc.State}"); count++;
+            Require(mc.Report.Score == 0, $"Expected Score 0 on PlayerLost, got {mc.Report.Score}"); count++;
+            Require(mc.Report.DownedPlayers == 4 && mc.Report.ActivePlayerCount == 4,
+                $"Expected 4/4 downed in report, got {mc.Report.DownedPlayers}/{mc.Report.ActivePlayerCount}"); count++;
+            Require(label.text == "TÜM TAKIM KAYBEDİLDİ", $"Unexpected team lost label: {label.text}"); count++;
+
+            return count;
+        }
+
+        static int ValidateHostageAndProxyHooks()
+        {
+            int count = 0;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var hostageGo = new GameObject("Hostage");
+            var hostage = hostageGo.AddComponent<HostageDecision>();
+            hostageGo.AddComponent<Health>();
+
+            bool intercepted = false;
+            HostageDecision.CommandInterceptor = _ => { intercepted = true; return true; };
+            try
+            {
+                hostage.ToggleFollow();
+                Require(intercepted && hostage.State == HostageState.Waiting,
+                    "HostageDecision.CommandInterceptor did not intercept ToggleFollow"); count++;
+            }
+            finally
+            {
+                HostageDecision.CommandInterceptor = null;
+            }
+
+            hostage.ApplyNetworkState(HostageState.Following);
+            Require(hostage.State == HostageState.Following, "HostageDecision.ApplyNetworkState failed"); count++;
+            hostage.ApplyNetworkState(HostageState.Waiting);
+            Require(hostage.State == HostageState.Waiting, "HostageDecision release failed"); count++;
+
+            return count;
+        }
+    }
+}

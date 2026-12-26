@@ -26,7 +26,7 @@ namespace CQB.Rescue.Coop
         private const byte DeceasedBitHostage = 1 << 0;
         private const byte DeceasedBitPrimary = 1 << 1;
         private const byte DeceasedBitOptional = 1 << 2;
-        private const byte DeceasedBitLocalPlayer = 1 << 3;
+        private const byte DeceasedBitPlayerBase = 1 << 3;
 
         public static RescueCombatSync Instance { get; private set; }
 
@@ -57,6 +57,8 @@ namespace CQB.Rescue.Coop
         private readonly ulong[] slotClientIds = new ulong[MaxPlayerSlots];
         private readonly bool[] slotOccupied = new bool[MaxPlayerSlots];
         private readonly float[] lastShotTimes = new float[MaxPlayerSlots];
+        private readonly Health[] playerSlotHealths = new Health[MaxPlayerSlots];
+        private readonly Action[] playerSlotDepletedHandlers = new Action[MaxPlayerSlots];
 
         private NetworkSceneManager subscribedSceneManager;
         private Func<Scene, bool> deferDamageDelegate;
@@ -68,8 +70,39 @@ namespace CQB.Rescue.Coop
                 Instance = this;
             }
 
+            for (int i = 0; i < MaxPlayerSlots; i++)
+            {
+                int slot = i;
+                playerSlotDepletedHandlers[i] = () => OnPlayerSlotDepleted(slot);
+            }
+
             deferDamageDelegate = IsActiveRescueScene;
             InitializeAudioPool();
+        }
+
+        public void RegisterRemotePlayerHealth(int slot, Health health)
+        {
+            if (slot < 0 || slot >= MaxPlayerSlots || health == null) return;
+            if (playerSlotHealths[slot] == health) return;
+            UnregisterRemotePlayerHealth(slot);
+
+            playerSlotHealths[slot] = health;
+            if (IsSpawned && IsServer)
+            {
+                health.Depleted -= playerSlotDepletedHandlers[slot];
+                health.Depleted += playerSlotDepletedHandlers[slot];
+            }
+        }
+
+        public void UnregisterRemotePlayerHealth(int slot)
+        {
+            if (slot < 0 || slot >= MaxPlayerSlots) return;
+            Health existing = playerSlotHealths[slot];
+            playerSlotHealths[slot] = null;
+            if (existing != null)
+            {
+                existing.Depleted -= playerSlotDepletedHandlers[slot];
+            }
         }
 
         public override void OnNetworkSpawn()
@@ -227,6 +260,14 @@ namespace CQB.Rescue.Coop
             if (primaryHealth != null) primaryHealth.Depleted += OnPrimaryEnemyDepleted;
             if (optionalHealth != null) optionalHealth.Depleted += OnOptionalEnemyDepleted;
             if (localPlayerHealth != null) localPlayerHealth.Depleted += OnLocalPlayerDepleted;
+            for (int i = 0; i < MaxPlayerSlots; i++)
+            {
+                if (playerSlotHealths[i] != null && playerSlotHealths[i] != localPlayerHealth)
+                {
+                    playerSlotHealths[i].Depleted -= playerSlotDepletedHandlers[i];
+                    playerSlotHealths[i].Depleted += playerSlotDepletedHandlers[i];
+                }
+            }
             serverHealthEventsHooked = true;
         }
 
@@ -238,6 +279,13 @@ namespace CQB.Rescue.Coop
             if (primaryHealth != null) primaryHealth.Depleted -= OnPrimaryEnemyDepleted;
             if (optionalHealth != null) optionalHealth.Depleted -= OnOptionalEnemyDepleted;
             if (localPlayerHealth != null) localPlayerHealth.Depleted -= OnLocalPlayerDepleted;
+            for (int i = 0; i < MaxPlayerSlots; i++)
+            {
+                if (playerSlotHealths[i] != null)
+                {
+                    playerSlotHealths[i].Depleted -= playerSlotDepletedHandlers[i];
+                }
+            }
             serverHealthEventsHooked = false;
         }
 
@@ -312,7 +360,17 @@ namespace CQB.Rescue.Coop
         {
             if (TryGetLocalPlayerSlot(out int slot))
             {
-                HandleServerHealthDepleted((byte)(TargetIdPlayerBase + slot), localPlayerHealth, DeceasedBitLocalPlayer);
+                HandleServerHealthDepleted((byte)(TargetIdPlayerBase + slot), localPlayerHealth, (byte)(DeceasedBitPlayerBase << slot));
+            }
+        }
+
+        private void OnPlayerSlotDepleted(int slot)
+        {
+            if (slot < 0 || slot >= MaxPlayerSlots) return;
+            Health health = playerSlotHealths[slot];
+            if (health != null)
+            {
+                HandleServerHealthDepleted((byte)(TargetIdPlayerBase + slot), health, (byte)(DeceasedBitPlayerBase << slot));
             }
         }
 
@@ -345,11 +403,14 @@ namespace CQB.Rescue.Coop
             Scene activeScene = SceneManager.GetActiveScene();
             if (!activeScene.IsValid() || !activeScene.isLoaded) return;
 
+            Health shooterHealth = ResolveShooterHealth(senderId);
+            if (shooterHealth != null && !shooterHealth.IsAlive) return;
+
             Vector3 dir = direction.normalized;
             float clampedRange = Mathf.Clamp(range, MinRange, MaxRange);
             float clampedSpeed = Mathf.Clamp(speed, MinSpeed, MaxSpeed);
 
-            Transform shooterOwner = ResolveShooterOwner(senderId);
+            Transform shooterOwner = shooterHealth != null ? shooterHealth.transform : ResolveShooterOwner(senderId);
             WeaponProjectileFlight.LaunchAuthoritative(activeScene, shooterOwner, origin, dir, clampedRange, clampedSpeed);
 
             if (IsHost && NetworkManager != null && senderId != NetworkManager.LocalClientId)
@@ -375,9 +436,17 @@ namespace CQB.Rescue.Coop
             SendHealthSnapshotIfInjured(TargetIdPrimaryEnemy, primaryHealth, senderId);
             SendHealthSnapshotIfInjured(TargetIdOptionalEnemy, optionalHealth, senderId);
 
-            if (localPlayerHealth != null && TryGetLocalPlayerSlot(out int slot))
+            if (localPlayerHealth != null && TryGetLocalPlayerSlot(out int localSlot))
             {
-                SendHealthSnapshotIfInjured((byte)(TargetIdPlayerBase + slot), localPlayerHealth, senderId);
+                SendHealthSnapshotIfInjured((byte)(TargetIdPlayerBase + localSlot), localPlayerHealth, senderId);
+            }
+
+            for (int i = 0; i < MaxPlayerSlots; i++)
+            {
+                if (playerSlotHealths[i] != null && playerSlotHealths[i] != localPlayerHealth)
+                {
+                    SendHealthSnapshotIfInjured((byte)(TargetIdPlayerBase + i), playerSlotHealths[i], senderId);
+                }
             }
         }
 
@@ -492,20 +561,40 @@ namespace CQB.Rescue.Coop
             return true;
         }
 
-        private Transform ResolveShooterOwner(ulong senderId)
+        private Health ResolveShooterHealth(ulong senderId)
         {
             if (NetworkManager != null)
             {
                 if (senderId == NetworkManager.ServerClientId && localPlayerHealth != null)
                 {
-                    return localPlayerHealth.transform;
+                    return localPlayerHealth;
                 }
 
                 if (NetworkManager.ConnectedClients.TryGetValue(senderId, out NetworkClient client) &&
-                    client.PlayerObject != null)
+                    client.PlayerObject != null &&
+                    client.PlayerObject.TryGetComponent(out RescueCoopPlayer coop))
                 {
-                    return client.PlayerObject.transform;
+                    int slot = coop.SlotIndex.Value;
+                    if (slot >= 0 && slot < MaxPlayerSlots && playerSlotHealths[slot] != null)
+                    {
+                        return playerSlotHealths[slot];
+                    }
                 }
+            }
+
+            return null;
+        }
+
+        private Transform ResolveShooterOwner(ulong senderId)
+        {
+            Health health = ResolveShooterHealth(senderId);
+            if (health != null) return health.transform;
+
+            if (NetworkManager != null &&
+                NetworkManager.ConnectedClients.TryGetValue(senderId, out NetworkClient client) &&
+                client.PlayerObject != null)
+            {
+                return client.PlayerObject.transform;
             }
 
             return null;
@@ -537,12 +626,23 @@ namespace CQB.Rescue.Coop
                 return true;
             }
 
-            if (localPlayerHealth != null && target == localPlayerHealth.transform &&
-                TryGetLocalPlayerSlot(out int slot))
+            for (int slot = 0; slot < MaxPlayerSlots; slot++)
             {
-                targetId = (byte)(TargetIdPlayerBase + slot);
+                if (playerSlotHealths[slot] != null && target == playerSlotHealths[slot].transform)
+                {
+                    targetId = (byte)(TargetIdPlayerBase + slot);
+                    health = playerSlotHealths[slot];
+                    deceasedBit = (byte)(DeceasedBitPlayerBase << slot);
+                    return true;
+                }
+            }
+
+            if (localPlayerHealth != null && target == localPlayerHealth.transform &&
+                TryGetLocalPlayerSlot(out int localSlot))
+            {
+                targetId = (byte)(TargetIdPlayerBase + localSlot);
                 health = localPlayerHealth;
-                deceasedBit = DeceasedBitLocalPlayer;
+                deceasedBit = (byte)(DeceasedBitPlayerBase << localSlot);
                 return true;
             }
 
@@ -565,11 +665,16 @@ namespace CQB.Rescue.Coop
                     return optionalHealth;
                 default:
                     int slot = targetId - TargetIdPlayerBase;
-                    if (slot >= 0 && slot < MaxPlayerSlots && TryGetLocalPlayerSlot(out int localSlot))
+                    if (slot >= 0 && slot < MaxPlayerSlots)
                     {
-                        if (slot == localSlot)
+                        if (TryGetLocalPlayerSlot(out int localSlot) && slot == localSlot)
                         {
                             return localPlayerHealth;
+                        }
+
+                        if (playerSlotHealths[slot] != null)
+                        {
+                            return playerSlotHealths[slot];
                         }
 
                         isOtherPlayerSlot = true;

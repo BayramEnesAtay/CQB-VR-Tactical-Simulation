@@ -9,6 +9,14 @@ namespace CQB.Rescue
 {
     public sealed class HostageDecision : MonoBehaviour
     {
+        public static Func<HostageDecision, bool> CommandInterceptor;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            CommandInterceptor = null;
+        }
+
         public HostagePerception perception;
 
         private HostageState state = HostageState.Waiting;
@@ -45,10 +53,23 @@ namespace CQB.Rescue
 
         public void ToggleFollow()
         {
+            if (CommandInterceptor != null && CommandInterceptor(this))
+                return;
+
+            ToggleFollowAuthoritative();
+        }
+
+        public void ToggleFollowAuthoritative()
+        {
             if (state == HostageState.Rescued || state == HostageState.Incapacitated)
                 return;
 
             SetState(state == HostageState.Following ? HostageState.Waiting : HostageState.Following);
+        }
+
+        public void ApplyNetworkState(HostageState nextState)
+        {
+            SetState(nextState);
         }
 
         public bool TryRescue()

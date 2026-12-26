@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -19,6 +20,8 @@ namespace CQB.Rescue
         [SerializeField, Min(0)] float memorySeconds = 4f;
         [SerializeField] LayerMask visibilityMask = Physics.DefaultRaycastLayers;
         readonly RaycastHit[] sightHits = new RaycastHit[16];
+        readonly List<TargetCandidate> targetBuffer = new(4);
+        const float TargetStickinessMeters = 0.75f;
         float nextVisionAt;
 
         public event Action Heard;
@@ -69,20 +72,64 @@ namespace CQB.Rescue
 #if UNITY_EDITOR
             using var measurement = NpcEditorTiming.Sample(NpcEditorTiming.Scope.Vision);
 #endif
-            if (state.Inactive || !isActiveAndEnabled || !targetProvider ||
-                !targetProvider.TryGetTarget(gameObject.scene, out var target, out var position))
+            if (state.Inactive || !isActiveAndEnabled || !targetProvider)
             {
                 state.ForgetTarget();
                 return;
             }
 
-            if (state.Target.Target != target) state.ForgetTarget();
-            if (IsVisible(target, position))
+            int count = targetProvider.GetActiveTargets(gameObject.scene, targetBuffer);
+            if (count == 0)
             {
-                bool damageable = target.TryGetComponent<Health>(out var health) && health.isActiveAndEnabled && health.IsAlive;
-                state.Observe(target, position, now, Mathf.Max(memorySeconds, visionInterval), damageable);
+                state.ForgetTarget();
+                return;
             }
-            else state.LoseSight(now);
+
+            Transform currentTarget = state.Target.Target;
+            Transform bestTarget = null;
+            Vector3 bestPosition = default;
+            float bestScore = float.PositiveInfinity;
+            Vector3 origin = transform.position + Vector3.up * eyeHeight;
+
+            for (int i = 0; i < count; i++)
+            {
+                TargetCandidate candidate = targetBuffer[i];
+                if (!IsVisible(candidate.Root, candidate.Position)) continue;
+
+                float dist = Vector3.Distance(origin, candidate.Position);
+                if (candidate.Root == currentTarget) dist -= TargetStickinessMeters;
+                if (dist < bestScore)
+                {
+                    bestScore = dist;
+                    bestTarget = candidate.Root;
+                    bestPosition = candidate.Position;
+                }
+            }
+
+            if (bestTarget != null)
+            {
+                if (currentTarget != bestTarget) state.ForgetTarget();
+                bool damageable = bestTarget.TryGetComponent<Health>(out var health) && health.isActiveAndEnabled && health.IsAlive;
+                state.Observe(bestTarget, bestPosition, now, Mathf.Max(memorySeconds, visionInterval), damageable);
+            }
+            else
+            {
+                bool currentStillValid = false;
+                if (currentTarget != null)
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (targetBuffer[i].Root == currentTarget)
+                        {
+                            currentStillValid = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (currentTarget != null && !currentStillValid) state.ForgetTarget();
+                else state.LoseSight(now);
+            }
         }
 
         bool IsVisible(Transform target, Vector3 position)

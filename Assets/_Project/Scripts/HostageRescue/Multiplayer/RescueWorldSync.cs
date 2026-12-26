@@ -42,6 +42,11 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        public NetworkVariable<int> ConnectedPlayerCount = new(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         public int DoorCount => doors.Count;
         public RescueDoor GetDoor(int index) => (index >= 0 && index < doors.Count) ? doors[index] : null;
 
@@ -122,6 +127,19 @@ namespace CQB.Rescue.Coop
             SharedSeed.OnValueChanged += OnSharedSeedChanged;
             SyncedMissionState.OnValueChanged -= OnMissionStateChanged;
             SyncedMissionState.OnValueChanged += OnMissionStateChanged;
+            DoorOpenMask.OnValueChanged -= OnDoorOpenMaskChanged;
+            DoorOpenMask.OnValueChanged += OnDoorOpenMaskChanged;
+            ConnectedPlayerCount.OnValueChanged -= OnConnectedPlayerCountChanged;
+            ConnectedPlayerCount.OnValueChanged += OnConnectedPlayerCountChanged;
+
+            if (IsServer && NetworkManager != null)
+            {
+                NetworkManager.OnClientConnectedCallback -= OnServerClientRosterChanged;
+                NetworkManager.OnClientConnectedCallback += OnServerClientRosterChanged;
+                NetworkManager.OnClientDisconnectCallback -= OnServerClientRosterChanged;
+                NetworkManager.OnClientDisconnectCallback += OnServerClientRosterChanged;
+                UpdateConnectedPlayerCount();
+            }
 
             HookNetworkSceneEvents();
             RefreshSceneBindings();
@@ -132,6 +150,13 @@ namespace CQB.Rescue.Coop
             StopLayoutPublishWait();
             SharedSeed.OnValueChanged -= OnSharedSeedChanged;
             SyncedMissionState.OnValueChanged -= OnMissionStateChanged;
+            DoorOpenMask.OnValueChanged -= OnDoorOpenMaskChanged;
+            ConnectedPlayerCount.OnValueChanged -= OnConnectedPlayerCountChanged;
+            if (NetworkManager != null)
+            {
+                NetworkManager.OnClientConnectedCallback -= OnServerClientRosterChanged;
+                NetworkManager.OnClientDisconnectCallback -= OnServerClientRosterChanged;
+            }
             UnhookNetworkSceneEvents();
             UnhookSceneBindings();
 
@@ -148,6 +173,13 @@ namespace CQB.Rescue.Coop
             StopLayoutPublishWait();
             SharedSeed.OnValueChanged -= OnSharedSeedChanged;
             SyncedMissionState.OnValueChanged -= OnMissionStateChanged;
+            DoorOpenMask.OnValueChanged -= OnDoorOpenMaskChanged;
+            ConnectedPlayerCount.OnValueChanged -= OnConnectedPlayerCountChanged;
+            if (NetworkManager != null)
+            {
+                NetworkManager.OnClientConnectedCallback -= OnServerClientRosterChanged;
+                NetworkManager.OnClientDisconnectCallback -= OnServerClientRosterChanged;
+            }
             UnhookNetworkSceneEvents();
             UnhookSceneBindings();
 
@@ -454,10 +486,44 @@ namespace CQB.Rescue.Coop
                 pendingReloadSeed = -1;
                 ScenarioLayout.RequestReload(null, 0);
                 Debug.LogWarning($"[RescueWorldSync] Network scene reload failed with status {status}.", this);
+                ReloadFailedClientRpc();
                 return false;
             }
 
             return true;
+        }
+
+        void OnServerClientRosterChanged(ulong _)
+        {
+            UpdateConnectedPlayerCount();
+        }
+
+        void UpdateConnectedPlayerCount()
+        {
+            if (!IsSpawned || !IsServer || NetworkManager == null) return;
+            ConnectedPlayerCount.Value = NetworkManager.ConnectedClientsIds.Count;
+        }
+
+        void OnConnectedPlayerCountChanged(int previousValue, int newValue)
+        {
+            if (!IsSpawned || IsServer) return;
+            RescueSessionManager.Instance?.NotifyStateChanged();
+        }
+
+        void OnDoorOpenMaskChanged(uint previousValue, uint newValue)
+        {
+            if (!IsSpawned || IsServer) return;
+            int count = Mathf.Min(doors.Count, MaxSyncedDoors);
+            for (int i = 0; i < count; i++)
+            {
+                RescueDoor door = doors[i];
+                if (door == null || door.IsSwinging) continue;
+                bool targetOpen = (newValue & (1u << i)) != 0u;
+                if (door.IsOpen != targetOpen)
+                {
+                    door.ApplyNetworkOpen(targetOpen, instant: false);
+                }
+            }
         }
 
         void OnHostDoorSwingStarted(byte doorIndex, bool opening)
@@ -494,7 +560,22 @@ namespace CQB.Rescue.Coop
         void OnHostMissionFinished(MissionState state)
         {
             if (!IsSpawned || !IsServer) return;
-            SyncedMissionDuration.Value = mission != null ? mission.Elapsed : 0f;
+            float finalDuration = mission != null ? mission.Elapsed : 0f;
+            if (mission != null)
+            {
+                MissionReport r = mission.Report;
+                BroadcastMissionReportClientRpc(
+                    (byte)state,
+                    finalDuration,
+                    r.Score,
+                    r.Shots,
+                    r.Hits,
+                    r.PlayerInjuries,
+                    r.HostageInjuries,
+                    r.DownedPlayers,
+                    r.ActivePlayerCount);
+            }
+            SyncedMissionDuration.Value = finalDuration;
             SyncedMissionState.Value = (byte)state;
         }
 
@@ -533,6 +614,7 @@ namespace CQB.Rescue.Coop
         public void RequestSetSeedServerRpc(int seed)
         {
             if (!IsServer || layout == null) return;
+            if (mission != null && mission.State == MissionState.Running) return;
             int clamped = Mathf.Clamp(seed, 0, ScenarioLayout.MaxSeed);
             layout.ApplySeed(clamped);
             SharedSeed.Value = layout.Current.Seed;
@@ -572,6 +654,43 @@ namespace CQB.Rescue.Coop
             if (activeScene.IsValid() && !string.IsNullOrEmpty(activeScene.path))
             {
                 ScenarioLayout.RequestReload(activeScene.path, nextSeed);
+            }
+        }
+
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        void BroadcastMissionReportClientRpc(
+            byte result,
+            float duration,
+            int score,
+            int shots,
+            int hits,
+            int playerInjuries,
+            int hostageInjuries,
+            int downedPlayers,
+            int activePlayerCount)
+        {
+            if (IsServer || mission == null) return;
+            mission.Report.ApplyNetworkSummary(
+                (MissionState)result,
+                duration,
+                score,
+                shots,
+                hits,
+                playerInjuries,
+                hostageInjuries,
+                downedPlayers,
+                activePlayerCount);
+        }
+
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        void ReloadFailedClientRpc()
+        {
+            if (IsServer) return;
+            ScenarioLayout.RequestReload(null, 0);
+            MissionReportPanel panel = FindFirstObjectByType<MissionReportPanel>();
+            if (panel != null)
+            {
+                panel.UnlockReloadButtons();
             }
         }
     }

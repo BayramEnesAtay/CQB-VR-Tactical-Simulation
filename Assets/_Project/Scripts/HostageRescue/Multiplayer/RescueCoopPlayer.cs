@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.SceneManagement;
 
 namespace CQB.Rescue.Coop
 {
@@ -10,11 +12,17 @@ namespace CQB.Rescue.Coop
     public sealed class RescueCoopPlayer : NetworkBehaviour
     {
         static readonly HashSet<int> UsedSlots = new();
+        static readonly List<RescueCoopPlayer> ActivePlayersList = new(4);
+
+        public static IReadOnlyList<RescueCoopPlayer> ActivePlayers => ActivePlayersList;
+        public static event Action RosterChanged;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             UsedSlots.Clear();
+            ActivePlayersList.Clear();
+            RosterChanged = null;
         }
 
         public NetworkVariable<int> SlotIndex = new(
@@ -52,6 +60,11 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Owner);
 
+        public NetworkVariable<float> GroundY = new(
+            0f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner);
+
         public NetworkVariable<int> ReadyPing = new(
             0,
             NetworkVariableReadPermission.Everyone,
@@ -60,6 +73,8 @@ namespace CQB.Rescue.Coop
         public Transform headVisual;
         public Transform leftHandVisual;
         public Transform rightHandVisual;
+        public GameObject avatarRoot;
+        public RemoteCoopAvatarDriver avatarDriver;
         public RescueMultiplayerConfig config;
 
         int serverAssignedSlot = -1;
@@ -71,6 +86,8 @@ namespace CQB.Rescue.Coop
         Vector3 appliedSpawnOffset;
         float nextPoseSendTime;
         bool hasSentInitialPose;
+        float lastSentGroundY;
+        NetworkSceneManager hookedSceneManager;
 
         Vector3 lastSentHeadPos;
         Quaternion lastSentHeadRot = Quaternion.identity;
@@ -78,6 +95,29 @@ namespace CQB.Rescue.Coop
         Quaternion lastSentLeftRot = Quaternion.identity;
         Vector3 lastSentRightPos;
         Quaternion lastSentRightRot = Quaternion.identity;
+
+        public Vector3 GetWorldHeadPosition()
+        {
+            if (IsOwner)
+            {
+                return localHeadTransform != null ? localHeadTransform.position : transform.position + Vector3.up * 1.6f;
+            }
+            return HeadPosition.Value;
+        }
+
+        public Vector3 GetWorldBodyPosition()
+        {
+            if (IsOwner)
+            {
+                Vector3 head = GetWorldHeadPosition();
+                float gy = localXrOrigin != null ? localXrOrigin.transform.position.y : GroundY.Value;
+                return new Vector3(head.x, gy, head.z);
+            }
+            Vector3 remoteHead = HeadPosition.Value;
+            return new Vector3(remoteHead.x, GroundY.Value, remoteHead.z);
+        }
+
+        public bool HasReceivedPose => IsOwner ? hasSentInitialPose : (HeadPosition.Value.sqrMagnitude > 0.0001f || GroundY.Value != 0f);
 
         public void IncrementReadyPing()
         {
@@ -89,6 +129,11 @@ namespace CQB.Rescue.Coop
         {
             base.OnNetworkSpawn();
 
+            if (!ActivePlayersList.Contains(this))
+            {
+                ActivePlayersList.Add(this);
+            }
+
             if (IsServer)
             {
                 int maxSlots = config != null ? Mathf.Clamp(config.maxPlayers, 2, 4) : 4;
@@ -98,13 +143,14 @@ namespace CQB.Rescue.Coop
                 SlotIndex.Value = slot;
             }
 
+            SlotIndex.OnValueChanged -= OnSlotIndexChanged;
+            SlotIndex.OnValueChanged += OnSlotIndexChanged;
+            HookNetworkSceneEvents();
+
             if (IsOwner)
             {
                 SetProxyVisible(false);
                 ResolveLocalRig();
-
-                SlotIndex.OnValueChanged -= OnSlotIndexChanged;
-                SlotIndex.OnValueChanged += OnSlotIndexChanged;
                 if (SlotIndex.Value >= 0)
                 {
                     ApplySpawnOffset(SlotIndex.Value);
@@ -119,11 +165,16 @@ namespace CQB.Rescue.Coop
                 SetProxyVisible(true);
                 SnapVisualsToReplicatedPose();
             }
+
+            RosterChanged?.Invoke();
         }
 
         public override void OnNetworkDespawn()
         {
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
+            UnhookNetworkSceneEvents();
+
+            ActivePlayersList.Remove(this);
 
             if (IsOwner)
             {
@@ -136,7 +187,19 @@ namespace CQB.Rescue.Coop
                 serverAssignedSlot = -1;
             }
 
+            RosterChanged?.Invoke();
             base.OnNetworkDespawn();
+        }
+
+        public override void OnDestroy()
+        {
+            SlotIndex.OnValueChanged -= OnSlotIndexChanged;
+            UnhookNetworkSceneEvents();
+            if (ActivePlayersList.Remove(this))
+            {
+                RosterChanged?.Invoke();
+            }
+            base.OnDestroy();
         }
 
         void LateUpdate()
@@ -172,6 +235,11 @@ namespace CQB.Rescue.Coop
                     Vector3.Lerp(rightHandVisual.position, RightHandPosition.Value, t),
                     Quaternion.Slerp(rightHandVisual.rotation, RightHandRotation.Value, t));
             }
+
+            if (avatarDriver != null)
+            {
+                avatarDriver.Tick(GroundY.Value, Time.deltaTime, HasValidRemotePose());
+            }
         }
 
         static int FindLowestFreeSlot(int maxSlots)
@@ -190,10 +258,59 @@ namespace CQB.Rescue.Coop
             return fallback;
         }
 
+        void HookNetworkSceneEvents()
+        {
+            UnhookNetworkSceneEvents();
+            if (NetworkManager == null || NetworkManager.SceneManager == null) return;
+            hookedSceneManager = NetworkManager.SceneManager;
+            hookedSceneManager.OnLoadEventCompleted -= OnNetworkLoadEventCompleted;
+            hookedSceneManager.OnLoadEventCompleted += OnNetworkLoadEventCompleted;
+        }
+
+        void UnhookNetworkSceneEvents()
+        {
+            if (hookedSceneManager == null) return;
+            hookedSceneManager.OnLoadEventCompleted -= OnNetworkLoadEventCompleted;
+            hookedSceneManager = null;
+        }
+
+        void OnNetworkLoadEventCompleted(
+            string sceneName,
+            LoadSceneMode loadSceneMode,
+            List<ulong> clientsCompleted,
+            List<ulong> clientsTimedOut)
+        {
+            if (!IsSpawned) return;
+
+            if (IsOwner)
+            {
+                appliedSpawnOffset = Vector3.zero;
+                ResolveLocalRig();
+                if (SlotIndex.Value >= 0)
+                {
+                    ApplySpawnOffset(SlotIndex.Value);
+                }
+                hasSentInitialPose = false;
+                nextPoseSendTime = 0f;
+                SendPoseIfNeeded(forceSend: true);
+            }
+            else
+            {
+                SetProxyVisible(true);
+                SnapVisualsToReplicatedPose();
+            }
+
+            RosterChanged?.Invoke();
+        }
+
         void OnSlotIndexChanged(int previousValue, int newValue)
         {
-            if (!IsSpawned || !IsOwner || newValue < 0) return;
-            ApplySpawnOffset(newValue);
+            if (!IsSpawned) return;
+            if (IsOwner && newValue >= 0)
+            {
+                ApplySpawnOffset(newValue);
+            }
+            RosterChanged?.Invoke();
         }
 
         void ResolveLocalRig()
@@ -367,11 +484,14 @@ namespace CQB.Rescue.Coop
             bool leftRotChanged = !hasSentInitialPose || Quaternion.Angle(leftRot, lastSentLeftRot) > angleEps;
             bool rightPosChanged = !hasSentInitialPose || (rightPos - lastSentRightPos).sqrMagnitude > posEpsSq;
             bool rightRotChanged = !hasSentInitialPose || Quaternion.Angle(rightRot, lastSentRightRot) > angleEps;
+            float groundY = localXrOrigin != null ? localXrOrigin.transform.position.y : headPos.y - 1.6f;
+            bool groundYChanged = !hasSentInitialPose || Mathf.Abs(groundY - lastSentGroundY) > posEps;
 
             if (!forceSend &&
                 !headPosChanged && !headRotChanged &&
                 !leftPosChanged && !leftRotChanged &&
-                !rightPosChanged && !rightRotChanged)
+                !rightPosChanged && !rightRotChanged &&
+                !groundYChanged)
             {
                 return;
             }
@@ -412,15 +532,39 @@ namespace CQB.Rescue.Coop
                 lastSentRightRot = rightRot;
             }
 
+            if (groundYChanged || forceSend)
+            {
+                GroundY.Value = groundY;
+                lastSentGroundY = groundY;
+            }
+
             hasSentInitialPose = true;
             nextPoseSendTime = now + (1f / sendRateHz);
         }
 
+        bool HasValidRemotePose()
+        {
+            Vector3 hp = HeadPosition.Value;
+            return float.IsFinite(hp.x) && float.IsFinite(hp.y) && float.IsFinite(hp.z) &&
+                   (hp.sqrMagnitude > 0.0001f || Mathf.Abs(GroundY.Value) > 0.0001f);
+        }
+
         void SetProxyVisible(bool visible)
         {
-            if (headVisual != null) headVisual.gameObject.SetActive(visible);
-            if (leftHandVisual != null) leftHandVisual.gameObject.SetActive(visible);
-            if (rightHandVisual != null) rightHandVisual.gameObject.SetActive(visible);
+            if (avatarRoot != null)
+            {
+                avatarRoot.SetActive(visible);
+                if (!visible && avatarDriver != null)
+                {
+                    avatarDriver.ResetPoseGuard();
+                }
+            }
+            else
+            {
+                if (headVisual != null) headVisual.gameObject.SetActive(visible);
+                if (leftHandVisual != null) leftHandVisual.gameObject.SetActive(visible);
+                if (rightHandVisual != null) rightHandVisual.gameObject.SetActive(visible);
+            }
         }
 
         void SnapVisualsToReplicatedPose()
@@ -438,6 +582,11 @@ namespace CQB.Rescue.Coop
             if (rightHandVisual != null)
             {
                 rightHandVisual.SetPositionAndRotation(RightHandPosition.Value, RightHandRotation.Value);
+            }
+
+            if (avatarDriver != null)
+            {
+                avatarDriver.SnapToTargets(GroundY.Value, HasValidRemotePose());
             }
         }
     }

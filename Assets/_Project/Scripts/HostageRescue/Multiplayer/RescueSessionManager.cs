@@ -46,7 +46,9 @@ namespace CQB.Rescue.Coop
                 ? networkManager.ConnectedClientsIds.Count
                 : (activeSession != null
                     ? activeSession.PlayerCount
-                    : (networkManager.IsConnectedClient ? 1 : 0)))
+                    : (RescueWorldSync.Instance != null && RescueWorldSync.Instance.IsSpawned && RescueWorldSync.Instance.ConnectedPlayerCount.Value > 0
+                        ? RescueWorldSync.Instance.ConnectedPlayerCount.Value
+                        : (networkManager.IsConnectedClient ? 1 : 0))))
             : 0;
 
         public string ActiveTransportName { get; private set; } = "None";
@@ -540,9 +542,13 @@ namespace CQB.Rescue.Coop
             {
                 if (!networkManager.IsListening)
                 {
+                    UnhookSessionCallbacks(activeSession);
+                    activeSession = null;
                     ActiveTransportName = "None";
-                    StatusText = "Tek Oyunculu";
                     SetJoinCode(string.Empty);
+                    LastError = "Ana makine bağlantısı kesildi.";
+                    StatusText = "Bağlantı koptu";
+                    ErrorOccurred?.Invoke(LastError);
                 }
             }
 
@@ -597,7 +603,7 @@ namespace CQB.Rescue.Coop
             NotifyStateChanged();
         }
 
-        void NotifyStateChanged()
+        internal void NotifyStateChanged()
         {
             StateChanged?.Invoke();
         }

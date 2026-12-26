@@ -173,7 +173,8 @@ public sealed class RescueDoor : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             if (_hits[i] is CharacterController ||
-                _hits[i].GetComponentInParent<CQB.Rescue.HostageDecision>() != null) return true;
+                _hits[i].GetComponentInParent<CQB.Rescue.HostageDecision>() != null ||
+                _hits[i].GetComponentInParent<CQB.Rescue.Coop.RemotePlayerProxy>() != null) return true;
         }
         return false;
     }
