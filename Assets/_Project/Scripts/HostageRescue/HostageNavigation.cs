@@ -15,6 +15,8 @@ namespace CQB.Rescue
         public HostageDecision decision;
         public NavMeshAgent agent;
         public Transform player;
+        internal RescueZone EvacuationZone { get; set; }
+        [SerializeField, Min(0f)] private float evacuationStoppingRange = 0.2f;
         public Animator animator;
         public HostagePoseController posture;
 
@@ -202,8 +204,17 @@ namespace CQB.Rescue
 
         private void EvaluateNavigation()
         {
-            Vector3 playerPos = player.position;
-            if (Vector3.ProjectOnPlane(playerPos - transform.position, Vector3.up).sqrMagnitude <= stoppingRange * stoppingRange)
+            // The escort's usual spacing can leave the hostage outside the trigger.
+            bool evacuating = EvacuationZone && !EvacuationZone.SuppressLocalRescue &&
+                EvacuationZone.ContainsPlayer(player.position);
+            Vector3 playerPos = evacuating ? EvacuationZone.Destination : player.position;
+            float range = evacuating ? evacuationStoppingRange : stoppingRange;
+            if (agent.stoppingDistance != range)
+            {
+                agent.stoppingDistance = range;
+                hasLastTargetPlayerPos = false;
+            }
+            if (Vector3.ProjectOnPlane(playerPos - transform.position, Vector3.up).sqrMagnitude <= range * range)
             {
                 StopAgent();
                 return;

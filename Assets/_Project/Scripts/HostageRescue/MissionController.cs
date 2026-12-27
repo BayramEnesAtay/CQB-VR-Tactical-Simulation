@@ -116,6 +116,7 @@ namespace CQB.Rescue
 
         void OnDisable()
         {
+            if (evacuationHint) Destroy(evacuationHint.gameObject);
             startButton.selectEntered.RemoveListener(OnStartSelected);
             player.Depleted -= QueueResult;
             for (int i = 0; i < teamPlayers.Count; i++)
@@ -235,8 +236,39 @@ namespace CQB.Rescue
             ApplyNetworkMissionState(MissionState.Abandoned, Elapsed);
         }
 
+        TextMesh evacuationHint;
+
+        void UpdateEvacuationHint()
+        {
+            bool waiting = State == MissionState.Running && player && player.IsAlive &&
+                zone && zone.hostage && zone.hostage.State != HostageState.Rescued &&
+                zone.ContainsPlayer(player.transform.position) && !TrainingMenu.Paused;
+            if (!waiting)
+            {
+                if (evacuationHint) evacuationHint.gameObject.SetActive(false);
+                return;
+            }
+
+            if (!evacuationHint)
+            {
+                var eye = player.GetComponentInChildren<Camera>();
+                if (!eye) return;
+                evacuationHint = new GameObject("Evacuation hint").AddComponent<TextMesh>();
+                evacuationHint.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                evacuationHint.GetComponent<MeshRenderer>().sharedMaterial = evacuationHint.font.material;
+                evacuationHint.transform.SetParent(eye.transform, false);
+                evacuationHint.transform.localPosition = new Vector3(0, -0.28f, 1f);
+                evacuationHint.anchor = TextAnchor.MiddleCenter;
+                evacuationHint.fontSize = 52;
+                evacuationHint.characterSize = 0.004f;
+                evacuationHint.text = "Rehine tahliye alan\u0131na ula\u015fmad\u0131.";
+            }
+            evacuationHint.gameObject.SetActive(true);
+        }
+
         void LateUpdate()
         {
+            UpdateEvacuationHint();
             if (Time.timeScale == 0f) return;
             if (SuppressLocalCompletion) return;
             if (!pending) return;

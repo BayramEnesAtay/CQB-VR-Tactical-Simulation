@@ -1,8 +1,14 @@
+using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.XR;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 public sealed class HeldWeaponTrigger : System.IDisposable
 {
+    // Ground casts include Default. A held gun can otherwise act as a moving floor under the headset.
+    private static readonly int HeldLayer = LayerMask.NameToLayer("HeldWeapon");
+    private readonly List<GameObject> heldColliders = new();
     private readonly XRGrabInteractable grab;
     private readonly CQB.Rescue.WeaponDamageSource source;
     private bool modified, positionSmooth, rotationSmooth;
@@ -36,12 +42,30 @@ public sealed class HeldWeaponTrigger : System.IDisposable
     {
         RestoreGrip();
         hand = null;
+        RestoreLayers();
         if (grab == null || grab.interactorsSelecting.Count == 0) return;
         string name = grab.interactorsSelecting[0].handedness.ToString();
         if (name == "Left") hand = XRNode.LeftHand;
         else if (name == "Right") hand = XRNode.RightHand;
+        if (grab.interactorsSelecting[0] is not XRSocketInteractor && HeldLayer >= 0)
+        {
+            foreach (var collider in grab.colliders)
+            {
+                if (!collider || collider.gameObject.layer != 0) continue;
+                heldColliders.Add(collider.gameObject);
+                collider.gameObject.layer = HeldLayer;
+            }
+        }
         ApplyGrip();
     }
+
+    private void RestoreLayers()
+    {
+        foreach (var item in heldColliders)
+            if (item && item.layer == HeldLayer) item.layer = 0;
+        heldColliders.Clear();
+    }
+
     private void OnInjured(CQB.Rescue.DamageInfo info) => ApplyGrip();
 
     private void ApplyGrip()
@@ -78,6 +102,7 @@ public sealed class HeldWeaponTrigger : System.IDisposable
     private void OnReleased(SelectExitEventArgs args) { activated = false; UpdateHand(); }
     public void Dispose()
     {
+        RestoreLayers();
         if (grab == null) return;
         grab.activated.RemoveListener(OnActivated); grab.deactivated.RemoveListener(OnDeactivated);
         RestoreGrip();

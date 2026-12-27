@@ -22,10 +22,11 @@ namespace CQB.Editor
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new InvalidOperationException("Unity Android Build Support is missing.");
 
-            string path = Path.GetFullPath("Logs/TrainingQuest2.apk");
+            string path = Path.GetFullPath("Logs/TrainingQuest2-MotionFix.apk");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var namedTarget = NamedBuildTarget.Android;
             string previousId = PlayerSettings.GetApplicationIdentifier(namedTarget);
+            bool previousInternetPermission = PlayerSettings.Android.forceInternetPermission;
             var androidGroup = BuildTargetGroup.Android;
             var quest = FeatureHelpers.GetFeatureWithIdForBuildTarget(androidGroup, "com.unity.openxr.feature.metaquest");
             if (quest == null || !quest.enabled) throw new InvalidOperationException("Meta Quest OpenXR support must be enabled.");
@@ -67,6 +68,7 @@ namespace CQB.Editor
             finally
             {
                 PlayerSettings.SetApplicationIdentifier(namedTarget, previousId);
+                PlayerSettings.Android.forceInternetPermission = previousInternetPermission;
                 if (androidXrSet != null)
                 {
                     androidXrSet.isEnabled = previousSet;
