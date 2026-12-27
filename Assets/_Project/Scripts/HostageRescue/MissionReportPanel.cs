@@ -29,6 +29,19 @@ namespace CQB.Rescue
 
         void Awake() => mission = GetComponent<MissionController>();
 
+        public void SetCovered(bool covered)
+        {
+            if (canvas) canvas.gameObject.SetActive(!covered);
+        }
+
+        public void RefreshSummary()
+        {
+            if (!canvas) return;
+            Destroy(canvas.gameObject);
+            canvas = null;
+            Show(mission.State);
+        }
+
         void OnEnable()
         {
             mission.Finished += Show;
@@ -90,26 +103,26 @@ namespace CQB.Rescue
             var background = root.gameObject.AddComponent<Image>();
             background.color = new Color32(13, 26, 37, 255);
             var accent = report.Result == MissionState.Success ? new Color32(99, 230, 186, 255) : new Color32(255, 159, 119, 255);
-            Caption(root, $"GÖREV RAPORU     /     SENARYO {report.Layout.Seed:000000}", 252, 26, new Color32(190, 206, 215, 255));
-            Caption(root, mission.label.text, 190, 45, accent);
             int seconds = Mathf.FloorToInt(report.Duration);
-            Caption(root, $"{report.Score} PUAN     /     {seconds / 60:00}:{seconds % 60:00}", 110, 40, Color.white);
-            string accuracy = report.Shots == 0 ? "Atış yapılmadı" : $"{report.Shots} atış     {report.Hits} isabet     %{report.Accuracy * 100f:0.#} isabet oranı";
-            Caption(root, accuracy, 30, 31, Color.white);
-            string injuryLine = (report.ActivePlayerCount > 1 || report.DownedPlayers > 0)
-                ? $"Takım yaralanmaları: {report.PlayerInjuries} (Düşen: {report.DownedPlayers}/{report.ActivePlayerCount})     Rehine: {report.HostageInjuries}"
-                : $"Oyuncu yaralanmaları: {report.PlayerInjuries}     Rehine yaralanmaları: {report.HostageInjuries}";
-            Caption(root, injuryLine, -36, 26, Color.white);
-            if (report.FriendlyFireHits > 0)
+            Caption(root, mission.label.text, 264, 35, accent);
+            Caption(root, $"Senaryo {report.Layout.Seed:000000}    /    {seconds / 60:00}:{seconds % 60:00}    /    {report.Hits}/{report.Shots} isabet   %{report.Accuracy * 100f:0.#}", 218, 23, Color.white);
+            var points = report.Points(mission.scoring);
+            void Row(string factor, int value, float y)
             {
-                Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -88, 26, accent);
-                int penalty = report.FriendlyFireHits * mission.scoring.friendlyFirePenalty;
-                Caption(root, $"Dost ateşi: {report.FriendlyFireHits} isabet (-{penalty} puan)", -134, 24, new Color32(255, 195, 105, 255));
+                Caption(root, factor, y, 26, Color.white).alignment = TextAnchor.MiddleLeft;
+                Caption(root, value.ToString("+0;-0;0"), y, 26, value < 0 ? new Color32(255, 178, 119, 255) : accent)
+                    .alignment = TextAnchor.MiddleRight;
             }
-            else
-            {
-                Caption(root, mission.zone.hostage.State == HostageState.Rescued ? "Rehine tahliye edildi" : "Tahliye tamamlanamadı", -103, 28, accent);
-            }
+            Row("Başarılı tahliye", points.Evacuation, 161);
+            Row($"Rehineyi yaralanmadan kurtarma  ·  {report.HostageInjuries} yara", points.Hostage, 117);
+            Row($"Takımı yara almadan çıkarma  ·  {report.PlayerInjuries} yara", points.Team, 73);
+            Row($"Düşen takım üyesi  ·  {report.DownedPlayers} kişi", points.Downed, 29);
+            Row($"Dost ateşi  ·  {report.FriendlyFireHits} isabet", points.Friendly, -15);
+            if (report.Result != MissionState.Success)
+                Caption(root, "Görev başarısız olduğu için puan verilmedi.", -65, 24, accent);
+            Caption(root, "TOPLAM", -127, 35, Color.white).alignment = TextAnchor.MiddleLeft;
+            Caption(root, $"{report.Score} PUAN", -127, 35, accent).alignment = TextAnchor.MiddleRight;
+            if (report.Result == MissionState.Abandoned) return;
             var control = Rect(root, "Restart", -210, -213, 396, 96);
             var image = control.gameObject.AddComponent<Image>();
             image.color = new Color32(128, 219, 241, 255);
@@ -137,7 +150,7 @@ namespace CQB.Rescue
 
         void Reload(bool different)
         {
-            if (!Visible || Restarting || mission.State <= MissionState.Running) return;
+            if (TrainingMenu.Paused || !Visible || Restarting || mission.State <= MissionState.Running) return;
             Restarting = true;
             RestartButton.interactable = NewScenarioButton.interactable = false;
             if (ReloadInterceptor != null && ReloadInterceptor(this, different)) return;

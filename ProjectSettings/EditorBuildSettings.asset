@@ -6,8 +6,8 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/_Project/Scenes/SampleScene.unity
-    guid: 55daccc09a3b69647bbab145b54a3ab3
+    path: Assets/_Project/Scenes/TrainingMenu.unity
+    guid: 55aa6b95f912eff47b07628def1ea317
   - enabled: 1
     path: Assets/_Project/Scenes/TirShootingRange_Scene.unity
     guid: f37526193766cdc4fb7c519daa92e633

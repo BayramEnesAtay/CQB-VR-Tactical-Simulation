@@ -455,6 +455,7 @@ namespace CQB.Rescue.Coop
 
         void Update()
         {
+            if (TrainingMenu.Paused) return;
             if (!IsSpawned) return;
 
             if (IsServer)
@@ -641,6 +642,7 @@ namespace CQB.Rescue.Coop
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestHostageToggleServerRpc(RpcParams rpcParams = default)
         {
+            if (TrainingMenu.Paused) return;
             if (!IsSpawned || !IsServer || hostageDecision == null) return;
             if (hostageDecision.State == HostageState.Rescued || hostageDecision.State == HostageState.Incapacitated) return;
 

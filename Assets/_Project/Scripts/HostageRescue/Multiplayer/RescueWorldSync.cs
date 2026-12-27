@@ -42,6 +42,10 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        // Shared menu phase and deadline on the server's unscaled clock.
+        public NetworkVariable<Vector2> MenuState = new(Vector2.zero,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         public NetworkVariable<int> ConnectedPlayerCount = new(
             0,
             NetworkVariableReadPermission.Everyone,
@@ -598,6 +602,7 @@ namespace CQB.Rescue.Coop
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestDoorToggleServerRpc(byte doorIndex)
         {
+            if (TrainingMenu.Paused) return;
             if (!IsServer) return;
             RescueDoor door = GetDoor(doorIndex);
             if (door == null) return;
@@ -607,6 +612,7 @@ namespace CQB.Rescue.Coop
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestBeginMissionServerRpc()
         {
+            if (TrainingMenu.Paused) return;
             if (!IsServer || mission == null) return;
             mission.BeginAuthoritative();
         }
@@ -614,6 +620,7 @@ namespace CQB.Rescue.Coop
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestSetSeedServerRpc(int seed)
         {
+            if (TrainingMenu.Paused) return;
             if (!IsServer || layout == null) return;
             if (mission != null && mission.State == MissionState.Running) return;
             int clamped = Mathf.Clamp(seed, 0, ScenarioLayout.MaxSeed);
@@ -625,6 +632,7 @@ namespace CQB.Rescue.Coop
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestReloadMissionServerRpc(bool different)
         {
+            if (TrainingMenu.Paused) return;
             if (!IsServer) return;
             ReloadSharedMission(different);
         }
@@ -683,6 +691,8 @@ namespace CQB.Rescue.Coop
                 downedPlayers,
                 activePlayerCount,
                 friendlyFireHits);
+            if (mission.State > MissionState.Running)
+                mission.GetComponent<MissionReportPanel>()?.RefreshSummary();
         }
 
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]

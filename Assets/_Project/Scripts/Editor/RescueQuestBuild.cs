@@ -22,7 +22,7 @@ namespace CQB.Editor
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new InvalidOperationException("Unity Android Build Support is missing.");
 
-            string path = Path.GetFullPath("Logs/RescueQuest2.apk");
+            string path = Path.GetFullPath("Logs/TrainingQuest2.apk");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var namedTarget = NamedBuildTarget.Android;
             string previousId = PlayerSettings.GetApplicationIdentifier(namedTarget);
@@ -55,7 +55,7 @@ namespace CQB.Editor
                 AssetDatabase.SaveAssets();
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { ScenePath },
+                    scenes = new[] { "Assets/_Project/Scenes/TrainingMenu.unity", "Assets/_Project/Scenes/TirShootingRange_Scene.unity", ScenePath },
                     locationPathName = path,
                     target = BuildTarget.Android,
                     options = BuildOptions.Development | BuildOptions.ConnectWithProfiler

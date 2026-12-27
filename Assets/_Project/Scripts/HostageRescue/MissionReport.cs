@@ -103,19 +103,29 @@ namespace CQB.Rescue
             Duration = time;
             DownedPlayers = Mathf.Max(0, downedPlayers);
             ActivePlayerCount = Mathf.Max(1, activePlayerCount);
-            Score = 0;
-            if (result == MissionState.Success)
-            {
-                Score = rules.evacuation;
-                if (HostageInjuries == 0) Score += rules.unharmedHostage;
-                if (PlayerInjuries == 0 && DownedPlayers == 0) Score += rules.unharmedPlayer;
-                if (ActivePlayerCount > 1 && DownedPlayers > 0)
-                    Score = Mathf.Max(0, Score - DownedPlayers * rules.downedTeammatePenalty);
-                if (FriendlyFireHits > 0)
-                    Score = Mathf.Max(0, Score - FriendlyFireHits * rules.friendlyFirePenalty);
-            }
+            Score = Points(rules).Total;
             entries.Add(new MissionEntry(MissionEventKind.Finished, time, outcome: result));
         }
+
+        public readonly struct Breakdown
+        {
+            public readonly int Evacuation, Hostage, Team, Downed, Friendly;
+            public int Total => Evacuation + Hostage + Team + Downed + Friendly;
+
+            internal Breakdown(MissionReport report, MissionScoreRules rules)
+            {
+                Evacuation = rules.evacuation;
+                Hostage = report.HostageInjuries == 0 ? rules.unharmedHostage : 0;
+                Team = report.PlayerInjuries == 0 && report.DownedPlayers == 0 ? rules.unharmedPlayer : 0;
+                int available = Evacuation + Hostage + Team;
+                Downed = report.ActivePlayerCount > 1
+                    ? -Mathf.Min(available, report.DownedPlayers * rules.downedTeammatePenalty) : 0;
+                Friendly = -Mathf.Min(available + Downed, report.FriendlyFireHits * rules.friendlyFirePenalty);
+            }
+        }
+
+        public Breakdown Points(MissionScoreRules rules) =>
+            Result == MissionState.Success ? new Breakdown(this, rules) : default;
 
         public void ApplyNetworkSummary(
             MissionState result,

@@ -27,6 +27,7 @@ public class SilahScript : MonoBehaviour
     private void LateUpdate() => magazine.LateTick();
     private void Update()
     {
+        if (TrainingMenu.Paused) return;
         magazine.Tick(reloadSeconds);
         bool pressed = trigger != null && trigger.Pressed;
         if (pressed && !wasPressed && silahUcu != null) AtesEt();

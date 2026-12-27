@@ -31,6 +31,7 @@ public class AutomaticFire : MonoBehaviour
     private void LateUpdate() => magazine.LateTick();
     private void Update()
     {
+        if (TrainingMenu.Paused) return;
         magazine.Tick(reloadSeconds);
         if (barrelTip == null || trigger == null || !trigger.Pressed || Time.time < nextFireTime) return;
         nextFireTime = Time.time + Mathf.Max(0.02f, fireRate);

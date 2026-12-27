@@ -5,7 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace CQB.Rescue
 {
-    public enum MissionState { Ready, Running, Success, PlayerLost, HostageLost }
+    public enum MissionState { Ready, Running, Success, PlayerLost, HostageLost, Abandoned }
 
     public sealed class MissionController : MonoBehaviour
     {
@@ -182,7 +182,8 @@ namespace CQB.Rescue
                     }
                     if (label)
                     {
-                        label.text = state == MissionState.Success ? "TAHLİYE BAŞARILI" :
+                        label.text = state == MissionState.Abandoned ? "GÖREV YARIDA BIRAKILDI" :
+                            state == MissionState.Success ? "TAHLİYE BAŞARILI" :
                             state == MissionState.PlayerLost
                                 ? (Report.ActivePlayerCount > 1 ? "TÜM TAKIM KAYBEDİLDİ" : "OYUNCU KAYBEDİLDİ")
                                 : "REHİNE KAYBEDİLDİ";
@@ -228,8 +229,15 @@ namespace CQB.Rescue
         bool pending;
         void QueueResult() => pending = true;
 
+        public void Abandon()
+        {
+            if (State != MissionState.Running || SuppressLocalCompletion) return;
+            ApplyNetworkMissionState(MissionState.Abandoned, Elapsed);
+        }
+
         void LateUpdate()
         {
+            if (Time.timeScale == 0f) return;
             if (SuppressLocalCompletion) return;
             if (!pending) return;
             pending = false;

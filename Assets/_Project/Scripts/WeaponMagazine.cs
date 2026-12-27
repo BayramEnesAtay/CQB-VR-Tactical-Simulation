@@ -111,7 +111,7 @@ internal sealed class WeaponMagazine
 
     public void Tick(float seconds)
     {
-        if (!empty || !grab) return;
+        if (TrainingMenu.Paused || !empty || !grab) return;
         if (active != this)
         {
             if (active != null || !reload.WasPressedThisFrame() || OtherHandBusy()) return;

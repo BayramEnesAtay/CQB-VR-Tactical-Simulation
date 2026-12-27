@@ -426,6 +426,7 @@ namespace CQB.Rescue.Coop
         private void RequestShotServerRpc(Vector3 origin, Vector3 direction, float range, float speed,
             RpcParams rpcParams = default)
         {
+            if (TrainingMenu.Paused) return;
             if (!IsSpawned || !IsServer) return;
             if (!IsFiniteVector(origin) || !IsFiniteVector(direction) || direction.sqrMagnitude <= 0.0001f) return;
             if (!float.IsFinite(range) || range <= 0f || !float.IsFinite(speed) || speed <= 0f) return;
