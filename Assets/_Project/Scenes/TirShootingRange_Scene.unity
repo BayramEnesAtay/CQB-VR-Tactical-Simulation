@@ -39001,11 +39001,12 @@ MonoBehaviour:
   characterController: {fileID: 1360867713}
   animator: {fileID: 1592798115}
   headBone: {fileID: 1262388372}
-  bodyOffset: {x: 0, y: 0.03, z: -0.15}
+  bodyOffset: {x: 0, y: 0, z: -0.15}
   turnSmoothSpeed: 10
-  alignBodyToTrackedHeight: 0
+  alignBodyToTrackedHeight: 1
+  alignToAvatarEyes: 1
   referenceEyeHeight: 1.6
-  maximumCrouchDepth: 0.7
+  maximumCrouchDepth: 0.8
   leftArm: {fileID: 934617297}
   rightArm: {fileID: 156296560}
   trackingBlendSeconds: 0.12
