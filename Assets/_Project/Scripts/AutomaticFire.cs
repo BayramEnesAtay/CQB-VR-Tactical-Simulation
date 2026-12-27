@@ -13,6 +13,7 @@ public class AutomaticFire : MonoBehaviour
     public float bulletSpeed = 60f;
     [SerializeField, Min(1)] private int magazineCapacity = 30;
     [SerializeField, Min(0f)] private float reloadSeconds = 2.5f;
+    [SerializeField] private ReloadPose reloadPose = new();
     private readonly WeaponMagazine magazine = new();
     private HeldWeaponTrigger trigger;
     private WeaponAudio shotAudio;
@@ -20,7 +21,7 @@ public class AutomaticFire : MonoBehaviour
     private CQB.Training.TrainingShotReporter reporter;
     private void OnEnable()
     {
-        magazine.Enable(this);
+        magazine.Enable(this, reloadPose);
         trigger = new HeldWeaponTrigger(GetComponent<XRGrabInteractable>());
         reporter = GetComponent<CQB.Training.TrainingShotReporter>();
         shotAudio = GetComponent<WeaponAudio>();

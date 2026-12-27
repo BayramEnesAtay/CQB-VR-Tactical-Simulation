@@ -1,4 +1,6 @@
 using UnityEngine;
+using System.Collections.Generic;
+using UnityEngine.XR.Interaction.Toolkit.Transformers;
 using UnityEngine.InputSystem;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
@@ -8,8 +10,39 @@ using CQB.Rescue;
 internal sealed class WeaponMagazine
 {
     private static WeaponMagazine active;
+    private static readonly HashSet<XRGrabInteractable> weapons = new();
+    private XRGeneralGrabTransformer steering;
+    private XRGeneralGrabTransformer.TwoHandedRotationMode previousMode;
+
+    private bool OtherHandBusy()
+    {
+        foreach (var weapon in weapons)
+        {
+            if (!weapon || weapon == grab) continue;
+            foreach (var hand in weapon.interactorsSelecting)
+            {
+                if (hand.handedness == InteractorHandedness.Left || hand.handedness == InteractorHandedness.Right)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private void UpdateSteering()
+    {
+        if (steering || grab.interactorsSelecting.Count < 2) return;
+        for (int i = 0; i < grab.multipleGrabTransformersCount; i++)
+        {
+            if (grab.GetMultipleGrabTransformerAt(i) is not XRGeneralGrabTransformer transformer) continue;
+            steering = transformer;
+            previousMode = steering.allowTwoHandedRotation;
+            steering.allowTwoHandedRotation = XRGeneralGrabTransformer.TwoHandedRotationMode.FirstHandOnly;
+            break;
+        }
+    }
+
     private readonly InputAction reload = new("Reload", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
-    private readonly ReloadPose pose = new();
+    private ReloadPose pose;
     private XRGrabInteractable grab;
     private WeaponDamageSource source;
     private VRAvatarController avatar;
@@ -22,17 +55,23 @@ internal sealed class WeaponMagazine
 
     public bool CanFire => !empty;
 
-    public void Enable(Component weapon)
+    public void Enable(Component weapon, ReloadPose animation)
     {
+        pose = animation;
         grab = weapon.GetComponent<XRGrabInteractable>();
         source = weapon.GetComponent<WeaponDamageSource>();
-        if (grab) grab.selectExited.AddListener(OnRelease);
+        if (grab)
+        {
+            weapons.Add(grab);
+            grab.selectExited.AddListener(OnRelease);
+        }
         reload.Enable();
     }
 
     public void Disable()
     {
         if (grab) grab.selectExited.RemoveListener(OnRelease);
+        weapons.Remove(grab);
         reload.Disable();
         Cancel();
     }
@@ -75,7 +114,7 @@ internal sealed class WeaponMagazine
         if (!empty || !grab) return;
         if (active != this)
         {
-            if (active != null || !reload.WasPressedThisFrame()) return;
+            if (active != null || !reload.WasPressedThisFrame() || OtherHandBusy()) return;
             foreach (var candidate in grab.interactorsSelecting)
             {
                 if (candidate.handedness != InteractorHandedness.Left && candidate.handedness != InteractorHandedness.Right) continue;
@@ -90,12 +129,13 @@ internal sealed class WeaponMagazine
             active = this;
         }
 
-        if (!grab.interactorsSelecting.Contains(holder) || (source && !source.CanLaunch))
+        if (OtherHandBusy() || !grab.interactorsSelecting.Contains(holder) || (source && !source.CanLaunch))
         {
             Cancel();
             return;
         }
 
+        UpdateSteering();
         float progress = (Time.time - started) / duration;
         if (progress >= 1f)
         {
@@ -121,15 +161,39 @@ internal sealed class WeaponMagazine
     private void Cancel()
     {
         if (active == this) active = null;
+        if (steering) steering.allowTwoHandedRotation = previousMode;
+        steering = null;
         holder = null;
-        pose.Reset();
+        pose?.Reset();
     }
 }
 
 
 // Animate the existing mesh and IK target without moving the XR controller or locomotion rig.
+[System.Serializable]
+internal sealed class ReloadProfile
+{
+    [Min(0.01f)] public float travel;
+    public float gripHeight;
+    public Vector3 wristEuler;
+
+    public ReloadProfile(float distance, float height, float tilt)
+    {
+        travel = distance;
+        gripHeight = height;
+        wristEuler = new Vector3(tilt, 0f, 0f);
+    }
+}
+
+[System.Serializable]
 internal sealed class ReloadPose
 {
+    [SerializeField] private ReloadProfile ak = new(0.21f, 0f, 10f);
+    [SerializeField] private ReloadProfile m4 = new(0.21f, 0f, 10f);
+    [SerializeField] private ReloadProfile uzi = new(0.17f, -0.065f, 55f);
+    [SerializeField] private ReloadProfile pistol = new(0.14f, 0f, 0f);
+    private Quaternion trackedRotation;
+    private ReloadProfile profile;
     private Transform part;
     private Vector3 seated;
     private Vector3 center;
@@ -149,6 +213,8 @@ internal sealed class ReloadPose
             foreach (var mesh in weapon.GetComponentsInChildren<MeshFilter>(true))
             {
                 if ((mesh.name != "Mag" && mesh.name != "Magazin") || !mesh.sharedMesh) continue;
+                profile = weapon.name.Contains("Uzi") ? uzi :
+                    weapon.name.Contains("M4") ? m4 : mesh.name == "Mag" ? ak : pistol;
                 part = mesh.transform;
                 seated = part.localPosition;
                 center = mesh.sharedMesh.bounds.center;
@@ -161,7 +227,7 @@ internal sealed class ReloadPose
         Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
         Vector3 side = Vector3.Cross(Vector3.up, forward) * (left ? 1f : -1f);
         Vector3 belt = head.position + forward * 0.23f + side * 0.19f - Vector3.up * 0.58f;
-        Vector3 extracted = socket - weapon.transform.up * (part.name == "Mag" ? 0.21f : 0.14f);
+        Vector3 extracted = socket - weapon.transform.up * profile.travel;
         float phase = Mathf.Min(progress, 1f - progress);
         Vector3 grip = Vector3.Lerp(socket, extracted, Mathf.SmoothStep(0f, 1f, (phase - 0.16f) / 0.13f));
         grip = Vector3.Lerp(grip, belt, Mathf.SmoothStep(0f, 1f, (phase - 0.29f) / 0.18f));
@@ -169,12 +235,31 @@ internal sealed class ReloadPose
         if (!support) return;
         hand = support;
         trackedPosition = hand.localPosition;
-        hand.position = Vector3.Lerp(hand.position, grip, Mathf.SmoothStep(0f, 1f, phase / 0.16f));
+        trackedRotation = hand.localRotation;
+        float weight = Mathf.SmoothStep(0f, 1f, phase / 0.16f);
+        Vector3 destination = grip + weapon.transform.up * profile.gripHeight;
+        if (profile == uzi)
+        {
+            // Approach the exposed base from below the firing hand.
+            float clearance = Mathf.Sin(weight * Mathf.PI);
+            destination += (side - weapon.transform.up) * (0.09f * clearance);
+        }
+        hand.position = Vector3.Lerp(hand.position, destination, weight);
+        if (profile.wristEuler != Vector3.zero)
+        {
+            Vector3 angles = profile.wristEuler;
+            if (left) angles = new Vector3(angles.x, -angles.y, -angles.z);
+            hand.rotation = Quaternion.Slerp(hand.rotation, weapon.transform.rotation * Quaternion.Euler(angles), weight);
+        }
     }
 
     public void RestoreHand()
     {
-        if (hand) hand.localPosition = trackedPosition;
+        if (hand)
+        {
+            hand.localPosition = trackedPosition;
+            hand.localRotation = trackedRotation;
+        }
         hand = null;
     }
 

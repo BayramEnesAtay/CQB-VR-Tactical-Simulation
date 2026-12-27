@@ -282,7 +282,7 @@ namespace CQB.Rescue.Coop
         // Server timestamp and signed duration (negative for a left-hand weapon).
         public NetworkVariable<Vector2> ReloadTiming = new(Vector2.zero,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        readonly ReloadPose remoteReload = new();
+        [SerializeField] private ReloadPose remoteReload = new();
 
         void Update()
         {
@@ -539,6 +539,7 @@ namespace CQB.Rescue.Coop
                 if (entry.Grab == null) continue;
 
                 var interactors = entry.Grab.interactorsSelecting;
+                // The first remaining hand owns the visual. A second grip steers the same gun.
                 for (int j = 0; j < interactors.Count; j++)
                 {
                     IXRSelectInteractor interactor = interactors[j];
@@ -547,10 +548,12 @@ namespace CQB.Rescue.Coop
                     if (interactor.handedness == InteractorHandedness.Left)
                     {
                         leftKind = entry.Kind;
+                        break;
                     }
                     else if (interactor.handedness == InteractorHandedness.Right)
                     {
                         rightKind = entry.Kind;
+                        break;
                     }
                 }
             }
