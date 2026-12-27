@@ -19,6 +19,11 @@ namespace CQB.Editor
         const string Path = "Assets/_Project/Scenes/RescueEquipment.unity";
 
         public static void RunRange() => Open("Assets/_Project/Scenes/TirShootingRange_Scene.unity");
+        public static void RunRangeWeapons()
+        {
+            SessionState.SetBool("CQB.RangeWeapons", true);
+            RunRange();
+        }
         public static void Run() => Open(Path);
 
         static void Open(string path)
@@ -50,6 +55,13 @@ namespace CQB.Editor
             try
             {
                 await Awaitable.WaitForSecondsAsync(1);
+                if (SessionState.GetBool("CQB.RangeWeapons", false))
+                {
+                    SessionState.EraseBool("CQB.RangeWeapons");
+                    await TestRangeWeapons();
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 await TestJump();
                 if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == Path)
                     await TestRescue();
@@ -61,6 +73,55 @@ namespace CQB.Editor
                 Debug.LogException(e);
                 EditorApplication.Exit(1);
             }
+        }
+
+        static async Awaitable TestRangeWeapons()
+        {
+            var body = Object.FindFirstObjectByType<VRAvatarController>();
+            var origin = body.transform.parent;
+            var start = origin.position;
+            var forward = Vector3.ProjectOnPlane(body.headCamera.forward, Vector3.up).normalized;
+            var environment = GameObject.Find("ShootingRange_Environment");
+            int held = LayerMask.NameToLayer("HeldWeapon");
+            var partitions = environment.GetComponentsInChildren<Collider>()
+                .Where(c => c.name == "partition" || c.name == "partition-up" || c.name.StartsWith("Bolme_Col_"))
+                .ToArray();
+            Require(partitions.Length == 8 && partitions.All(c => c.enabled && !c.isTrigger &&
+                c.excludeLayers.value == (1 << held)), "Only held weapons excluded from booth partitions");
+            Require(environment.GetComponentsInChildren<Collider>().Except(partitions)
+                .All(c => (c.excludeLayers.value & (1 << held)) == 0), "Other range colliders retain held weapon contact");
+            var hand = new GameObject("Range test hand").AddComponent<XRDirectInteractor>();
+            hand.handedness = InteractorHandedness.Right;
+            hand.keepSelectedTargetValid = true;
+            hand.transform.SetParent(origin, false);
+            hand.transform.SetPositionAndRotation(start + Vector3.up * 1.25f + forward * .45f,
+                Quaternion.LookRotation(forward));
+            var guns = Object.FindObjectsByType<XRGrabInteractable>(FindObjectsSortMode.None)
+                .Where(g => g.GetComponent<AutomaticFire>() || g.GetComponent<SilahScript>()).ToArray();
+            Require(guns.Length == 5, "Five range weapons available");
+            foreach (var gun in guns)
+            {
+                origin.position = start;
+                foreach (var owner in gun.interactorsSelecting.ToArray())
+                    gun.interactionManager.SelectExit(owner, gun);
+                hand.StartManualInteraction((IXRSelectInteractable)gun);
+                await Awaitable.WaitForSecondsAsync(.4f);
+                Require(gun.isSelected && gun.colliders.All(c => c.gameObject.layer == held), gun.name + " held layer");
+                var initial = gun.transform.rotation;
+                float maximum = 0f;
+                for (int i = 0; i <= 15; i++)
+                {
+                    origin.position = start + forward * (.1f * i);
+                    await Awaitable.WaitForSecondsAsync(.09f);
+                    maximum = Mathf.Max(maximum, Quaternion.Angle(initial, gun.transform.rotation));
+                }
+                Require(maximum < 2f && gun.isSelected, $"{gun.name} booth approach max rotation={maximum:F2}");
+                hand.EndManualInteraction();
+                Require(gun.colliders.All(c => c.gameObject.layer == 0), gun.name + " released layer");
+                origin.position = start;
+                await Awaitable.WaitForSecondsAsync(.2f);
+            }
+            Debug.Log("RANGE WEAPONS PASS");
         }
 
         static async Awaitable TestJump()

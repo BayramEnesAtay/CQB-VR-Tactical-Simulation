@@ -36158,6 +36158,38 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 709850957917067877, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 1604688221766104112, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 2081957947668680789, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 3235905237988087619, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 3503219266712343590, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 4378415590313226416, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 5420230635746766367, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
+    - target: {fileID: 5974992434509680712, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
+      propertyPath: m_ExcludeLayers.m_Bits
+      value: 64
+      objectReference: {fileID: 0}
     - target: {fileID: 3892662366266100492, guid: 00b1ade954c9f324aafffff06acb7308, type: 3}
       propertyPath: m_Name
       value: ShootingRange_Environment
