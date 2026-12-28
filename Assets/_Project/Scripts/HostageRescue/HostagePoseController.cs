@@ -35,6 +35,11 @@ namespace CQB.Rescue
         private Coroutine _panicRoutine;
         private int _desiredPosture = PostureKneel;
         private int _appliedPosture = -1;
+        private Mesh _transitionMesh;
+        private SkinnedMeshRenderer _transitionSkin;
+        private readonly System.Collections.Generic.List<Vector3> _transitionVertices = new();
+        private Vector3 _modelRestPosition;
+        private bool _correctingDeath;
 
         public int CurrentPosture => _desiredPosture;
 
@@ -70,6 +75,11 @@ namespace CQB.Rescue
         {
             if (animator == null)
                 animator = GetComponentInChildren<Animator>();
+            if (animator != null)
+            {
+                _modelRestPosition = animator.transform.localPosition;
+                _transitionSkin = animator.GetComponentInChildren<SkinnedMeshRenderer>();
+            }
 
             if (decision == null)
                 decision = GetComponent<HostageDecision>();
@@ -86,11 +96,48 @@ namespace CQB.Rescue
 
         private void OnDisable()
         {
+            ResetDeathOffset();
             if (perception != null) perception.Threat -= ReactToThreat;
             if (decision != null) decision.Changed -= OnDecision;
             if (_panicRoutine != null) StopCoroutine(_panicRoutine);
             _panicRoutine = null;
             _panicUntil = 0f;
+        }
+
+        private void OnDestroy()
+        {
+            if (_transitionMesh) Destroy(_transitionMesh);
+        }
+
+        private void ResetDeathOffset()
+        {
+            if (_correctingDeath && animator) animator.transform.localPosition = _modelRestPosition;
+            _correctingDeath = false;
+        }
+
+        private void LateUpdate()
+        {
+            if (!animator || !_transitionSkin || !animator.isInitialized ||
+                !animator.IsInTransition(postureLayerIndex) ||
+                animator.GetNextAnimatorStateInfo(postureLayerIndex).shortNameHash != DeathHash)
+            {
+                ResetDeathOffset();
+                return;
+            }
+
+            // Only the brief blend from a low posture can put the mesh below the floor.
+            // The death clips themselves are grounded, so no sampling is needed afterwards.
+            if (!_transitionMesh) _transitionMesh = new Mesh();
+            animator.transform.localPosition = _modelRestPosition;
+            _transitionSkin.BakeMesh(_transitionMesh);
+            _transitionMesh.GetVertices(_transitionVertices);
+            var toWorld = _transitionSkin.localToWorldMatrix;
+            float lowest = float.PositiveInfinity;
+            foreach (var vertex in _transitionVertices)
+                lowest = Mathf.Min(lowest, toWorld.MultiplyPoint3x4(vertex).y);
+            float lift = Mathf.Max(0f, transform.position.y - lowest);
+            animator.transform.position += Vector3.up * lift;
+            _correctingDeath = true;
         }
 
         private void OnDecision(HostageState state)

@@ -37,7 +37,10 @@ namespace CQB.Editor
 
             ConfigureControllerDeathState(PlayerControllerPath, "Death", clips, new Vector3(540f, 260f, 0f), addPostureAnyStateTransition: false);
             ConfigureControllerDeathState(NpcControllerPath, "Defeated", clips, new Vector3(540f, 180f, 0f), addPostureAnyStateTransition: false);
-            ConfigureControllerDeathState(HostageControllerPath, "Death", clips, new Vector3(540f, 280f, 0f), addPostureAnyStateTransition: true);
+            // The hostage has different proportions and needs its own grounded root curves.
+            var hostageClips = clips.Select(clip =>
+                AssetDatabase.LoadAssetAtPath<AnimationClip>(OutputDir + "Hostage" + clip.name + ".anim") ?? clip).ToArray();
+            ConfigureControllerDeathState(HostageControllerPath, "Death", hostageClips, new Vector3(540f, 280f, 0f), addPostureAnyStateTransition: true);
 
             AssetDatabase.SaveAssets();
             Debug.Log("DEATH ANIMATION SETUP PASS: 5 Mixamo Humanoid clips wired into VRPlayerAvatar, ScenarioNpc, and Hostage controllers");

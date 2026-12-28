@@ -7,6 +7,13 @@
 - Dal `dev/hostage-rescue`. Geliştirmeye bu dalın güncel commit'inden devam edin.
 - Master ve atış poligonu sahnesi ayrı geliştirme kapsamıdır. Değişiklik öncesi `AGENTS.md` okunmalı. Önemli yeni özellikler için mimari inceleme, plan ve insan onayı gerekir.
 
+## Ölüm animasyonlarında zemin teması
+
+- Düşmanın beş ölüm klibinde dikey hareket poza işlendi ve `RootT.y` eğrisi modelin zemine temasına göre düzeltildi. `ScenarioNpc.controller` ve oyuncu kontrolcüsü aynı beş klibi kullanıyor. Rehine için `Hostage.controller` içindeki `Death` ağacı artık `Hostage` önekli beş ayrı klibe bağlı. `DeathAnimationSetup` bu klipleri yeniden kurulumda da seçiyor.
+- `HostagePoseController` yalnızca ölüm pozuna geçiş sırasında modelin en alt noktasını ölçüyor. Gömülme varsa görsel modeli yükseltiyor ve geçiş sonunda yerel konumunu geri yüklüyor. Bu ölçüm için kullanılan ağ ve köşe listesi yeniden kullanılıyor.
+- Unity Play Mode'da `RescueEquipment` sahnesinde her klip 801 noktada ölçüldü. Düşmanın son pozunda zemin mesafesi 3–5,5 mm, rehinenin beş son pozunda 4 mm. Rehinenin bir ara karesinde 0,3 mm gömülme ölçüldü. Ayakta, yürürken, diz çökmüş ve çömelmiş pozlardan beşer geçiş doğrulandı. Diz çökmüş pozdan ölüm geçişindeki 6,3 cm gömülme giderildi.
+- Quest 2 kontrolü bekliyor. Özellikle diz çökmüş rehinenin düşüşünü, düşmanın son pozunu ve geçiş sırasında kare süresini kontrol edin.
+
 ## Projeyi açma
 
 Git LFS kurulu olmalı. Projeyi klonladıktan sonra şu komutlarla dalı ve büyük dosyaları alın.
