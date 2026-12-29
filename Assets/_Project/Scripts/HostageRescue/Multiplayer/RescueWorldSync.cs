@@ -600,8 +600,9 @@ namespace CQB.Rescue.Coop
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        public void RequestDoorToggleServerRpc(byte doorIndex)
+        public void RequestDoorToggleServerRpc(byte doorIndex, RpcParams rpcParams = default)
         {
+            if (!RescueCoopPlayer.CanAct(rpcParams.Receive.SenderClientId)) return;
             if (TrainingMenu.Paused) return;
             if (!IsServer) return;
             RescueDoor door = GetDoor(doorIndex);

@@ -75,6 +75,7 @@ namespace CQB.Rescue
         {
             if (animator == null)
                 animator = GetComponentInChildren<Animator>();
+            DeathGrounding.Attach(animator);
             if (animator != null)
             {
                 _modelRestPosition = animator.transform.localPosition;

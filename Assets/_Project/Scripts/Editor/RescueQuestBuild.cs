@@ -17,14 +17,19 @@ namespace CQB.Editor
         const string AndroidXrFeatureSetId = "com.unity.openxr.featureset.android";
 
         [MenuItem("Tools/CQB VR/Build Rescue Quest Development APK")]
-        public static void Run()
+        public static void Run() => Build(PackageId, PlayerSettings.productName, "Logs/Quest2-EyeGrip.apk");
+
+        public static void RunTest() => Build(PackageId + ".griptest", "CQB Grip Test", "Logs/Quest2-DownedTest.apk");
+
+        static void Build(string identifier, string title, string output)
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new InvalidOperationException("Unity Android Build Support is missing.");
 
-            string path = Path.GetFullPath("Logs/Quest2-EyeGrip.apk");
+            string path = Path.GetFullPath(output);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var namedTarget = NamedBuildTarget.Android;
+            string previousTitle = PlayerSettings.productName;
             string previousId = PlayerSettings.GetApplicationIdentifier(namedTarget);
             bool previousInternetPermission = PlayerSettings.Android.forceInternetPermission;
             var androidGroup = BuildTargetGroup.Android;
@@ -42,7 +47,8 @@ namespace CQB.Editor
             try
             {
                 // A separate dev package can coexist with the training app on the headset.
-                PlayerSettings.SetApplicationIdentifier(namedTarget, PackageId);
+                PlayerSettings.productName = title;
+                PlayerSettings.SetApplicationIdentifier(namedTarget, identifier);
                 // Guarantee INTERNET permission so Relay + Sessions multiplayer works in APK builds.
                 PlayerSettings.Android.forceInternetPermission = true;
                 if (androidXrSet != null)
@@ -63,10 +69,11 @@ namespace CQB.Editor
                 });
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new InvalidOperationException($"Rescue Android build: {report.summary.result}, {report.summary.totalErrors} errors.");
-                Debug.Log($"RESCUE QUEST BUILD PASS: {path}, {report.summary.totalSize} bytes, package {PackageId}");
+                Debug.Log($"RESCUE QUEST BUILD PASS: {path}, {report.summary.totalSize} bytes, package {identifier}");
             }
             finally
             {
+                PlayerSettings.productName = previousTitle;
                 PlayerSettings.SetApplicationIdentifier(namedTarget, previousId);
                 PlayerSettings.Android.forceInternetPermission = previousInternetPermission;
                 if (androidXrSet != null)

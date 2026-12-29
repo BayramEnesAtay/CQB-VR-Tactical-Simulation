@@ -242,8 +242,63 @@ namespace CQB.Rescue.Coop
             RosterChanged?.Invoke();
         }
 
+        readonly List<UnityEngine.XR.Interaction.Toolkit.Locomotion.LocomotionProvider> blockedMovement = new();
+        readonly List<XRInteractionManager> blockedManagers = new();
+        readonly UnityEngine.XR.Interaction.Toolkit.Filtering.XRSelectFilterDelegate rejectSelection = new((hand, target) => false);
+        bool locked;
+
+        public static bool LocalDowned
+        {
+            get
+            {
+                foreach (var player in ActivePlayers)
+                    if (player && player.IsOwner && player.IsDowned.Value) return true;
+                return false;
+            }
+        }
+
+        public static bool CanAct(ulong sender)
+        {
+            foreach (var player in ActivePlayers)
+                if (player && player.IsSpawned && player.OwnerClientId == sender)
+                    return !player.IsDowned.Value;
+            return false;
+        }
+
+        void SetControlLock(bool downed)
+        {
+            if (locked == downed) return;
+            locked = downed;
+            if (!downed)
+            {
+                foreach (var manager in blockedManagers)
+                    if (manager) manager.selectFilters.Remove(rejectSelection);
+                blockedManagers.Clear();
+                foreach (var provider in blockedMovement)
+                    if (provider) provider.enabled = true;
+                blockedMovement.Clear();
+                return;
+            }
+
+            foreach (var manager in FindObjectsByType<XRInteractionManager>(FindObjectsSortMode.None))
+            {
+                blockedManagers.Add(manager);
+                manager.selectFilters.Add(rejectSelection);
+            }
+            foreach (var grab in FindObjectsByType<XRGrabInteractable>(FindObjectsSortMode.None))
+                if (grab.isSelected && grab.interactionManager)
+                    grab.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grab);
+            foreach (var provider in FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Locomotion.LocomotionProvider>(FindObjectsSortMode.None))
+            {
+                if (!provider.isActiveAndEnabled) continue;
+                blockedMovement.Add(provider);
+                provider.enabled = false;
+            }
+        }
+
         public override void OnNetworkDespawn()
         {
+            SetControlLock(false);
             remoteReload.Reset();
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
             LeftHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
@@ -271,6 +326,7 @@ namespace CQB.Rescue.Coop
 
         public override void OnDestroy()
         {
+            SetControlLock(false);
             SlotIndex.OnValueChanged -= OnSlotIndexChanged;
             LeftHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
             RightHeldWeapon.OnValueChanged -= OnHeldWeaponChanged;
@@ -294,6 +350,7 @@ namespace CQB.Rescue.Coop
             if (!IsSpawned) return;
             if (IsOwner)
             {
+                SetControlLock(IsDowned.Value);
                 if (WeaponMagazine.IsReloading != (ReloadTiming.Value.y != 0f))
                     ReloadTiming.Value = WeaponMagazine.NetworkTiming(NetworkManager.ServerTime.TimeAsFloat);
                 return;
@@ -447,6 +504,7 @@ namespace CQB.Rescue.Coop
 
         void OnDownedValueChanged(bool previousValue, bool newValue)
         {
+            if (IsOwner) SetControlLock(newValue);
             ApplyDownedVisualState();
             RefreshHeldWeaponVisuals();
             DownedStateChanged?.Invoke(this, newValue);

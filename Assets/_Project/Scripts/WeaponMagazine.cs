@@ -117,7 +117,7 @@ internal sealed class WeaponMagazine
 
     public void Tick(float seconds)
     {
-        if (TrainingMenu.Paused || !empty || !grab) return;
+        if (TrainingMenu.Paused || CQB.Rescue.Coop.RescueCoopPlayer.LocalDowned || !empty || !grab) return;
         if (active != this)
         {
             if (active != null || !reload.WasPressedThisFrame() || OtherHandBusy()) return;

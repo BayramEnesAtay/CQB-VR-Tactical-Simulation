@@ -56,7 +56,10 @@ public sealed class RescueDoor : MonoBehaviour
         if (_anim != null) { StopCoroutine(_anim); _anim = null; }
     }
 
-    void OnSelect(SelectEnterEventArgs _) => Toggle();
+    void OnSelect(SelectEnterEventArgs _)
+    {
+        if (!CQB.Rescue.Coop.RescueCoopPlayer.LocalDowned) Toggle();
+    }
 
     public void Toggle()
     {

@@ -38,6 +38,7 @@ namespace CQB.Rescue
         void Awake()
         {
             model = GetComponentInChildren<Animator>();
+            DeathGrounding.Attach(model);
             if (weaponVisual) weaponRest = weaponVisual.localRotation;
             enabled = false;
         }

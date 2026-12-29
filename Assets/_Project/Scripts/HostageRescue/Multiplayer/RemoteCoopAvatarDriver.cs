@@ -158,6 +158,7 @@ namespace CQB.Rescue.Coop
             {
                 animator = GetComponent<Animator>();
             }
+            DeathGrounding.Attach(animator);
 
             if (animator != null)
             {
