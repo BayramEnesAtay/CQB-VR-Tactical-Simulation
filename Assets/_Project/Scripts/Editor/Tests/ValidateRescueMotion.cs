@@ -142,6 +142,13 @@ namespace CQB.Editor
             var weapon = Array.Find(weapons, gun => gun.name.StartsWith("M4", StringComparison.OrdinalIgnoreCase));
             if (!weapon) weapon = Array.Find(weapons, gun => gun.GetComponent<XRGrabInteractable>().secondaryAttachTransform);
             Require(weapon, "Two-handed rifle available");
+            Require(weapon.GetComponent<XRGrabInteractable>().farAttachMode == UnityEngine.XR.Interaction.Toolkit.Attachment.InteractableFarAttachMode.Near,
+                "Distant gun uses controller grip");
+            Require(weapon.GetComponent<Rigidbody>().collisionDetectionMode == CollisionDetectionMode.ContinuousSpeculative,
+                "Continuous collision detection enabled");
+            var setup = rig.GetComponent<QuestHeightSetup>();
+            Require(setup, "Quest calibration available");
+            Require(typeof(QuestHeightSetup).GetMethod("ToggleSeated") == null, "No manual mode switch");
             var grab = weapon.GetComponent<XRGrabInteractable>();
             var manager = grab.interactionManager;
             int original = grab.gameObject.layer;

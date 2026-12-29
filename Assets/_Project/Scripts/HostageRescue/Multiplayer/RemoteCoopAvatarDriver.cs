@@ -141,6 +141,17 @@ namespace CQB.Rescue.Coop
             deathStarted = true;
         }
 
+        float modelEyeHeight;
+        Vector3 originalScale;
+
+        public void SetStandingHeight(float height)
+        {
+            if (!float.IsFinite(height) || height < 1.3f || height > 2.2f) return;
+            referenceEyeHeight = height;
+            if (modelEyeHeight > 0.5f && !isDowned)
+                transform.localScale = originalScale * ((height - bodyOffset.y) / modelEyeHeight);
+        }
+
         void Awake()
         {
             if (animator == null)
@@ -150,8 +161,16 @@ namespace CQB.Rescue.Coop
 
             if (animator != null)
             {
+                originalScale = transform.localScale;
+                if (headBone && animator.isHuman)
+                {
+                    var leftEye = animator.GetBoneTransform(HumanBodyBones.LeftEye);
+                    var rightEye = animator.GetBoneTransform(HumanBodyBones.RightEye);
+                    if (leftEye && rightEye)
+                        modelEyeHeight = Vector3.Dot((leftEye.position + rightEye.position) * 0.5f - transform.position, transform.up);
+                }
                 animator.applyRootMotion = false;
-                animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
             if (avatarRenderers != null)

@@ -62,6 +62,12 @@ internal sealed class WeaponMagazine
         source = weapon.GetComponent<WeaponDamageSource>();
         if (grab)
         {
+            // Override the controller's far-ray preference only for firearms.
+            grab.farAttachMode = UnityEngine.XR.Interaction.Toolkit.Attachment.InteractableFarAttachMode.Near;
+            grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+            if (!grab.GetComponent<WeaponFloorRecovery>()) grab.gameObject.AddComponent<WeaponFloorRecovery>();
+            if (grab.TryGetComponent(out Rigidbody body))
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             weapons.Add(grab);
             grab.selectExited.AddListener(OnRelease);
         }

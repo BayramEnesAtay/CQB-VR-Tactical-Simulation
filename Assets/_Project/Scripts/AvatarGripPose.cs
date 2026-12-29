@@ -14,6 +14,7 @@ public sealed class AvatarGripPose : MonoBehaviour
     {
         public Transform wristTarget;
         public XRBaseInteractor[] interactors;
+        [NonSerialized] public bool leftSide;
         [NonSerialized] public Vector3 restWrist;
         [NonSerialized] public Vector3 palmInWrist;
         [NonSerialized] public Vector3 attachmentCorrection;
@@ -39,6 +40,8 @@ public sealed class AvatarGripPose : MonoBehaviour
     [SerializeField, Range(0f, 90f)] private float intermediateCurl = 53f;
     [SerializeField, Range(0f, 90f)] private float distalCurl = 30f;
     [SerializeField, Range(0f, 90f)] private float thumbCurl = 24f;
+    [SerializeField, Min(0f)] float palmClearance = 0.016f;
+    [SerializeField, Min(0f)] float supportClearance = 0.024f;
     private Animator animator;
 
     private void OnEnable()
@@ -59,6 +62,7 @@ public sealed class AvatarGripPose : MonoBehaviour
         if (!wrist || !index || !little || !hand.wristTarget)
             return;
 
+        hand.leftSide = wristBone == HumanBodyBones.LeftHand;
         hand.restWrist = hand.wristTarget.localPosition;
         hand.joints = new List<Joint>(15);
         Vector3 knuckles = (index.position + little.position) * 0.5f;
@@ -100,7 +104,7 @@ public sealed class AvatarGripPose : MonoBehaviour
         return segment == 1 ? intermediateCurl : distalCurl;
     }
 
-    private void LateUpdate()
+    private void Update()
     {
         UpdateHand(left, Time.deltaTime);
         UpdateHand(right, Time.deltaTime);
@@ -121,6 +125,17 @@ public sealed class AvatarGripPose : MonoBehaviour
         Vector3 offset = Vector3.ClampMagnitude(wristCorrection, maximumWristOffset) * hand.blend;
         target.localPosition = hand.restWrist + target.parent.InverseTransformVector(offset);
 
+    }
+
+    private void LateUpdate()
+    {
+        PoseFingers(left);
+        PoseFingers(right);
+    }
+
+    private void PoseFingers(Hand hand)
+    {
+        if (hand.joints == null) return;
         foreach (Joint joint in hand.joints)
         {
             ReadBasePose(joint);
@@ -148,7 +163,7 @@ public sealed class AvatarGripPose : MonoBehaviour
     private bool TryGetAttachment(Hand hand, out Vector3 correction)
     {
         correction = Vector3.zero;
-        if (hand.interactors == null || supportedGrabs == null)
+        if (hand.interactors == null)
             return false;
 
         foreach (XRBaseInteractor interactor in hand.interactors)
@@ -158,13 +173,22 @@ public sealed class AvatarGripPose : MonoBehaviour
 
             foreach (IXRSelectInteractable selection in interactor.interactablesSelected)
             {
-                if (selection is not XRGrabInteractable grab || Array.IndexOf(supportedGrabs, grab) < 0)
+                if (selection is not XRGrabInteractable grab ||
+                    (!grab.GetComponent<AutomaticFire>() &&
+                     !grab.GetComponent<SilahScript>() && (supportedGrabs == null || Array.IndexOf(supportedGrabs, grab) < 0)))
                     continue;
 
                 Transform handAttach = interactor.GetAttachTransform(grab);
                 Transform objectAttach = grab.GetAttachTransform(interactor);
                 if (handAttach && objectAttach)
-                    correction = objectAttach.position - handAttach.position;
+                {
+                    // The XRI attach point is inside the grip. The visible palm rests against its side.
+                    bool support = grab.interactorsSelecting.Count > 1 && !ReferenceEquals(grab.interactorsSelecting[0], interactor);
+                    float distance = support ? supportClearance : palmClearance;
+                    Vector3 lateral = grab.attachTransform ? grab.attachTransform.right : handAttach.right;
+                    Vector3 contact = objectAttach.position + lateral * (hand.leftSide ? -distance : distance);
+                    correction = contact - hand.wristTarget.parent.TransformPoint(hand.restWrist);
+                }
                 return true;
             }
         }

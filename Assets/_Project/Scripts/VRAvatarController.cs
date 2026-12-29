@@ -20,23 +20,12 @@ public class VRAvatarController : MonoBehaviour
     public Vector3 bodyOffset = new Vector3(0f, 0f, -0.15f);
     public float turnSmoothSpeed = 10f;
     [SerializeField] private bool alignBodyToTrackedHeight;
-    [SerializeField] private bool alignToAvatarEyes;
     private Vector3 eyeOffset;
     private bool hasEyeOffset;
-    private bool calibratedHeight;
+    public float StandingEyeHeight => referenceEyeHeight;
 
     public Vector3 AvatarEyePosition => headBone.position + headBone.rotation * (eyeOffset * transform.lossyScale.y);
 
-    private void CalibrateStandingHeight(float eyeHeight)
-    {
-        if (calibratedHeight || !hasEyeOffset || eyeHeight < 1.4f || eyeHeight > 2.1f)
-            return;
-
-        float avatarHeight = transform.parent.InverseTransformPoint(AvatarEyePosition).y - transform.localPosition.y;
-        if (avatarHeight < 0.5f) return;
-        transform.localScale *= (eyeHeight - bodyOffset.y) / avatarHeight;
-        calibratedHeight = true;
-    }
     [SerializeField, Min(0.5f)] private float referenceEyeHeight = 1.6f;
     [SerializeField, Min(0f)] private float maximumCrouchDepth = 0.7f;
 
@@ -115,6 +104,7 @@ public class VRAvatarController : MonoBehaviour
         var action = driver && driver.isActiveAndEnabled ? driver.trackingStateInput.action : null;
         bool tracked = action != null && action.enabled &&
             (action.ReadValue<int>() & (int)InputTrackingState.Position) != 0;
+        tracked |= QuestGrip.TryPose(arm == leftArm, out _, out _);
         float control = injuryState ? injuryState.ArmControl(arm == leftArm) : 1f;
         arm.weight = Mathf.MoveTowards(arm.weight, tracked ? control : 0f, dt / trackingBlendSeconds);
     }
@@ -125,7 +115,7 @@ public class VRAvatarController : MonoBehaviour
     {
         if (headBone != null)
         {
-            if (alignToAvatarEyes && animator && animator.isHuman)
+            if (animator && animator.isHuman && transform.parent)
             {
                 var left = animator.GetBoneTransform(HumanBodyBones.LeftEye);
                 var right = animator.GetBoneTransform(HumanBodyBones.RightEye);
@@ -133,6 +123,9 @@ public class VRAvatarController : MonoBehaviour
                 {
                     eyeOffset = headBone.InverseTransformPoint((left.position + right.position) * 0.5f);
                     hasEyeOffset = true;
+                    float modelHeight = transform.parent.InverseTransformPoint(AvatarEyePosition).y -
+                        transform.localPosition.y + bodyOffset.y;
+                    if (modelHeight > 1.2f && modelHeight < 2.2f) referenceEyeHeight = modelHeight;
                 }
             }
             headBone.localScale = Vector3.zero;
@@ -162,8 +155,6 @@ public class VRAvatarController : MonoBehaviour
         if (transform.parent != null)
         {
             Vector3 localCamPos = transform.parent.InverseTransformPoint(headCamera.position);
-            if (hasEyeOffset && !simulated && XRSettings.isDeviceActive)
-                CalibrateStandingHeight(localCamPos.y);
             Vector3 localFlatForward = Vector3.ProjectOnPlane(transform.parent.InverseTransformDirection(headCamera.forward), Vector3.up).normalized;
             Vector3 offsetDir = localFlatForward.sqrMagnitude > 0.001f ? Quaternion.LookRotation(localFlatForward, Vector3.up) * bodyOffset : bodyOffset;
             if (hasEyeOffset)
@@ -192,7 +183,7 @@ public class VRAvatarController : MonoBehaviour
         if (!float.IsFinite(eyeHeight) || eyeHeight < 0.2f)
             return;
 
-        float standingHeight = hasEyeOffset ? transform.parent.InverseTransformPoint(AvatarEyePosition).y : referenceEyeHeight;
+        float standingHeight = referenceEyeHeight;
         float crouchDepth = Mathf.Clamp(standingHeight - eyeHeight, 0f, maximumCrouchDepth);
         if (crouchDepth < 0.01f)
             return;

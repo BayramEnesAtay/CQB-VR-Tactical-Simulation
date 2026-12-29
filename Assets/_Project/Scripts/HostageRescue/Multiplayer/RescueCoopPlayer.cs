@@ -80,6 +80,11 @@ namespace CQB.Rescue.Coop
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Owner);
 
+        public NetworkVariable<float> StandingHeight = new(
+            1.6f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Owner);
+
         public NetworkVariable<byte> LeftHeldWeapon = new(
             (byte)HeldWeaponKind.None,
             NetworkVariableReadPermission.Everyone,
@@ -359,6 +364,7 @@ namespace CQB.Rescue.Coop
             {
                 bool leftTracked = (HandTrackingMask.Value & 1) != 0;
                 bool rightTracked = (HandTrackingMask.Value & 2) != 0;
+                avatarDriver.SetStandingHeight(StandingHeight.Value);
                 avatarDriver.Tick(GroundY.Value, Time.deltaTime, HasValidRemotePose(), leftTracked, rightTracked);
             }
         }
@@ -570,8 +576,8 @@ namespace CQB.Rescue.Coop
 #if UNITY_EDITOR
             simulated = UnityEngine.InputSystem.InputSystem.GetDevice<UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation.XRSimulatedHMD>() != null;
 #endif
-            bool leftTracked = (!simulated && IsDriverPositionTracked(localLeftPoseDriver)) || LeftHeldWeapon.Value != (byte)HeldWeaponKind.None;
-            bool rightTracked = (!simulated && IsDriverPositionTracked(localRightPoseDriver)) || RightHeldWeapon.Value != (byte)HeldWeaponKind.None;
+            bool leftTracked = ((!simulated && IsDriverPositionTracked(localLeftPoseDriver)) || QuestGrip.TryPose(true, out _, out _)) || LeftHeldWeapon.Value != (byte)HeldWeaponKind.None;
+            bool rightTracked = ((!simulated && IsDriverPositionTracked(localRightPoseDriver)) || QuestGrip.TryPose(false, out _, out _)) || RightHeldWeapon.Value != (byte)HeldWeaponKind.None;
             byte mask = 0;
             if (leftTracked) mask |= 1;
             if (rightTracked) mask |= 2;
@@ -596,6 +602,8 @@ namespace CQB.Rescue.Coop
             RosterChanged?.Invoke();
         }
 
+        VRAvatarController localBody;
+
         void ResolveLocalRig()
         {
             localXrOrigin = FindFirstObjectByType<XROrigin>();
@@ -616,6 +624,7 @@ namespace CQB.Rescue.Coop
                     localHeadTransform = localXrOrigin.Camera.transform;
                 }
 
+                localBody = localXrOrigin.GetComponentInChildren<VRAvatarController>();
                 Transform rigRoot = localXrOrigin.transform;
                 localLeftHandTransform = FindHandTransform(rigRoot, isLeft: true);
                 localRightHandTransform = FindHandTransform(rigRoot, isLeft: false);
@@ -739,9 +748,17 @@ namespace CQB.Rescue.Coop
             Vector3 headPos = headSource.position;
             Quaternion headRot = headSource.rotation;
 
+            if (localBody && !Mathf.Approximately(StandingHeight.Value, localBody.StandingEyeHeight))
+                StandingHeight.Value = localBody.StandingEyeHeight;
             Vector3 leftPos;
             Quaternion leftRot;
-            if (localLeftHandTransform != null)
+            if (localXrOrigin && QuestGrip.TryPose(true, out leftPos, out leftRot))
+            {
+                var origin = localXrOrigin.CameraFloorOffsetObject.transform;
+                leftPos = origin.TransformPoint(leftPos);
+                leftRot = origin.rotation * leftRot;
+            }
+            else if (localLeftHandTransform != null)
             {
                 leftPos = localLeftHandTransform.position;
                 leftRot = localLeftHandTransform.rotation;
@@ -754,7 +771,13 @@ namespace CQB.Rescue.Coop
 
             Vector3 rightPos;
             Quaternion rightRot;
-            if (localRightHandTransform != null)
+            if (localXrOrigin && QuestGrip.TryPose(false, out rightPos, out rightRot))
+            {
+                var origin = localXrOrigin.CameraFloorOffsetObject.transform;
+                rightPos = origin.TransformPoint(rightPos);
+                rightRot = origin.rotation * rightRot;
+            }
+            else if (localRightHandTransform != null)
             {
                 rightPos = localRightHandTransform.position;
                 rightRot = localRightHandTransform.rotation;

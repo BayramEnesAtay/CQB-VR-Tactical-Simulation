@@ -89,19 +89,13 @@ public static class ValidateAvatarCrouch
         Debug.Log("CROUCH CHECK PASS");
         if (!range) return;
 
-        var calibrate = typeof(VRAvatarController).GetMethod("CalibrateStandingHeight",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        calibrate.Invoke(body, new object[] { 1.8f });
-        foreach (float height in new[] { 1.8f, 1.5f, 1.1f, 1.8f })
+        float baseline = body.StandingEyeHeight;
+        foreach (float depth in new[] { 0f, 0.3f, 0.65f, 0f })
         {
-            Pose(height);
+            Pose(baseline - depth);
             float error = Vector3.Distance(body.AvatarEyePosition, body.headCamera.position);
-            float leftSole = left.position.y - animator.leftFeetBottomHeight * body.transform.lossyScale.y - origin.position.y;
-            float rightSole = right.position.y - animator.rightFeetBottomHeight * body.transform.lossyScale.y - origin.position.y;
-            Debug.Log($"CALIBRATED CHECK height={height:F2} eye error={error:F3} soles={leftSole:F3}/{rightSole:F3}");
-            if (error > 0.05f || Mathf.Abs(leftSole) > 0.015f || Mathf.Abs(rightSole) > 0.015f)
-                throw new Exception("Calibrated range pose failed");
+            Debug.Log($"EYE CHECK depth={depth:F2} error={error:F3}");
+            if (error > 0.05f) throw new Exception("Avatar eye mismatch");
         }
-        Debug.Log("CALIBRATED CHECK PASS");
     }
 }

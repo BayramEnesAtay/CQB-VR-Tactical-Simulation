@@ -22,7 +22,7 @@ namespace CQB.Editor
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
                 throw new InvalidOperationException("Unity Android Build Support is missing.");
 
-            string path = Path.GetFullPath("Logs/TrainingQuest2-MotionFix.apk");
+            string path = Path.GetFullPath("Logs/Quest2-EyeGrip.apk");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             var namedTarget = NamedBuildTarget.Android;
             string previousId = PlayerSettings.GetApplicationIdentifier(namedTarget);

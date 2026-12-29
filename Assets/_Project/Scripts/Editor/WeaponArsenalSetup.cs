@@ -133,6 +133,8 @@ namespace CQB.Editor
                 XRGrabInteractable grab = GetOrAdd<XRGrabInteractable>(root);
                 grab.selectMode = InteractableSelectMode.Multiple;
                 grab.movementType = XRBaseInteractable.MovementType.VelocityTracking;
+                grab.farAttachMode = UnityEngine.XR.Interaction.Toolkit.Attachment.InteractableFarAttachMode.Near;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
                 grab.useDynamicAttach = false;
                 grab.matchAttachPosition = true;
                 grab.matchAttachRotation = true;

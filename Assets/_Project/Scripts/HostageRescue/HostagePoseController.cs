@@ -96,6 +96,7 @@ namespace CQB.Rescue
 
         private void OnDisable()
         {
+            if (animator && animator.transform != transform) animator.transform.localPosition = _modelRestPosition;
             ResetDeathOffset();
             if (perception != null) perception.Threat -= ReactToThreat;
             if (decision != null) decision.Changed -= OnDecision;
@@ -107,6 +108,27 @@ namespace CQB.Rescue
         private void OnDestroy()
         {
             if (_transitionMesh) Destroy(_transitionMesh);
+        }
+
+        private Transform leftFoot, rightFoot;
+        [SerializeField, Min(0f)] private float soleClearance = 0.045f;
+        [SerializeField, Min(0f)] private float maximumGroundCorrection = 0.6f;
+
+        private void AlignFeet()
+        {
+            if (!animator || !animator.isHuman || !animator.isInitialized || animator.transform == transform) return;
+            if (!leftFoot || !rightFoot)
+            {
+                leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                if (!leftFoot || !rightFoot) return;
+            }
+            // Correct the visual only. NavMesh, hit capsule and replicated position share the root.
+            var model = animator.transform;
+            model.localPosition = _modelRestPosition;
+            float lowest = Mathf.Min(leftFoot.position.y, rightFoot.position.y);
+            float lift = Mathf.Clamp(transform.position.y + soleClearance - lowest, 0f, maximumGroundCorrection);
+            if (lift > 0f) model.position += Vector3.up * lift;
         }
 
         private void ResetDeathOffset()
@@ -122,6 +144,7 @@ namespace CQB.Rescue
                 animator.GetNextAnimatorStateInfo(postureLayerIndex).shortNameHash != DeathHash)
             {
                 ResetDeathOffset();
+                if (decision && decision.State != HostageState.Incapacitated) AlignFeet();
                 return;
             }
 
@@ -144,6 +167,7 @@ namespace CQB.Rescue
         {
             if (state == HostageState.Incapacitated)
             {
+                if (animator && animator.transform != transform) animator.transform.localPosition = _modelRestPosition;
                 if (_panicRoutine != null) StopCoroutine(_panicRoutine);
                 _panicRoutine = null;
                 _panicUntil = 0f;

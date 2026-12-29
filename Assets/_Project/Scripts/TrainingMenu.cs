@@ -72,6 +72,8 @@ public sealed class TrainingMenu : MonoBehaviour
         menu.AddBinding("<Keyboard>/escape");
         menu.performed += OnMenuPressed;
         menu.Enable();
+        if (!opening && eye.GetComponentInParent<Unity.XR.CoreUtils.XROrigin>() is { } origin)
+            origin.gameObject.AddComponent<QuestHeightSetup>();
         if (opening)
         {
             var body = FindFirstObjectByType<VRAvatarController>(FindObjectsInactive.Include);
@@ -225,7 +227,7 @@ public sealed class TrainingMenu : MonoBehaviour
             yield return null;
         }
         black.color = Color.black;
-        Label(overlay,"Yükleniyor...",255,-195,330,90,30);
+        Label(overlay,"Yükleniyor...",0,0,470,110,36);
         yield return null;
         var session = RescueSessionManager.Instance;
         if (session && (session.IsConnected || wasConnected))
@@ -282,6 +284,7 @@ public sealed class TrainingMenu : MonoBehaviour
             Label(panel,"EĞİTİM DURAKLATILDI",0,185,980,96,43);
             Choice("Devam Et",0,38,790,108,Resume);
             Choice("Senaryo Değiştir",0,-101,790,108,()=>SetPhase(Phase.Select));
+
         }
         else if (next == Phase.Select)
         {
@@ -317,7 +320,10 @@ public sealed class TrainingMenu : MonoBehaviour
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.worldCamera = eye;
         canvas.sortingOrder = 500;
-        rect.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+        rect.gameObject.AddComponent<TrainingMenuOverlay>();
+        var ray = rect.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
+        ray.checkFor3DOcclusion = false;
+        ray.checkFor2DOcclusion = false;
         rect.gameObject.AddComponent<GraphicRaycaster>();
         return rect;
     }

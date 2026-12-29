@@ -22250,10 +22250,10 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   blendSeconds: 0.15
-  maximumWristOffset: 0.065
-  proximalCurl: 48
-  intermediateCurl: 53
-  distalCurl: 30
+  maximumWristOffset: 0.11
+  proximalCurl: 41
+  intermediateCurl: 44
+  distalCurl: 22
   thumbCurl: 24
 --- !u!1 &1596956716
 GameObject:
