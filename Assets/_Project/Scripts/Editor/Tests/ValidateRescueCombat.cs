@@ -110,7 +110,12 @@ namespace CQB.Editor
                     Require(optional.GetComponent<Health>().InjuryCount == 0 && optional.CurrentAction != EnemyAction.Engage,
                         "Second NPC has independent combat state and health");
 
-                    target.Protect();
+                    await Until(() => !target.IsAlive, "NPC follow-up hit depletes XR player");
+                    Require(target.InjuryCount == 2, "Two torso hits are lethal");
+                    Object.Destroy(target.gameObject);
+                    var replacement = CreateXrTarget(TestOrigin + Vector3.forward * 23f);
+                    actor.GetComponent<EnemyPerception>().SetTargetProvider(replacement.GetComponent<SceneTargetProvider>());
+                    replacement.Protect();
                     var secondTarget = CreateXrTarget(TestOrigin + new Vector3(5f, 0f, 23f));
                     secondTarget.Protect();
                     PlaceForCombat(optional, TestOrigin + new Vector3(5f, 0f, 20f), secondTarget.GetComponent<SceneTargetProvider>());
@@ -297,7 +302,8 @@ namespace CQB.Editor
             var health = root.AddComponent<Health>();
             var aim = new GameObject("Body observation point").transform;
             aim.SetParent(root.transform, false);
-            aim.localPosition = Vector3.up * 1.4f;
+            // Tracked headset above and beside the collision capsule.
+            aim.localPosition = new Vector3(0.55f, 2.15f, 0f);
             root.AddComponent<SceneTargetProvider>().Configure(root.transform, aim);
             root.SetActive(true);
             return health;

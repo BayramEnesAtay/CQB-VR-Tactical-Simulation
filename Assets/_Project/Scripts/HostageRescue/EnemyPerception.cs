@@ -94,15 +94,30 @@ namespace CQB.Rescue
             for (int i = 0; i < count; i++)
             {
                 TargetCandidate candidate = targetBuffer[i];
-                if (!IsVisible(candidate.Root, candidate.Position)) continue;
+                // A tracked headset can sit outside the locomotion capsule.
+                // Use visible upper torso, retaining the sight point above cover.
+                Vector3 position = candidate.Position;
+                Collider body = null;
+                if (candidate.Root.TryGetComponent<CharacterController>(out var controller))
+                    body = controller;
+                else if (candidate.Root.TryGetComponent<Coop.RemotePlayerProxy>(out var proxy))
+                    body = proxy.BodyCollider;
+                if (body && body.enabled)
+                {
+                    var bounds = body.bounds;
+                    var chest = bounds.center + Vector3.up * (bounds.extents.y * 0.42f);
+                    if (IsVisible(candidate.Root, chest)) position = chest;
+                    else if (!IsVisible(candidate.Root, position)) continue;
+                }
+                else if (!IsVisible(candidate.Root, position)) continue;
 
-                float dist = Vector3.Distance(origin, candidate.Position);
+                float dist = Vector3.Distance(origin, position);
                 if (candidate.Root == currentTarget) dist -= TargetStickinessMeters;
                 if (dist < bestScore)
                 {
                     bestScore = dist;
                     bestTarget = candidate.Root;
-                    bestPosition = candidate.Position;
+                    bestPosition = position;
                 }
             }
 

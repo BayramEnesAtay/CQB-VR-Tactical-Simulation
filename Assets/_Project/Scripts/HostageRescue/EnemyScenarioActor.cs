@@ -16,7 +16,6 @@ namespace CQB.Rescue
         [SerializeField] bool autonomousEnabled = true;
         [SerializeField, Min(0.5f)] float patrolWaitSeconds = 4f;
         [SerializeField, Min(1f)] float soundMemorySeconds = 6f;
-        [SerializeField, Min(0.2f)] float protectionHoldSeconds = 0.8f;
         [SerializeField, Min(1)] int investigationAttempts = 2;
         [SerializeField] EnemyAction[] autonomousPriorities = { EnemyAction.Engage, EnemyAction.Observe, EnemyAction.Investigate, EnemyAction.Patrol };
         readonly EnemyBlackboard state = new EnemyBlackboard();
@@ -41,9 +40,6 @@ namespace CQB.Rescue
         int attempts;
         bool investigationSight;
         float investigationAt;
-        float protectStarted;
-        float protectReleaseAt;
-        float protectSoundAt;
 
         void Awake()
         {
@@ -131,9 +127,6 @@ namespace CQB.Rescue
                 case EnemyAction.React:
                     poses.Show("React");
                     break;
-                case EnemyAction.Protect:
-                    poses.Show("Crouch");
-                    break;
                 case EnemyAction.Move:
                 case EnemyAction.Patrol:
                 case EnemyAction.Investigate:
@@ -169,7 +162,7 @@ namespace CQB.Rescue
         {
             if (autonomousEnabled == value) return;
             autonomousEnabled = value;
-            if (active == EnemyAction.Patrol || active == EnemyAction.Investigate || active == EnemyAction.Observe || active == EnemyAction.Protect || active == EnemyAction.Engage)
+            if (active == EnemyAction.Patrol || active == EnemyAction.Investigate || active == EnemyAction.Observe || active == EnemyAction.Engage)
             {
                 LeaveAction();
                 active = null;
@@ -206,7 +199,6 @@ namespace CQB.Rescue
                 if (next == EnemyAction.React) reactionEnd = now + reactionSeconds;
                 if (next == EnemyAction.Patrol || next == EnemyAction.Move) SetMarkerDestination(next);
                 if (next == EnemyAction.Investigate) SetInvestigationDestination(now);
-                if (next == EnemyAction.Protect) BeginProtection(now);
                 if (next == EnemyAction.Engage) combat.Begin(now);
             }
             switch (next)
@@ -214,9 +206,6 @@ namespace CQB.Rescue
                 case EnemyAction.React:
                     poses.Show("React");
                     if (now >= reactionEnd) state.FinishReaction();
-                    break;
-                case EnemyAction.Protect:
-                    UpdateProtection(now);
                     break;
                 case EnemyAction.Observe:
                     poses.Show("Idle");
@@ -327,24 +316,5 @@ namespace CQB.Rescue
             poses.Show("Idle");
         }
 
-        void BeginProtection(float now)
-        {
-            protectStarted = now;
-            protectSoundAt = state.LastSoundAt;
-            protectReleaseAt = now + 0.82f + protectionHoldSeconds;
-        }
-
-        void UpdateProtection(float now)
-        {
-            if (state.LastSoundAt > protectSoundAt)
-            {
-                protectSoundAt = state.LastSoundAt;
-                protectReleaseAt = Mathf.Max(protectReleaseAt, now + protectionHoldSeconds);
-            }
-            if (now < protectStarted + 0.82f) poses.Show("Duck");
-            else if (now < protectReleaseAt) poses.Show("Crouch");
-            else if (now < protectReleaseAt + 1.2f) poses.Show("Recover");
-            else state.FinishReaction();
-        }
     }
 }

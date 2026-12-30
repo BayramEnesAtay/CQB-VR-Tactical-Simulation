@@ -6,6 +6,7 @@ namespace CQB.Rescue
     public sealed class RescueZone : MonoBehaviour
     {
         [SerializeField] public HostageDecision hostage;
+        internal MissionController mission;
         public bool SuppressLocalRescue { get; set; }
         public event Action HostageRescued;
 
@@ -48,7 +49,7 @@ namespace CQB.Rescue
 
         private void TryComplete(Collider other)
         {
-            if (SuppressLocalRescue) return;
+            if (SuppressLocalRescue || (mission && mission.State == MissionState.Ready)) return;
             if (!hostage || other.GetComponentInParent<HostageDecision>() != hostage) return;
             if (hostage.TryRescue()) HostageRescued?.Invoke();
         }

@@ -10,7 +10,7 @@ namespace CQB.Training
         private InputAction end;
         private void OnEnable()
         {
-            start = new InputAction("Start training", InputActionType.Button, "<XRController>{LeftHand}/primaryButton");
+            start = new InputAction("Start training", InputActionType.Button, "<XRController>{RightHand}/primary2DAxisClick");
             end = new InputAction("End training", InputActionType.Button, "<XRController>{LeftHand}/secondaryButton", "hold(duration=1)");
             start.performed += StartSession;
             end.performed += EndSession;

@@ -408,7 +408,7 @@ public static class TirShootingRangeSceneBuilder
             // Ray hareket bileşeni (RailTargetMover)
             RailTargetMover mover = targetInstance.GetComponent<RailTargetMover>();
             if (mover == null) mover = targetInstance.AddComponent<RailTargetMover>();
-            mover.laneNumber = i + 1;
+            mover.laneNumber = 5 - i; // Facing +X, the leftmost booth has the highest Z.
             mover.railOrigin = laneOrigin;
             mover.railDirection = forwardDir;
             mover.moveSpeed = 3.0f;

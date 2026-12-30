@@ -92,7 +92,12 @@ namespace CQB.Rescue
             }
         }
 
-        void Awake() => gameObject.AddComponent<MissionReportPanel>();
+        void Awake()
+        {
+            gameObject.AddComponent<MissionReportPanel>();
+            if (zone) zone.mission = this;
+            gameObject.AddComponent<CourtyardBarrier>();
+        }
 
         void OnEnable()
         {

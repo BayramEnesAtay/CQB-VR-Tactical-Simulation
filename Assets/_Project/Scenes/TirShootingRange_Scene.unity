@@ -16489,7 +16489,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c781001a000000000000000000000001, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RailTargetMover
-  laneNumber: 1
+  laneNumber: 5
   railOrigin: {x: -10.92, y: 2.25, z: -3.66}
   railDirection: {x: 1, y: 0, z: 0}
   moveSpeed: 3
@@ -17387,7 +17387,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c781001a000000000000000000000001, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RailTargetMover
-  laneNumber: 2
+  laneNumber: 4
   railOrigin: {x: -10.92, y: 2.25, z: -2.31}
   railDirection: {x: 1, y: 0, z: 0}
   moveSpeed: 3
@@ -19183,7 +19183,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c781001a000000000000000000000001, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RailTargetMover
-  laneNumber: 4
+  laneNumber: 2
   railOrigin: {x: -10.92, y: 2.25, z: 0.39}
   railDirection: {x: 1, y: 0, z: 0}
   moveSpeed: 3
@@ -20081,7 +20081,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c781001a000000000000000000000001, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RailTargetMover
-  laneNumber: 5
+  laneNumber: 1
   railOrigin: {x: -10.92, y: 2.25, z: 1.74}
   railDirection: {x: 1, y: 0, z: 0}
   moveSpeed: 3

@@ -129,6 +129,7 @@ public static class ValidateRailTargetMovement
             var movers = railsRoot.GetComponentsInChildren<RailTargetMover>(true);
             check(movers.Length == 5, $"Sahnede tam 5 kabin hedefi (RailTargetMover) mevcut (Bulunan: {movers.Length})");
 
+            Array.Sort(movers, (a, b) => b.railOrigin.z.CompareTo(a.railOrigin.z));
             for (int i = 0; i < movers.Length; i++)
             {
                 check(movers[i].laneNumber == i + 1, $"Kabin {i + 1} laneNumber doğru ({movers[i].laneNumber})");

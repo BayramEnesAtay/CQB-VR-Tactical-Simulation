@@ -144,7 +144,7 @@ namespace CQB.Editor
                 Require(float.IsNegativeInfinity(state.LastSoundAt), "Distant sound ignored");
                 shooter.transform.position = Vector3.forward * 2f;
                 Require(WeaponProjectileFlight.Launch(shooter.transform, shooter.transform, 1f, 1f, null), "Nearby launch");
-                Require(state.ReactionPending && state.LastSoundPosition == shooter.transform.position, "Nearby sound recorded");
+                Require(!state.ReactionPending && state.LastSoundPosition == shooter.transform.position, "Nearby sound recorded");
                 Require(!state.Target.Target, "Sound does not create sight memory");
 
                 state.ClearPerception();

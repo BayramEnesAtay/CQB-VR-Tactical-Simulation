@@ -54,6 +54,7 @@ public sealed class TrainingMenu : MonoBehaviour
         var root = new GameObject("Training navigation");
         SceneManager.MoveGameObjectToScene(root,scene);
         root.AddComponent<TrainingMenu>();
+        root.AddComponent<ControllerUse>();
     }
 
     IEnumerator Start()

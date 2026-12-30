@@ -989,7 +989,7 @@ namespace CQB.Editor
             {
                 int col = i % columns;
                 int row = i / columns;
-                float x = (col - 2.5f) * keySpacingX;
+                float x = (2.5f - col) * keySpacingX;
                 float y = keypadTopY - (row * keySpacingY);
                 string token = KeypadAlphabet[i].ToString();
 

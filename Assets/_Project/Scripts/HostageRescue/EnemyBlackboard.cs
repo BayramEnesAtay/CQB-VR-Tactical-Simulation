@@ -68,7 +68,6 @@ namespace CQB.Rescue
             if (Inactive) return;
             LastSoundPosition = position;
             LastSoundAt = now;
-            ReactionPending = true;
         }
 
         public void SetNavigationResult(EnemyResult result) => LastNavigationResult = result;
